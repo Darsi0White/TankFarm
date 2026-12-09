@@ -24,19 +24,25 @@ async function friends(env,id){return all(env.DB,'SELECT u.id,u.nickname,f.statu
 async function isFriend(db,a,b){const [x,y]=[a,b].sort();return !!await get(db,"SELECT 1 AS ok FROM friends WHERE user_a=? AND user_b=? AND status='accepted'",x,y)}
 async function api(req,env,url){
 const route=url.pathname,method=req.method,db=env.DB;
-if(method==='GET'&&route==='/api/health'){await get(db,'SELECT 1 AS ok');return json({ok:true})}
+if(method==='GET'&&route==='/api/health'){
+const checks={database:false,tables:false,password_crypto:false};
+try{await get(db,'SELECT 1 AS ok');checks.database=true}catch(e){console.error('Health D1 connection',e)}
+try{const rows=await all(db,"SELECT name FROM sqlite_master WHERE type='table' AND name IN ('users','sessions','saves','friends','messages','gifts')");checks.tables=rows.length===6}catch(e){console.error('Health schema',e)}
+try{const key=await crypto.subtle.importKey('raw',enc.encode('test'),'PBKDF2',false,['deriveBits']);await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode('testsalt'),iterations:100000,hash:'SHA-256'},key,256);checks.password_crypto=true}catch(e){console.error('Health password hashing',e)}
+return json({ok:checks.database&&checks.tables&&checks.password_crypto,checks},checks.database&&checks.tables&&checks.password_crypto?200:503)
+}
 if(method==='POST'&&route==='/api/register'){
 const {nickname:raw,password:pwd}=await readJson(req);const nickname=String(raw||'').trim(),password=String(pwd||'');
 if(!username.test(nickname))throw fail(400,'Никнейм: 3–24 символа, буквы, цифры и _');if(password.length<8||password.length>128)throw fail(400,'Пароль: от 8 до 128 символов');
-const user={id:U(),nickname},pass=await passHash(password);
-try{await db.batch([db.prepare('INSERT INTO users(id,nickname,nickname_key,password_hash) VALUES(?,?,?,?)').bind(user.id,nickname,nickname.toLowerCase(),pass),db.prepare('INSERT INTO saves(user_id,game) VALUES(?,?)').bind(user.id,JSON.stringify(newGame()))])}catch(e){if(/UNIQUE/i.test(String(e)))throw fail(409,'Никнейм уже занят');throw e}
-const token=hex(bytes(32));await run(db,'INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)',await digest(token),user.id,Date.now()+2592000000);return responseLogin(req,token,user)
+const user={id:U(),nickname};let pass;try{pass=await passHash(password)}catch(e){console.error('AUTH_HASH:',e);throw fail(503,'Регистрация временно недоступна (код AUTH_HASH)')}
+try{await db.batch([db.prepare('INSERT INTO users(id,nickname,nickname_key,password_hash) VALUES(?,?,?,?)').bind(user.id,nickname,nickname.toLowerCase(),pass),db.prepare('INSERT INTO saves(user_id,game) VALUES(?,?)').bind(user.id,JSON.stringify(newGame()))])}catch(e){if(/UNIQUE/i.test(String(e)))throw fail(409,'Никнейм уже занят');console.error('AUTH_DB_CREATE:',e);throw fail(503,'Не удалось создать аккаунт (код AUTH_DB_CREATE)')}
+const token=hex(bytes(32));try{await run(db,'INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)',await digest(token),user.id,Date.now()+2592000000)}catch(e){console.error('AUTH_SESSION:',e);throw fail(503,'Ошибка создания сессии (код AUTH_SESSION)')}return responseLogin(req,token,user)
 }
 if(method==='POST'&&route==='/api/login'){
 const b=await readJson(req),nickname=String(b.nickname||'').trim().toLowerCase(),password=String(b.password||'');
 const row=await get(db,'SELECT id,nickname,password_hash FROM users WHERE nickname_key=?',nickname);
 if(!row||!await passCheck(password,row.password_hash))throw fail(401,'Неверный никнейм или пароль');
-const token=hex(bytes(32));await run(db,'INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)',await digest(token),row.id,Date.now()+2592000000);return responseLogin(req,token,{id:row.id,nickname:row.nickname})
+const token=hex(bytes(32));try{await run(db,'INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)',await digest(token),row.id,Date.now()+2592000000)}catch(e){console.error('LOGIN_SESSION:',e);throw fail(503,'Ошибка входа (код LOGIN_SESSION)')}return responseLogin(req,token,{id:row.id,nickname:row.nickname})
 }
 const me=await requireUser(req,env);
 if(method==='POST'&&route==='/api/logout'){const token=cookieToken(req);await run(db,'DELETE FROM sessions WHERE token_hash=?',await digest(token));return json({ok:true},200,{'set-cookie':cookie(req,'',0)})}
