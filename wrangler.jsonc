@@ -11,7 +11,7 @@
     {
       "binding": "DB",
       "database_name": "tankfarm-staging-db",
-      "database_id": "REPLACE_WITH_STAGING_D1_DATABASE_ID",
+      "database_id": "16a4dc75-f675-4488-ba7f-94b61e556c34",
       "migrations_dir": "migrations"
     }
   ]
