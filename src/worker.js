@@ -1,0 +1,90 @@
+const enc=new TextEncoder();
+const json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...headers}});
+function fail(code,message){return Object.assign(new Error(message),{code})}
+const U=()=>crypto.randomUUID();
+const hex=a=>Array.from(new Uint8Array(a),x=>x.toString(16).padStart(2,'0')).join('');
+const bytes=n=>crypto.getRandomValues(new Uint8Array(n));
+async function digest(s){return hex(await crypto.subtle.digest('SHA-256',enc.encode(s)))}
+async function derive(password,salt){const key=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:120000,hash:'SHA-256'},key,256))}
+async function passHash(pass){const salt=hex(bytes(16));return 'pbkdf2:'+salt+':'+await derive(pass,salt)}
+async function passCheck(pass,stored){if(!stored.startsWith('pbkdf2:'))return false;let [,salt,hash]=stored.split(':');let test=await derive(pass,salt);let d=0;for(let i=0;i<hash.length;i++)d|=hash.charCodeAt(i)^test.charCodeAt(i);return d===0}
+const get=(db,sql,...params)=>db.prepare(sql).bind(...params).first();
+const all=async(db,sql,...params)=>(await db.prepare(sql).bind(...params).all()).results||[];
+const run=(db,sql,...params)=>db.prepare(sql).bind(...params).run();
+function cookie(req,token,max=2592000){return 'tf_session='+token+'; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age='+max}
+function cookieToken(req){return (req.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('tf_session='))?.slice(11)}
+async function requireUser(req,env){const token=cookieToken(req);if(!token)throw fail(401,'Войдите в аккаунт');const row=await get(env.DB,'SELECT u.id,u.nickname FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?',await digest(token),Date.now());if(!row)throw fail(401,'Сессия истекла');return row}
+async function sess(env,req,user){const token=hex(bytes(32));await run(env.DB,'INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)',await digest(token),user.id,Date.now()+2592000000);return json({user},{headers:'ignored'})}
+const username=/^[a-zA-Zа-яА-ЯёЁ0-9_]{3,24}$/u;
+async function readJson(req){const txt=await req.text();if(txt.length>1600000)throw fail(413,'Слишком большой запрос');try{return JSON.parse(txt||'{}')}catch{throw fail(400,'Ошибка JSON')}}
+function responseLogin(req,token,user){return json({user},200,{'set-cookie':cookie(req,token)})}
+function validateGame(game){if(!game||Array.isArray(game)||!Array.isArray(game.data)||game.data.length>1000||!game.farm||typeof game.farm!=='object'||Array.isArray(game.farm)||JSON.stringify(game).length>1200000)throw fail(400,'Недопустимый формат сохранения')}
+const newGame=()=>({data:[],farm:{coins:3000,xp:0,house:1,plots:[null,null],stock:{},mail:[],paid:{},jobs:[],build:{},decor:[],trees:[],lastAid:0}});
+async function friends(env,id){return all(env.DB,'SELECT u.id,u.nickname,f.status,CASE WHEN f.requester=? THEN 1 ELSE 0 END AS requested_by_me FROM friends f JOIN users u ON u.id=CASE WHEN f.user_a=? THEN f.user_b ELSE f.user_a END WHERE f.user_a=? OR f.user_b=? ORDER BY f.created_at DESC',id,id,id,id)}
+async function isFriend(db,a,b){const [x,y]=[a,b].sort();return !!await get(db,"SELECT 1 AS ok FROM friends WHERE user_a=? AND user_b=? AND status='accepted'",x,y)}
+async function api(req,env,url){
+const route=url.pathname,method=req.method,db=env.DB;
+if(method==='GET'&&route==='/api/health'){await get(db,'SELECT 1 AS ok');return json({ok:true})}
+if(method==='POST'&&route==='/api/register'){
+const {nickname:raw,password:pwd}=await readJson(req);const nickname=String(raw||'').trim(),password=String(pwd||'');
+if(!username.test(nickname))throw fail(400,'Никнейм: 3–24 символа, буквы, цифры и _');if(password.length<8||password.length>128)throw fail(400,'Пароль: от 8 до 128 символов');
+const user={id:U(),nickname},pass=await passHash(password);
+try{await db.batch([db.prepare('INSERT INTO users(id,nickname,nickname_key,password_hash) VALUES(?,?,?,?)').bind(user.id,nickname,nickname.toLowerCase(),pass),db.prepare('INSERT INTO saves(user_id,game) VALUES(?,?)').bind(user.id,JSON.stringify(newGame()))])}catch(e){if(/UNIQUE/i.test(String(e)))throw fail(409,'Никнейм уже занят');throw e}
+const token=hex(bytes(32));await run(db,'INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)',await digest(token),user.id,Date.now()+2592000000);return responseLogin(req,token,user)
+}
+if(method==='POST'&&route==='/api/login'){
+const b=await readJson(req),nickname=String(b.nickname||'').trim().toLowerCase(),password=String(b.password||'');
+const row=await get(db,'SELECT id,nickname,password_hash FROM users WHERE nickname_key=?',nickname);
+if(!row||!await passCheck(password,row.password_hash))throw fail(401,'Неверный никнейм или пароль');
+const token=hex(bytes(32));await run(db,'INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)',await digest(token),row.id,Date.now()+2592000000);return responseLogin(req,token,{id:row.id,nickname:row.nickname})
+}
+const me=await requireUser(req,env);
+if(method==='POST'&&route==='/api/logout'){const token=cookieToken(req);await run(db,'DELETE FROM sessions WHERE token_hash=?',await digest(token));return json({ok:true},200,{'set-cookie':cookie(req,'',0)})}
+if(method==='GET'&&route==='/api/me')return json({user:me});
+if(method==='GET'&&route==='/api/save'){const s=await get(db,'SELECT game,revision FROM saves WHERE user_id=?',me.id);return json(s?{game:JSON.parse(s.game),revision:s.revision}:{game:null,revision:0})}
+if(method==='PUT'&&route==='/api/save'){const {game,revision}=await readJson(req);validateGame(game);if(!Number.isSafeInteger(revision)||revision<0)throw fail(400,'Неверная версия');
+const result=await run(db,"UPDATE saves SET game=?,revision=revision+1,updated_at=datetime('now') WHERE user_id=? AND revision=?",JSON.stringify(game),me.id,revision);
+if(!result.meta.changes)throw fail(409,'Данные уже изменены на другом устройстве — обновите страницу');
+return json({revision:revision+1})
+}
+if(method==='GET'&&route==='/api/players'){const q=(url.searchParams.get('q')||'').trim().slice(0,24).toLowerCase();if(q.length<2)return json({players:[]});const rows=await all(db,"SELECT id,nickname FROM users WHERE nickname_key LIKE ? AND id<>? ORDER BY nickname LIMIT 20",q.replaceAll('%','').replaceAll('_','')+'%',me.id);return json({players:rows})}
+if(method==='GET'&&route==='/api/friends')return json({friends:await friends(env,me.id)});
+if(method==='POST'&&route==='/api/friends/request'){const b=await readJson(req);const who=await get(db,'SELECT id FROM users WHERE nickname_key=?',String(b.nickname||'').trim().toLowerCase());if(!who||who.id===me.id)throw fail(404,'Игрок не найден');const [a,c]=[who.id,me.id].sort();await run(db,"INSERT OR IGNORE INTO friends(user_a,user_b,status,requester) VALUES(?,?,'pending',?)",a,c,me.id);return json({ok:true})}
+if(method==='POST'&&route==='/api/friends/accept'){const b=await readJson(req);const [a,c]=[me.id,String(b.userId||'')].sort();const result=await run(db,"UPDATE friends SET status='accepted' WHERE user_a=? AND user_b=? AND status='pending' AND requester<>?",a,c,me.id);if(!result.meta.changes)throw fail(404,'Заявка не найдена');return json({ok:true})}
+if(method==='POST'&&route==='/api/friends/remove'){const b=await readJson(req);const [a,c]=[me.id,String(b.userId||'')].sort();await run(db,'DELETE FROM friends WHERE user_a=? AND user_b=?',a,c);return json({ok:true})}
+if(method==='GET'&&route.startsWith('/api/messages/')){const other=route.split('/').pop();if(!await isFriend(db,me.id,other))throw fail(403,'Сообщения доступны только друзьям');const rows=await all(db,'SELECT id,sender,receiver,body,created_at FROM (SELECT * FROM messages WHERE (sender=? AND receiver=?) OR (sender=? AND receiver=?) ORDER BY id DESC LIMIT 100) q ORDER BY id',me.id,other,other,me.id);return json({messages:rows})}
+if(method==='POST'&&route==='/api/messages'){const b=await readJson(req),other=String(b.userId||''),body=String(b.body||'').trim();if(!body||body.length>1000)throw fail(400,'Введите текст до 1000 символов');if(!await isFriend(db,me.id,other))throw fail(403,'Сообщения доступны только друзьям');await run(db,'INSERT INTO messages(sender,receiver,body) VALUES(?,?,?)',me.id,other,body);return json({ok:true})}
+if(method==='GET'&&route==='/api/ranking'){const metric=['level','coins','trophies','battles','depth'].includes(url.searchParams.get('metric'))?url.searchParams.get('metric'):'level',scope=url.searchParams.get('scope')==='friends';
+const rows=await all(db,`SELECT u.id,u.nickname,s.game FROM saves s JOIN users u ON u.id=s.user_id WHERE (?=0 OR u.id=? OR EXISTS(SELECT 1 FROM friends f WHERE f.status='accepted' AND ((f.user_a=? AND f.user_b=u.id) OR (f.user_b=? AND f.user_a=u.id)))) LIMIT 500`,scope?1:0,me.id,me.id,me.id);
+const scores=rows.map(({game,...u})=>{let f;try{f=JSON.parse(game).farm||{}}catch{f={}}const trophies=Object.values(f.travelTrophies||{}).reduce((n,x)=>n+(x&&typeof x==='object'?Object.values(x).filter(Boolean).length:0),0);
+let xp=Number(f.xp)||0;return {...u,score:metric==='level'?Math.floor(Math.pow(Math.max(0,xp)/10.052331033722023,.65))+1:metric==='coins'?Number(f.coins)||0:metric==='depth'?Number(f.mineDepth)||0:metric==='trophies'?trophies:Number(f.totals?.battles)||0}}).sort((a,b)=>b.score-a.score||a.nickname.localeCompare(b.nickname)).slice(0,100);
+return json({ranking:scores,metric,scope:scope?'friends':'all'})}
+if(method==='GET'&&route==='/api/gifts'){const rows=await all(db,'SELECT g.*,us.nickname AS sender_name,ur.nickname AS receiver_name FROM gifts g JOIN users us ON us.id=g.sender JOIN users ur ON ur.id=g.receiver WHERE g.sender=? OR g.receiver=? ORDER BY g.id DESC LIMIT 50',me.id,me.id);return json({gifts:rows})}
+if(method==='POST'&&route==='/api/gifts'){const b=await readJson(req),other=String(b.userId||''),item=String(b.item||'').trim(),amount=Number(b.amount);
+if(!item||item.length>100||!Number.isSafeInteger(amount)||amount<1||amount>100000)throw fail(400,'Проверьте название и количество');
+if(!await isFriend(db,me.id,other))throw fail(403,'Подарки доступны только друзьям');
+const sender=await get(db,'SELECT game,revision FROM saves WHERE user_id=?',me.id),receiver=await get(db,'SELECT game,revision FROM saves WHERE user_id=?',other);
+if(!sender||!receiver)throw fail(404,'Сохранение не найдено');
+const source=JSON.parse(sender.game),dest=JSON.parse(receiver.game),stock=source.farm?.stock||{},received=dest.farm?.stock||{};
+if(!Number.isSafeInteger(stock[item])||stock[item]<amount)throw fail(400,'Недостаточно предметов');
+if(!Number.isSafeInteger(received[item]||0)||received[item]+amount>Number.MAX_SAFE_INTEGER)throw fail(400,'Недопустимое количество');
+stock[item]-=amount;received[item]=(received[item]||0)+amount;source.farm.stock=stock;dest.farm.stock=received;
+await db.batch([db.prepare('UPDATE saves SET game=?,revision=revision+1 WHERE user_id=? AND revision=?').bind(JSON.stringify(source),me.id,sender.revision),db.prepare('UPDATE saves SET game=?,revision=revision+1 WHERE user_id=? AND revision=?').bind(JSON.stringify(dest),other,receiver.revision),db.prepare('INSERT INTO gifts(sender,receiver,item,amount) VALUES(?,?,?,?)').bind(me.id,other,item,amount)]);
+return json({ok:true})}
+throw fail(404,'Маршрут не найден');
+}
+async function serveGame(req,env){
+const me=await requireUser(req,env),save=await get(env.DB,'SELECT game,revision FROM saves WHERE user_id=?',me.id);if(!save)throw fail(404,'Сохранение отсутствует');
+const u=new URL(req.url);u.pathname='/legacy.html';const asset=await env.ASSETS.fetch(new Request(u.toString()));if(!asset.ok)throw fail(500,'Игровой файл не найден');
+let html=await asset.text(),serialized=JSON.stringify({game:JSON.parse(save.game),revision:save.revision}).replace(/</g,'\\u003c');
+const inject='<script>window.__TANKFARM_ONLINE__='+serialized+';localStorage.setItem("tankfarm-v1",JSON.stringify(window.__TANKFARM_ONLINE__.game.data));localStorage.setItem("tankfarm-farm",JSON.stringify(window.__TANKFARM_ONLINE__.game.farm));</script><script defer src="/game-bridge.js"></script>';
+html=html.replace('<script>',inject+'<script>').replace('function save(){','function save(){if(window.queueTankFarmCloudSave)window.queueTankFarmCloudSave();');
+return new Response(html,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}})
+}
+export default {async fetch(req,env){try{
+const url=new URL(req.url),origin=req.headers.get('origin');
+if(origin&&new URL(origin).origin!==url.origin)throw fail(403,'Недопустимый источник');
+if(url.pathname.startsWith('/api/'))return await api(req,env,url);
+if(url.pathname==='/game')return await serveGame(req,env);
+return env.ASSETS.fetch(req)
+}catch(e){if(!e.code||e.code>=500)console.error('TankFarm worker error:',e);return json({error:e.code?e.message:'Ошибка сервера'},e.code||500)}}};
