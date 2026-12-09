@@ -21,7 +21,7 @@ panel.addEventListener('click',e=>{if(e.target===panel){panel.remove();panel=nul
 return content
 }
 function host(){return panel?.querySelector('.tfSocialContent')}
-function change(kind){active=kind;peer=null;const pane=host();if(!pane)return;pane.replaceChildren();
+function change(kind){clearInterval(poll);poll=null;active=kind;peer=null;const pane=host();if(!pane)return;pane.replaceChildren();
 panel.querySelectorAll('.tfSocialTabs button').forEach((b,i)=>b.classList.toggle('selected',['friends','messages','rating'][i]===kind));
 if(kind==='rating')action(showRanking);else if(kind==='messages')action(showChatChooser);else action(showFriends);
 }
