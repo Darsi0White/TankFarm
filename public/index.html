@@ -1,1 +1,53 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tank Farm — ТЕСТОВАЯ ВЕРСИЯ</title><link rel="stylesheet" href="/style.css"></head><body><header><span id="tfOnlineLanding" aria-live="polite" style="color:#a7e4ae;font-weight:700;white-space:nowrap">🟢 Онлайн: —</span><h1>🧪 Tank Farm — ТЕСТОВАЯ ВЕРСИЯ</h1><span class="muted">Личная усадьба · друзья · рейтинг</span></header><main><section class="box" style="border-color:#d6a64f;background:#3a3120"><strong>ТЕСТОВЫЙ СЕРВЕР</strong><p>Здесь проверяются новые обновления. Прогресс и аккаунты не связаны с основной игрой.</p></section><p id="alerts" aria-live="polite"></p><section id="login" class="box"><h2>Вход в игру</h2><p class="muted">Для игры с телефона и компьютера используй один никнейм и пароль.</p><div class="line"><input id="username" maxlength="24" autocomplete="username" placeholder="Никнейм"><input id="password" type="password" maxlength="128" autocomplete="current-password" placeholder="Пароль (от 8 символов)"></div><div class="line"><button onclick="auth('login')">Войти</button><button onclick="auth('register')">Создать аккаунт</button></div><p class="muted">Эта версия предназначена для технического тестирования. Не используй пароль от других сайтов.</p></section><div id="signed" class="hidden"><section class="box"><div class="line"><span>Игрок: <strong id="nickname"></strong></span><a href="/game" class="big">🌱 Открыть мою усадьбу</a><button onclick="signOut()">Выйти</button></div><p class="muted">Прогресс усадьбы хранится на сервере. Реплеи можно загружать с компьютера; на телефоне доступно управление хозяйством.</p></section><div class="line"><button id="tab-friends" class="tab active" onclick="switchTab('friends')">👥 Друзья и сообщения</button><button id="tab-rating" class="tab" onclick="switchTab('rating')">🏆 Рейтинг</button><button id="tab-gifts" class="tab" onclick="switchTab('gifts')">🎁 Подарки</button></div><section id="friends" class="box"><div id="messageOnlyHeading" class="hidden"><h2>💬 Сообщения</h2><p class="muted">Выбери друга ниже, чтобы открыть переписку.</p></div><div id="friendSearchBlock"><h2>Найти игрока</h2><div class="line"><input id="playerSearch" placeholder="Начало никнейма"><button onclick="searchPlayers()">Найти</button></div><div id="players"></div></div><h2>Список друзей</h2><div class="grid" id="friendsList"></div><div class="box hidden" id="chatBlock"><h3>Переписка</h3><div id="chatList" class="chat"></div><div class="line"><input id="messageText" maxlength="1000" placeholder="Сообщение"><button onclick="sendMessage()">Отправить</button><button onclick="loadMessages()">Обновить</button></div><h3>Отправить ресурс из инвентаря</h3><p class="muted">Введи точное название ресурса из своего склада (например, Пшеница).</p><div class="line"><input id="giftItem" placeholder="Название ресурса"><input id="giftAmount" type="number" min="1" value="1" style="width:100px"><button onclick="sendGift()">Подарить</button></div></div></section><section id="rating" class="box hidden"><h2>Рейтинг</h2><div class="line"><select id="scope" onchange="loadRanking()"><option value="all">Все игроки</option><option value="friends">Друзья</option></select><select id="metric" onchange="loadRanking()"><option value="level">Уровень усадьбы</option><option value="coins">Монеты</option><option value="depth">Глубина шахты</option><option value="trophies">Трофеи</option><option value="battles">Бои</option></select></div><table><thead><tr><th>Место</th><th>Игрок</th><th>Значение</th></tr></thead><tbody id="rankingRows"></tbody></table></section><section id="gifts" class="box hidden"><h2>История подарков</h2><div id="giftHistory"></div></section></div></main><script src="/app.js" defer></script></body></html>
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#172317">
+<title>Tank Farm — ТЕСТОВАЯ ВЕРСИЯ</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="landingHeader">
+  <span id="tfOnlineLanding" aria-live="polite" class="onlineCount">🟢 Онлайн: —</span>
+  <div class="brand">
+    <span class="brandIcon" aria-hidden="true">🌾</span>
+    <div><h1>TANK FARM</h1><p>Онлайн-усадьба для игроков «Мира танков»</p></div>
+  </div>
+  <span class="testTag">🧪 Тестовая версия</span>
+</header>
+<main class="landingMain">
+  <p id="alerts" aria-live="polite"></p>
+  <section class="box authCard" id="login">
+    <h2>Вход в игру</h2>
+    <p class="muted">Войди или зарегистрируйся, чтобы развивать свою усадьбу с компьютера и телефона.</p>
+    <label for="username">Никнейм</label>
+    <input id="username" maxlength="24" autocomplete="username" placeholder="Твой никнейм">
+    <label for="password">Пароль</label>
+    <input id="password" type="password" maxlength="128" autocomplete="current-password" placeholder="От 8 символов">
+    <div class="authActions"><button onclick="auth('login')">Войти</button><button onclick="auth('register')" class="secondaryBtn">Создать аккаунт</button></div>
+    <small>Используй отдельный пароль, который не применяется на других сайтах.</small>
+  </section>
+  <section id="signed" class="box authCard hidden">
+    <p class="muted">Ты вошёл как <strong id="nickname"></strong></p>
+    <a class="playButton" href="/game">🌱 Открыть мою усадьбу</a>
+    <button onclick="signOut()" class="signOut">Выйти из аккаунта</button>
+    <small>Твой прогресс сохраняется на сервере и доступен с разных устройств.</small>
+  </section>
+  <section class="aboutGame">
+    <h2>О чём игра?</h2>
+    <p>Tank Farm — браузерная игра, где ты развиваешь собственную усадьбу: выращиваешь растения, разводишь животных, улучшаешь дом, занимаешься производством, добываешь ресурсы и собираешь коллекции.</p>
+    <p>Результаты боёв в «Мире танков» помогают получать опыт для развития усадьбы. Разные постройки и возможности открываются по мере повышения уровня.</p>
+    <p class="muted">Друзья, сообщения, подарки, рейтинги и справочник доступны внутри усадьбы.</p>
+  </section>
+  <footer class="landingFooter">
+    <span>dev. <strong>DarsiO</strong></span>
+    <a href="https://t.me/+oj92QMiuSwwwMzhi" target="_blank" rel="noopener noreferrer" class="telegramLink" aria-label="Telegram-канал DarsiO">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" width="23" height="23"><path d="M21.92 4.23a1.65 1.65 0 0 0-1.8-.22L2.79 11.1a1.38 1.38 0 0 0 .11 2.6l4.37 1.38 1.68 5.18c.18.56.5.81.85.81.28 0 .56-.15.8-.4l2.5-2.52 4.57 3.38c.83.61 1.66.3 1.91-.81l3.21-14.91a1.56 1.56 0 0 0-.87-1.58ZM9.1 14.49l9.48-7.18-7.63 8.65-.34 3.21-1.51-4.68Z"/></svg>
+      <span>Telegram</span>
+    </a>
+  </footer>
+  <p class="testNote">Тестовый сервер: данные и аккаунты не связаны с основной игрой.</p>
+</main>
+<script src="/app.js" defer></script>
+</body></html>
