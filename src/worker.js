@@ -24,6 +24,10 @@ async function friends(env,id){return all(env.DB,'SELECT u.id,u.nickname,f.statu
 async function isFriend(db,a,b){const [x,y]=[a,b].sort();return !!await get(db,"SELECT 1 AS ok FROM friends WHERE user_a=? AND user_b=? AND status='accepted'",x,y)}
 async function api(req,env,url){
 const route=url.pathname,method=req.method,db=env.DB;
+if(method==='GET'&&route==='/api/online'){
+const row=await get(db,'SELECT count(*) AS n FROM presence WHERE last_seen_ms>?',Date.now()-120000);
+return json({online:Number(row?.n||0),window_seconds:120})
+}
 if(method==='GET'&&route==='/api/health'){
 const checks={database:false,tables:false,password_crypto:false};
 try{await get(db,'SELECT 1 AS ok');checks.database=true}catch(e){console.error('Health D1 connection',e)}
@@ -47,6 +51,11 @@ const token=hex(bytes(32));try{await run(db,'INSERT INTO sessions(token_hash,use
 const me=await requireUser(req,env);
 if(method==='POST'&&route==='/api/logout'){const token=cookieToken(req);await run(db,'DELETE FROM sessions WHERE token_hash=?',await digest(token));return json({ok:true},200,{'set-cookie':cookie(req,'',0)})}
 if(method==='GET'&&route==='/api/me')return json({user:me});
+if(method==='POST'&&route==='/api/presence'){
+await run(db,'INSERT INTO presence(user_id,last_seen_ms) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET last_seen_ms=excluded.last_seen_ms',me.id,Date.now());
+const row=await get(db,'SELECT count(*) AS n FROM presence WHERE last_seen_ms>?',Date.now()-120000);
+return json({online:Number(row?.n||0),window_seconds:120})
+}
 if(method==='GET'&&route==='/api/save'){const s=await get(db,'SELECT game,revision FROM saves WHERE user_id=?',me.id);return json(s?{game:JSON.parse(s.game),revision:s.revision}:{game:null,revision:0})}
 if(method==='PUT'&&route==='/api/save'){const {game,revision}=await readJson(req);validateGame(game);if(!Number.isSafeInteger(revision)||revision<0)throw fail(400,'Неверная версия');
 const result=await run(db,"UPDATE saves SET game=?,revision=revision+1,updated_at=datetime('now') WHERE user_id=? AND revision=?",JSON.stringify(game),me.id,revision);
