@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS chat_clears (
+ user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ peer_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ cleared_through_id INTEGER NOT NULL DEFAULT 0,
+ PRIMARY KEY(user_id,peer_id)
+);

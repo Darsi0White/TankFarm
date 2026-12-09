@@ -24,6 +24,10 @@ async function friends(env,id){return all(env.DB,'SELECT u.id,u.nickname,f.statu
 async function isFriend(db,a,b){const [x,y]=[a,b].sort();return !!await get(db,"SELECT 1 AS ok FROM friends WHERE user_a=? AND user_b=? AND status='accepted'",x,y)}
 async function api(req,env,url){
 const route=url.pathname,method=req.method,db=env.DB;
+if(method==='GET'&&route==='/api/online'){
+const row=await get(db,'SELECT count(*) AS n FROM presence WHERE last_seen_ms>?',Date.now()-120000);
+return json({online:Number(row?.n||0),window_seconds:120})
+}
 if(method==='GET'&&route==='/api/health'){
 const checks={database:false,tables:false,password_crypto:false};
 try{await get(db,'SELECT 1 AS ok');checks.database=true}catch(e){console.error('Health D1 connection',e)}
@@ -47,6 +51,11 @@ const token=hex(bytes(32));try{await run(db,'INSERT INTO sessions(token_hash,use
 const me=await requireUser(req,env);
 if(method==='POST'&&route==='/api/logout'){const token=cookieToken(req);await run(db,'DELETE FROM sessions WHERE token_hash=?',await digest(token));return json({ok:true},200,{'set-cookie':cookie(req,'',0)})}
 if(method==='GET'&&route==='/api/me')return json({user:me});
+if(method==='POST'&&route==='/api/presence'){
+await run(db,'INSERT INTO presence(user_id,last_seen_ms) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET last_seen_ms=excluded.last_seen_ms',me.id,Date.now());
+const row=await get(db,'SELECT count(*) AS n FROM presence WHERE last_seen_ms>?',Date.now()-120000);
+return json({online:Number(row?.n||0),window_seconds:120})
+}
 if(method==='GET'&&route==='/api/save'){const s=await get(db,'SELECT game,revision FROM saves WHERE user_id=?',me.id);return json(s?{game:JSON.parse(s.game),revision:s.revision}:{game:null,revision:0})}
 if(method==='PUT'&&route==='/api/save'){const {game,revision}=await readJson(req);validateGame(game);if(!Number.isSafeInteger(revision)||revision<0)throw fail(400,'Неверная версия');
 const result=await run(db,"UPDATE saves SET game=?,revision=revision+1,updated_at=datetime('now') WHERE user_id=? AND revision=?",JSON.stringify(game),me.id,revision);
@@ -58,7 +67,14 @@ if(method==='GET'&&route==='/api/friends')return json({friends:await friends(env
 if(method==='POST'&&route==='/api/friends/request'){const b=await readJson(req);const who=await get(db,'SELECT id FROM users WHERE nickname_key=?',String(b.nickname||'').trim().toLowerCase());if(!who||who.id===me.id)throw fail(404,'Игрок не найден');const [a,c]=[who.id,me.id].sort();await run(db,"INSERT OR IGNORE INTO friends(user_a,user_b,status,requester) VALUES(?,?,'pending',?)",a,c,me.id);return json({ok:true})}
 if(method==='POST'&&route==='/api/friends/accept'){const b=await readJson(req);const [a,c]=[me.id,String(b.userId||'')].sort();const result=await run(db,"UPDATE friends SET status='accepted' WHERE user_a=? AND user_b=? AND status='pending' AND requester<>?",a,c,me.id);if(!result.meta.changes)throw fail(404,'Заявка не найдена');return json({ok:true})}
 if(method==='POST'&&route==='/api/friends/remove'){const b=await readJson(req);const [a,c]=[me.id,String(b.userId||'')].sort();await run(db,'DELETE FROM friends WHERE user_a=? AND user_b=?',a,c);return json({ok:true})}
-if(method==='GET'&&route.startsWith('/api/messages/')){const other=route.split('/').pop();if(!await isFriend(db,me.id,other))throw fail(403,'Сообщения доступны только друзьям');const rows=await all(db,'SELECT id,sender,receiver,body,created_at FROM (SELECT * FROM messages WHERE (sender=? AND receiver=?) OR (sender=? AND receiver=?) ORDER BY id DESC LIMIT 100) q ORDER BY id',me.id,other,other,me.id);return json({messages:rows})}
+if(method==='GET'&&route.startsWith('/api/messages/')){const other=route.split('/').pop();if(!await isFriend(db,me.id,other))throw fail(403,'Сообщения доступны только друзьям');const state=await get(db,'SELECT cleared_through_id AS id FROM chat_clears WHERE user_id=? AND peer_id=?',me.id,other);const rows=await all(db,'SELECT id,sender,receiver,body,created_at FROM (SELECT * FROM messages WHERE id>? AND ((sender=? AND receiver=?) OR (sender=? AND receiver=?)) ORDER BY id DESC LIMIT 300) q ORDER BY id',Number(state?.id||0),me.id,other,other,me.id);return json({messages:rows})}
+if(method==='DELETE'&&route.startsWith('/api/messages/')){
+const peer=route.split('/').pop();
+if(!await isFriend(db,me.id,peer))throw fail(403,'Переписку можно удалять только с другом');
+const last=await get(db,'SELECT MAX(id) AS n FROM messages WHERE (sender=? AND receiver=?) OR (sender=? AND receiver=?)',me.id,peer,peer,me.id);
+await run(db,'INSERT INTO chat_clears(user_id,peer_id,cleared_through_id) VALUES(?,?,?) ON CONFLICT(user_id,peer_id) DO UPDATE SET cleared_through_id=MAX(chat_clears.cleared_through_id,excluded.cleared_through_id)',me.id,peer,Number(last?.n||0));
+return json({ok:true});
+}
 if(method==='POST'&&route==='/api/messages'){const b=await readJson(req),other=String(b.userId||''),body=String(b.body||'').trim();if(!body||body.length>1000)throw fail(400,'Введите текст до 1000 символов');if(!await isFriend(db,me.id,other))throw fail(403,'Сообщения доступны только друзьям');await run(db,'INSERT INTO messages(sender,receiver,body) VALUES(?,?,?)',me.id,other,body);return json({ok:true})}
 if(method==='GET'&&route==='/api/ranking'){const metric=['level','coins','trophies','battles','depth'].includes(url.searchParams.get('metric'))?url.searchParams.get('metric'):'level',scope=url.searchParams.get('scope')==='friends';
 const rows=await all(db,`SELECT u.id,u.nickname,s.game FROM saves s JOIN users u ON u.id=s.user_id WHERE (?=0 OR u.id=? OR EXISTS(SELECT 1 FROM friends f WHERE f.status='accepted' AND ((f.user_a=? AND f.user_b=u.id) OR (f.user_b=? AND f.user_a=u.id)))) LIMIT 500`,scope?1:0,me.id,me.id,me.id);
@@ -78,7 +94,7 @@ async function serveGame(req,env){
 const me=await requireUser(req,env),save=await get(env.DB,'SELECT game,revision FROM saves WHERE user_id=?',me.id);if(!save)throw fail(404,'Сохранение отсутствует');
 const u=new URL(req.url);u.pathname='/legacy.html';const asset=await env.ASSETS.fetch(new Request(u.toString()));if(!asset.ok)throw fail(500,'Игровой файл не найден');
 let html=await asset.text(),serialized=JSON.stringify({game:JSON.parse(save.game),revision:save.revision}).replace(/</g,'\\u003c');
-const inject='<script>window.__TANKFARM_ONLINE__='+serialized+';localStorage.setItem("tankfarm-v1",JSON.stringify(window.__TANKFARM_ONLINE__.game.data));localStorage.setItem("tankfarm-farm",JSON.stringify(window.__TANKFARM_ONLINE__.game.farm));</script><script defer src="/game-bridge.js"></script>';
+const inject='<script>window.__TANKFARM_ONLINE__='+serialized+';localStorage.setItem("tankfarm-v1",JSON.stringify(window.__TANKFARM_ONLINE__.game.data));localStorage.setItem("tankfarm-farm",JSON.stringify(window.__TANKFARM_ONLINE__.game.farm));</script><script defer src="/game-bridge.js"></script><script defer src="/game-ui.js"></script><script defer src="/social-ui.js"></script>';
 html=html.replace('<script>',inject+'<script>').replace('function save(){','function save(){if(window.queueTankFarmCloudSave)window.queueTankFarmCloudSave();');
 return new Response(html,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}})
 }
