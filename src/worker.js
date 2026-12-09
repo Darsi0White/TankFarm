@@ -5,7 +5,7 @@ const U=()=>crypto.randomUUID();
 const hex=a=>Array.from(new Uint8Array(a),x=>x.toString(16).padStart(2,'0')).join('');
 const bytes=n=>crypto.getRandomValues(new Uint8Array(n));
 async function digest(s){return hex(await crypto.subtle.digest('SHA-256',enc.encode(s)))}
-async function derive(password,salt){const key=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:120000,hash:'SHA-256'},key,256))}
+async function derive(password,salt){const key=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:100000,hash:'SHA-256'},key,256))}
 async function passHash(pass){const salt=hex(bytes(16));return 'pbkdf2:'+salt+':'+await derive(pass,salt)}
 async function passCheck(pass,stored){if(!stored.startsWith('pbkdf2:'))return false;let [,salt,hash]=stored.split(':');let test=await derive(pass,salt);let d=0;for(let i=0;i<hash.length;i++)d|=hash.charCodeAt(i)^test.charCodeAt(i);return d===0}
 const get=(db,sql,...params)=>db.prepare(sql).bind(...params).first();
