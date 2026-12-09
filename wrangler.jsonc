@@ -1,5 +1,5 @@
 {
-  "name": "tankfarm-online",
+  "name": "tankfarm-staging",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-09",
   "assets": {
@@ -10,8 +10,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "tankfarm-db",
-      "database_id": "6ed529c7-432c-4794-a28f-1b93f5c811ba",
+      "database_name": "tankfarm-staging-db",
+      "database_id": "REPLACE_WITH_STAGING_D1_DATABASE_ID",
       "migrations_dir": "migrations"
     }
   ]
