@@ -1,18 +1,14 @@
 {
   "name": "tankfarm-online",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "type": "commonjs",
-  "engines": {
-    "node": ">=20"
-  },
+  "type": "module",
   "scripts": {
-    "start": "node server.js",
-    "check": "node --check server.js && node --check public/app.js && node --check public/game-bridge.js"
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "db": "wrangler d1 migrations apply tankfarm-db --remote"
   },
-  "dependencies": {
-    "express": "^4.21.2",
-    "pg": "^8.13.1",
-    "express-rate-limit": "^7.5.0"
+  "devDependencies": {
+    "wrangler": "^4.0.0"
   }
 }
