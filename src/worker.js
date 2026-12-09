@@ -63,13 +63,8 @@ if(method==='GET'&&route==='/api/gifts'){const rows=await all(db,'SELECT g.*,us.
 if(method==='POST'&&route==='/api/gifts'){const b=await readJson(req),other=String(b.userId||''),item=String(b.item||'').trim(),amount=Number(b.amount);
 if(!item||item.length>100||!Number.isSafeInteger(amount)||amount<1||amount>100000)throw fail(400,'Проверьте название и количество');
 if(!await isFriend(db,me.id,other))throw fail(403,'Подарки доступны только друзьям');
-const sender=await get(db,'SELECT game,revision FROM saves WHERE user_id=?',me.id),receiver=await get(db,'SELECT game,revision FROM saves WHERE user_id=?',other);
-if(!sender||!receiver)throw fail(404,'Сохранение не найдено');
-const source=JSON.parse(sender.game),dest=JSON.parse(receiver.game),stock=source.farm?.stock||{},received=dest.farm?.stock||{};
-if(!Number.isSafeInteger(stock[item])||stock[item]<amount)throw fail(400,'Недостаточно предметов');
-if(!Number.isSafeInteger(received[item]||0)||received[item]+amount>Number.MAX_SAFE_INTEGER)throw fail(400,'Недопустимое количество');
-stock[item]-=amount;received[item]=(received[item]||0)+amount;source.farm.stock=stock;dest.farm.stock=received;
-await db.batch([db.prepare('UPDATE saves SET game=?,revision=revision+1 WHERE user_id=? AND revision=?').bind(JSON.stringify(source),me.id,sender.revision),db.prepare('UPDATE saves SET game=?,revision=revision+1 WHERE user_id=? AND revision=?').bind(JSON.stringify(dest),other,receiver.revision),db.prepare('INSERT INTO gifts(sender,receiver,item,amount) VALUES(?,?,?,?)').bind(me.id,other,item,amount)]);
+try{await run(db,'INSERT INTO gifts(sender,receiver,item,amount) VALUES(?,?,?,?)',me.id,other,item,amount)}
+catch(e){if(/insufficient stock/i.test(String(e)))throw fail(400,'Недостаточно предметов');if(/not friends/i.test(String(e)))throw fail(403,'Пользователь не в друзьях');throw e}
 return json({ok:true})}
 throw fail(404,'Маршрут не найден');
 }
