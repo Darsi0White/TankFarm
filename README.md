@@ -1,24 +1,32 @@
-# Tank Farm Online (prototype)
+# Tank Farm Online — Cloudflare edition
 
-Tank Farm v70 migrated into a web app: account login, cloud saves, friend requests, direct messages, item gifts and rankings. The original offline game source is in `legacy.html`; `/game` injects the authenticated cloud-save bridge.
+## Status
 
-## Run locally
+**Prototype, not ready for unrestricted public launch.** Original offline game v70 is preserved as `legacy.html`. The online Worker implementation lives in `src/worker.js`, stores players/game saves in D1, and serves the original game with an injected cloud save bridge at `/game`.
 
-1. Install Node.js 20+ and a PostgreSQL database.
-2. Set `DATABASE_URL` in the environment (do not commit it).
-3. Run `npm install` then `npm start`.
-4. Open http://localhost:3000.
+Features: nickname/password signup, server sessions, separate saves, friend requests, private messages, item gifts with atomic database trigger, two ranking scopes, responsive dashboard. Login works from phone and computer (after deployment).
 
-PostgreSQL tables are initialized on startup. `/api/health` shows readiness without secrets.
+**Security limitations:** Game resource gains, replay validation, and prices are still computed in the client. Dishonest players can forge their saves, farm experience, or rankings. Do not invite the public until game actions and replay rewards are validated server-side and developer mode is disabled. Currently no password recovery. Do not reuse passwords.
 
-## Online deployment
+## Setup (Cloudflare Workers + D1)
 
-Use Render Web Service with `npm install` / `npm start` and set `DATABASE_URL` to the Render PostgreSQL internal URL. The `render.yaml` does **not** create any database or incur a paid database purchase automatically. Check PostgreSQL pricing and backups before production.
+1. In Cloudflare, create a **D1 SQL database** named `tankfarm-db` in the free plan.
+2. Copy the new D1 database ID (UUID, **not a password**) and replace `REPLACE_WITH_YOUR_D1_DATABASE_ID` in `wrangler.jsonc`. Do not change the D1 binding name `DB`.
+3. Connect GitHub repository `Darsi0White/TankFarm` to **Workers & Pages > Create Worker > Import a repository**. Worker/project name must match `tankfarm-online` in `wrangler.jsonc` (see Cloudflare Workers Builds docs).
+4. Build command: `npm install`. Deploy command: `npx wrangler d1 migrations apply DB --remote && npx wrangler deploy`. Or run these locally with Wrangler after logging in. Execute D1 migrations **before** launching the app.
+5. The public address will be `https://tankfarm-online.<your-subdomain>.workers.dev` (depending on the selected domain).
+6. Test `/api/health`, registration, login, account logout/login on mobile, friend requests, messages, saves, and gifts with two test users.
 
-## Important security warning
+The static legacy game lives in `public/legacy.html` so Worker static assets serve it, while `/game` authenticates and embeds the proper user save.
 
-**Early technical prototype, not an anti-cheat-safe public release.** The current Tank Farm v70 calculates game resources and experience in the browser. The server stores snapshots, checks ownership/version and handles social transfers transactionally, but it does not yet validate each farming/replay reward. A determined user can falsify their own progress or game data. Before opening public signup, all authoritative game actions, timers, costs, and replay rewards must be verified server-side. Developer mode must be removed on the public gameplay build. Gift/version conflicts are signaled as errors and require a reload.
+D1 migration files:
+- `0001_init.sql`: accounts, sessions, saves, friends, messages, gifts.
+- `0002_atomic_gifts.sql`: prevents concurrent gift requests from duplicating inventory.
 
-Passwords use scrypt, sessions are stored as hashed random tokens, HTTP-only cookies, and friend/message permissions are server checked. No email recovery is available; a lost password cannot currently be reset.
+## Free plan limitations
 
-The repository is currently **public**. Keep secrets in Render environment variables and switch the GitHub repository to private if you don't want to expose source code.
+Cloudflare Workers/D1 Free has request, database operations and storage quotas. This is not a guarantee of lifetime free unlimited usage. Automatic deployment requires GitHub integration; no personal PC needs to run continuously.
+
+## Retired Render prototype
+
+`server.js` and `render.yaml` refer to the **old** Render/PostgreSQL prototype, not Cloudflare. Do not use them for Cloudflare deployment. Render services can be suspended separately after checking that no player data needs migration.
