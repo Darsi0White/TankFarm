@@ -270,25 +270,26 @@ function drawExpansion(){
  let nav=$('estateExpansionControls');
  if(!nav){nav=el('div',undefined,world);nav.id='estateExpansionControls';nav.className='estateExpansionControls';scroll.parentNode.insertBefore(nav,scroll)}
  nav.replaceChildren();
- const home=btn(nav,'🏡 Основная территория',()=>switchEstateMap(1));home.classList.toggle('active',estateMapSide===1);
- if(expansionOpen()){const b=btn(nav,'➡ Новая территория',()=>switchEstateMap(2));b.classList.toggle('active',estateMapSide===2)}
- else if(level()>=600){const b=btn(nav,'🗺️ Расширить усадьбу • 100 000 монет',()=>{if(!farm.territoryExpanded&&level()>=600&&spend(100000)){farm.territoryExpanded=true;save();switchEstateMap(2)}});b.disabled=farm.coins<100000}
- else {const b=btn(nav,'🔒 Новая территория • ур. 600',()=>{});b.disabled=true}
+ const home=btn(nav,'🏡 Основная территория',()=>switchEstateMap(1));home.style.display=estateMapSide===2?'':'none';home.classList.toggle('active',estateMapSide===1);
+ if(expansionOpen()){if(estateMapSide===2)el('span','📍 Заречье',nav)}
+ else if(level()>=600){el('span','🗺️ Заречье — нажми на дорожный указатель для покупки',nav)}
+ else {el('span','🔒 Заречье • откроется на 600 уровне',nav)}
  const normal=$('estateMap');
  let secondary=$('estateExpansionSvg');
  if(!secondary){
   const ns='http://www.w3.org/2000/svg';
-  secondary=document.createElementNS(ns,'svg');secondary.id='estateExpansionSvg';secondary.setAttribute('viewBox','0 0 1300 680');secondary.setAttribute('role','img');secondary.setAttribute('aria-label','Расширенная территория усадьбы');secondary.classList.add('estateExpansionMap');scroll.append(secondary);
+  secondary=document.createElementNS(ns,'svg');secondary.id='estateExpansionSvg';secondary.setAttribute('viewBox','0 0 1300 680');secondary.setAttribute('role','img');secondary.setAttribute('aria-label','Заречье — соседний участок усадьбы');secondary.classList.add('estateExpansionMap');scroll.append(secondary);
   secondary.addEventListener('click',e=>{let g=e.target.closest('[data-expansion-page]');if(g)enterZone(g.dataset.expansionPage)});
   secondary.addEventListener('keydown',e=>{let g=e.target.closest('[data-expansion-page]');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();enterZone(g.dataset.expansionPage)}});
  }
  let sign=$('estateExpansionSign');
  if(!sign){
-  sign=document.createElementNS('http://www.w3.org/2000/svg','g');sign.id='estateExpansionSign';sign.setAttribute('tabindex','0');sign.setAttribute('role','button');sign.style.cursor='pointer';sign.innerHTML='<rect x="1088" y="442" width="186" height="66" rx="12" fill="#283f30" stroke="#eacb72" stroke-width="5"/><text x="1180" y="471" fill="#fff5c8" font-size="17" font-weight="bold" text-anchor="middle">➡ НОВАЯ</text><text x="1180" y="494" fill="#fff5c8" font-size="17" font-weight="bold" text-anchor="middle">ТЕРРИТОРИЯ</text>';
-  sign.addEventListener('click',()=>switchEstateMap(2));sign.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();switchEstateMap(2)}});
+  sign=document.createElementNS('http://www.w3.org/2000/svg','g');sign.id='estateExpansionSign';sign.setAttribute('tabindex','0');sign.setAttribute('role','button');sign.setAttribute('aria-label','Дорожный указатель: переход в Заречье');sign.style.cursor='pointer';sign.innerHTML='<g transform="translate(440 130)"><path d="M66 27V114" stroke="#624630" stroke-width="9"/><path d="M9 10L145 10 166 32 145 54H9Z" fill="#a87b41" stroke="#efcf83" stroke-width="5"/><text x="87" y="39" text-anchor="middle" fill="#fff7d7" font-size="21" font-weight="bold">ЗАРЕЧЬЕ ➜</text><rect x="8" y="60" width="142" height="26" rx="6" fill="#2c3b2d" stroke="#a9bf87" stroke-width="2"/><text x="79" y="78" text-anchor="middle" fill="#fff7d7" font-size="14">ур. 600</text></g>';
+  const openSign=()=>{if(level()<600)return;if(!farm.territoryExpanded){if(!confirm('Купить расширение «Заречье» за 100 000 монет?'))return;if(!spend(100000))return;farm.territoryExpanded=true;save()}switchEstateMap(2)};
+  sign.addEventListener('click',openSign);sign.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openSign()}});
   normal.append(sign);
  }
- sign.style.display=expansionOpen()?'':'none';
+ sign.style.display=level()>=600?'':'none';
  const tier=Math.max(0,Math.min(4,Number(farm.securityTier)||0));
  const guardPieces=(tier>=1?'<path d="M52 104H500V413H52Z" fill="none" stroke="#c6c2a8" stroke-width="14" stroke-dasharray="27 9"/>':'')+
  (tier>=2?'<g fill="#898b7a" stroke="#434841" stroke-width="4"><rect x="55" y="98" width="92" height="67" rx="6"/><rect x="415" y="354" width="92" height="67" rx="6"/></g><g fill="#202820"><rect x="88" y="120" width="25" height="12"/><rect x="448" y="373" width="25" height="12"/></g>':'')+
@@ -327,7 +328,7 @@ function drawExpansion(){
  <rect x="885" y="350" width="243" height="47" rx="8" fill="#243a2d"/>
  <text x="1008" y="380" text-anchor="middle" fill="#fff4cc" font-size="23">🎣 РЫБАК ${activeFisher?'• работает':''}</text>
  </g>
- <rect x="18" y="18" width="260" height="50" rx="10" fill="#203929"/><text x="148" y="50" text-anchor="middle" fill="#fff2c4" font-size="25">НОВАЯ ТЕРРИТОРИЯ</text>
+ <rect x="18" y="18" width="260" height="50" rx="10" fill="#203929"/><text x="148" y="50" text-anchor="middle" fill="#fff2c4" font-size="25">ЗАРЕЧЬЕ</text>
  `;
  normal.style.display=estateMapSide===2?'none':'';
  secondary.style.display=estateMapSide===2?'':'none';
