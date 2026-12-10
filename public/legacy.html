@@ -284,7 +284,7 @@ function drawExpansion(){
  }
  let sign=$('estateExpansionSign');
  if(!sign){
-  sign=document.createElementNS('http://www.w3.org/2000/svg','g');sign.id='estateExpansionSign';sign.setAttribute('tabindex','0');sign.setAttribute('role','button');sign.setAttribute('aria-label','Дорожный указатель: переход в Заречье');sign.style.cursor='pointer';sign.innerHTML='<g transform="translate(440 130)"><path d="M66 27V114" stroke="#624630" stroke-width="9"/><path d="M9 10L145 10 166 32 145 54H9Z" fill="#a87b41" stroke="#efcf83" stroke-width="5"/><text x="87" y="39" text-anchor="middle" fill="#fff7d7" font-size="21" font-weight="bold">ЗАРЕЧЬЕ ➜</text><rect x="8" y="60" width="142" height="26" rx="6" fill="#2c3b2d" stroke="#a9bf87" stroke-width="2"/><text x="79" y="78" text-anchor="middle" fill="#fff7d7" font-size="14">ур. 600</text></g>';
+  sign=document.createElementNS('http://www.w3.org/2000/svg','g');sign.id='estateExpansionSign';sign.setAttribute('tabindex','0');sign.setAttribute('role','button');sign.setAttribute('aria-label','Дорожный указатель: переход в Заречье');sign.style.cursor='pointer';sign.innerHTML='<g transform="translate(342 9)"><path d="M66 27V114" stroke="#624630" stroke-width="9"/><path d="M9 10L145 10 166 32 145 54H9Z" fill="#a87b41" stroke="#efcf83" stroke-width="5"/><text x="87" y="39" text-anchor="middle" fill="#fff7d7" font-size="21" font-weight="bold">ЗАРЕЧЬЕ ➜</text><rect x="8" y="60" width="142" height="26" rx="6" fill="#2c3b2d" stroke="#a9bf87" stroke-width="2"/><text x="79" y="78" text-anchor="middle" fill="#fff7d7" font-size="14">ур. 600</text></g>';
   const openSign=()=>{if(level()<600)return;if(!farm.territoryExpanded){if(!confirm('Купить расширение «Заречье» за 100 000 монет?'))return;if(!spend(100000))return;farm.territoryExpanded=true;save()}switchEstateMap(2)};
   sign.addEventListener('click',openSign);sign.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openSign()}});
   normal.append(sign);
@@ -299,10 +299,10 @@ function drawExpansion(){
  secondary.innerHTML=`
  <defs><linearGradient id="territoryGrass" x2="0" y2="1"><stop stop-color="#869872"/><stop offset="1" stop-color="#435b45"/></linearGradient></defs>
  <rect width="1300" height="680" fill="url(#territoryGrass)"/>
- <path d="M-20 518Q310 456 612 508T1340 400" fill="none" stroke="#41493f" stroke-width="120"/>
- <path d="M-20 518Q310 456 612 508T1340 400" fill="none" stroke="#a49e88" stroke-width="78"/>
- <path d="M612 508Q700 377 770 -35" fill="none" stroke="#41493f" stroke-width="116"/>
- <path d="M612 508Q700 377 770 -35" fill="none" stroke="#a49e88" stroke-width="76"/>
+ <path d="M-20 608Q340 572 650 605T1340 558" fill="none" stroke="#41493f" stroke-width="120"/>
+ <path d="M-20 608Q340 572 650 605T1340 558" fill="none" stroke="#a49e88" stroke-width="78"/>
+ <path d="M650 608Q640 480 640 362" fill="none" stroke="#41493f" stroke-width="108"/>
+ <path d="M650 608Q640 480 640 362" fill="none" stroke="#a49e88" stroke-width="72"/>
  <path d="M930 -30Q1000 95 1205 65T1350 260L1310 410Q1100 340 940 390Q860 264 930 -30Z" fill="#426f8b" stroke="#8eb5bb" stroke-width="9"/>
  <path d="M1000 78q42 -15 90 0m-85 58q48 -16 97 0m-54 74q56 12 95 -4" fill="none" stroke="#99c6ce" stroke-width="5" opacity=".8"/>
  <g data-expansion-page="Охрана" class="estateSpot" tabindex="0" role="button" aria-label="Охрана">
@@ -328,10 +328,22 @@ function drawExpansion(){
  <rect x="885" y="350" width="243" height="47" rx="8" fill="#243a2d"/>
  <text x="1008" y="380" text-anchor="middle" fill="#fff4cc" font-size="23">🎣 РЫБАК ${activeFisher?'• работает':''}</text>
  </g>
+ <g id="estateReturnSign" class="estateSpot" tabindex="0" role="button" aria-label="Вернуться в усадьбу" style="cursor:pointer">
+  <rect x="470" y="506" width="216" height="62" rx="8" fill="#624e30" stroke="#e1c281" stroke-width="5"/>
+  <path d="M490 536H521M490 536l16 -15M490 536l16 15" stroke="#fff1ce" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="597" y="531" text-anchor="middle" fill="#fff1ce" font-size="18" font-weight="bold">В УСАДЬБУ</text>
+  <text x="597" y="552" text-anchor="middle" fill="#fff1ce" font-size="14">← вернуться</text>
+ </g>
  <rect x="18" y="18" width="260" height="50" rx="10" fill="#203929"/><text x="148" y="50" text-anchor="middle" fill="#fff2c4" font-size="25">ЗАРЕЧЬЕ</text>
  `;
  normal.style.display=estateMapSide===2?'none':'';
  secondary.style.display=estateMapSide===2?'':'none';
+ const returnSign=secondary.querySelector('#estateReturnSign');
+ if(returnSign){
+  const returnHome=()=>switchEstateMap(1);
+  returnSign.addEventListener('click',returnHome);
+  returnSign.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();returnHome()}});
+ }
  secondary.style.width=(mapZoom*100)+'%';normal.style.width=(mapZoom*100)+'%';
 }
 function showWorld(){drawExpansion();refreshZones();$('world').hidden=false;$('farm').hidden=true;$('garage').hidden=true;$('worldStats').textContent='Уровень '+level()+' · '+fmt(farm.coins)+' монет'}function enterZone(page){if(page==='Аквариум')return;if(!zoneOpen(page)){if(constructionOrder.includes(page)&&eligibleBuild(page))constructionDialog(page);return;}insideHouse=false;$('world').hidden=true;if(page==='garage'){tab(false);render()}else{farmPage=page;tab(true)}window.scrollTo(0,0)}document.querySelectorAll('.mapzone').forEach(g=>{g.addEventListener('click',()=>enterZone(g.dataset.page));g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();enterZone(g.dataset.page)}})});
