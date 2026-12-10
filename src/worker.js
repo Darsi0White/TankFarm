@@ -89,6 +89,7 @@ if(method==='GET'&&route==='/api/messages/unread'){
  WHERE m.receiver=?
  AND m.id>COALESCE((SELECT r.last_read_id FROM message_reads r WHERE r.user_id=? AND r.peer_id=m.sender),0)
  AND m.id>COALESCE((SELECT c.cleared_through_id FROM chat_clears c WHERE c.user_id=? AND c.peer_id=m.sender),0)
+ AND EXISTS(SELECT 1 FROM friends f WHERE f.status='accepted' AND ((f.user_a=m.receiver AND f.user_b=m.sender) OR (f.user_b=m.receiver AND f.user_a=m.sender)))
  GROUP BY m.sender`,me.id,me.id,me.id);
  const byPeer={};let total=0;
  for(const row of rows){const n=Number(row.n)||0;byPeer[row.peer_id]=n;total+=n}
