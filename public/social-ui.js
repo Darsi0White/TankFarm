@@ -7,6 +7,40 @@ const field=(placeholder,type='text')=>{let e=document.createElement('input');e.
 async function request(path,method='GET',body){const r=await fetch('/api'+path,{method,headers:body?{'Content-Type':'application/json'}:{},credentials:'same-origin',body:body?JSON.stringify(body):undefined});let d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Ошибка сервера');return d}
 function notify(msg,error=false){if(!panel)return;const e=panel.querySelector('.tfSocialNotice');e.textContent=msg;e.style.color=error?'#ffb4a1':'#bde6a8'}
 function action(f){Promise.resolve().then(f).catch(e=>notify(e.message,true))}
+// Persistent unread indicator on the main Messages button and on the chat tab.
+let unreadByPeer={},unreadTotal=0,unreadFetching=false;
+const hudMessagesButton=document.querySelector('#estateHUD button[onclick*="openTankFarmSocial(\'messages\')"]');
+function updateUnreadIndicator(){
+ if(hudMessagesButton){
+  hudMessagesButton.classList.add('tfMessagesButton');
+  let badge=hudMessagesButton.querySelector('.tfUnreadBadge');
+  if(unreadTotal>0){
+   if(!badge){badge=txt('span',undefined,'tfUnreadBadge');badge.setAttribute('aria-label','Непрочитанные сообщения');hudMessagesButton.append(badge)}
+   badge.textContent=unreadTotal>99?'99+':String(unreadTotal);
+   hudMessagesButton.title='Непрочитанных сообщений: '+unreadTotal;
+  }else if(badge){badge.remove();hudMessagesButton.title='Личные сообщения'}
+ }
+ const tabs=panel?.querySelectorAll('.tfSocialTabs button');
+ const chatTab=tabs?.[1];
+ if(chatTab){
+  let badge=chatTab.querySelector('.tfUnreadBadge');
+  if(unreadTotal>0){if(!badge){badge=txt('span',undefined,'tfUnreadBadge');chatTab.append(badge)}badge.textContent=unreadTotal>99?'99+':String(unreadTotal)}
+  else badge?.remove();
+ }
+}
+async function refreshUnread(){
+ if(unreadFetching||document.hidden)return;
+ unreadFetching=true;
+ try{
+  const result=await request('/messages/unread');
+  unreadByPeer=result.byPeer||{};
+  unreadTotal=Math.max(0,Number(result.unread)||0);
+  updateUnreadIndicator();
+ }catch(e){/* Offline: keep the previous count until connectivity returns. */}
+ finally{unreadFetching=false}
+}
+refreshUnread();setInterval(refreshUnread,15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshUnread()});
 function shell(kind){if(panel)panel.remove();clearInterval(poll);poll=null;active=kind;peer=null;
 panel=txt('div',undefined,'tfSocialRoot');panel.id='tfSocialOverlay';
 const view=txt('div',undefined,'tfSocialDialog');
@@ -48,7 +82,7 @@ c.append(r);pane.append(c);
 async function showChatChooser(){const pane=host();if(!pane)return;pane.replaceChildren(txt('h3','💬 Сообщения'),txt('p','Выберите игрока из списка друзей, чтобы открыть переписку.'));
 await contacts();const accepted=people.filter(p=>p.status==='accepted');
 if(!accepted.length)pane.append(txt('p','Сначала добавьте друга во вкладке «Друзья».'));
-for(const p of accepted){const c=card(p);c.append(btn('Открыть чат',()=>action(()=>openChat(p))));pane.append(c)}
+for(const p of accepted){const c=card(p);const count=Number(unreadByPeer[p.id]||0);if(count)c.append(txt('small','🔴 Новых сообщений: '+count));c.append(btn('Открыть чат',()=>action(()=>openChat(p))));pane.append(c)}
 }
 async function openChat(p){
 if(!panel)return;peer=p;active='messages';panel.querySelectorAll('.tfSocialTabs button').forEach((b,i)=>b.classList.toggle('selected',i===1));
@@ -67,6 +101,13 @@ async function history(){if(!panel||peer?.id!==p.id)return;const d=await request
 if(!d.messages?.length)conversation.append(txt('p','История пуста. Напишите первое сообщение.'));
 for(const m of d.messages||[]){const c=txt('div',undefined,'tfChatMessage'+(m.sender===me?.id?' mine':''));const time=txt('small',(m.sender===me?.id?'Вы':'Друг')+' · '+new Date(m.created_at).toLocaleString('ru-RU'));c.append(time,txt('div',m.body));conversation.append(c)}
 conversation.scrollTop=conversation.scrollHeight;
+ // Mark only messages that were actually loaded in this open conversation.
+ const incoming=(d.messages||[]).filter(m=>m.receiver===me?.id||m.sender!==me?.id);
+ const lastSeen=Math.max(0,...incoming.map(m=>Number(m.id)||0));
+ if(lastSeen){
+  try{await request('/messages/read','POST',{userId:p.id,lastMessageId:lastSeen});await refreshUnread()}
+  catch(e){/* Retain the unread badge if acknowledgment fails. */}
+ }
 }
 clearInterval(poll);await history();poll=setInterval(()=>{if(!document.hidden)history().catch(()=>{})},12000);
 }
@@ -85,6 +126,9 @@ scope.onchange=()=>action(update);metric.onchange=()=>action(update);await updat
 }
 window.openTankFarmSocial=kind=>action(async()=>{shell(['friends','messages','rating'].includes(kind)?kind:'friends');me=(await request('/me')).user;change(active)});
 const css=document.createElement('style');css.textContent=`
+.tfMessagesButton{position:relative!important;overflow:visible!important}
+.tfUnreadBadge{position:absolute;right:-6px;top:-7px;min-width:17px;height:17px;padding:0 4px;box-sizing:border-box;border-radius:20px;background:#d92336;color:white;border:2px solid #20291d;font:700 10px/13px system-ui;display:inline-flex;justify-content:center;align-items:center;pointer-events:none;z-index:5}
+.tfSocialTabs button{position:relative}
 .tfSocialRoot{position:fixed;inset:0;z-index:1000003;background:#000b;padding:clamp(6px,2.5vw,24px);display:flex;align-items:center;justify-content:center}
 .tfSocialDialog{display:flex;flex-direction:column;background:#192619;color:#edf4e5;width:min(820px,100%);height:min(88dvh,850px);border:1px solid #728762;border-radius:12px;overflow:hidden;font:15px system-ui}
 .tfSocialHead{background:#30452a;display:flex;justify-content:space-between;align-items:center;padding:11px 15px;gap:12px}
