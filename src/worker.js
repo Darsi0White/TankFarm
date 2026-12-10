@@ -81,6 +81,29 @@ if(method==='GET'&&route==='/api/friends')return json({friends:await friends(env
 if(method==='POST'&&route==='/api/friends/request'){const b=await readJson(req);const who=await get(db,'SELECT id FROM users WHERE nickname_key=?',String(b.nickname||'').trim().toLowerCase());if(!who||who.id===me.id)throw fail(404,'Игрок не найден');const [a,c]=[who.id,me.id].sort();await run(db,"INSERT OR IGNORE INTO friends(user_a,user_b,status,requester) VALUES(?,?,'pending',?)",a,c,me.id);return json({ok:true})}
 if(method==='POST'&&route==='/api/friends/accept'){const b=await readJson(req);const [a,c]=[me.id,String(b.userId||'')].sort();const result=await run(db,"UPDATE friends SET status='accepted' WHERE user_a=? AND user_b=? AND status='pending' AND requester<>?",a,c,me.id);if(!result.meta.changes)throw fail(404,'Заявка не найдена');return json({ok:true})}
 if(method==='POST'&&route==='/api/friends/remove'){const b=await readJson(req);const [a,c]=[me.id,String(b.userId||'')].sort();await run(db,'DELETE FROM friends WHERE user_a=? AND user_b=?',a,c);return json({ok:true})}
+// Persist the per-conversation read cursor across devices.
+async function ensureMessageReads(){await run(db,'CREATE TABLE IF NOT EXISTS message_reads(user_id TEXT NOT NULL, peer_id TEXT NOT NULL, last_read_id INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(user_id,peer_id))')}
+if(method==='GET'&&route==='/api/messages/unread'){
+ await ensureMessageReads();
+ const rows=await all(db,`SELECT m.sender AS peer_id,COUNT(*) AS n FROM messages m
+ WHERE m.receiver=?
+ AND m.id>COALESCE((SELECT r.last_read_id FROM message_reads r WHERE r.user_id=? AND r.peer_id=m.sender),0)
+ AND m.id>COALESCE((SELECT c.cleared_through_id FROM chat_clears c WHERE c.user_id=? AND c.peer_id=m.sender),0)
+ GROUP BY m.sender`,me.id,me.id,me.id);
+ const byPeer={};let total=0;
+ for(const row of rows){const n=Number(row.n)||0;byPeer[row.peer_id]=n;total+=n}
+ return json({unread:total,byPeer});
+}
+if(method==='POST'&&route==='/api/messages/read'){
+ const body=await readJson(req),peer=String(body.userId||'');
+ if(!peer||!await isFriend(db,me.id,peer))throw fail(403,'Чат доступен только друзьям');
+ const maxId=Math.max(0,Math.floor(Number(body.lastMessageId)||0));
+ await ensureMessageReads();
+ // Acknowledgments cannot mark messages that have not yet been received from the server.
+ const last=await get(db,'SELECT MAX(id) AS id FROM messages WHERE receiver=? AND sender=? AND id<=?',me.id,peer,maxId);
+ if(last?.id)await run(db,'INSERT INTO message_reads(user_id,peer_id,last_read_id) VALUES(?,?,?) ON CONFLICT(user_id,peer_id) DO UPDATE SET last_read_id=MAX(message_reads.last_read_id,excluded.last_read_id)',me.id,peer,Number(last.id));
+ return json({ok:true});
+}
 if(method==='GET'&&route.startsWith('/api/messages/')){const other=route.split('/').pop();if(!await isFriend(db,me.id,other))throw fail(403,'Сообщения доступны только друзьям');const state=await get(db,'SELECT cleared_through_id AS id FROM chat_clears WHERE user_id=? AND peer_id=?',me.id,other);const rows=await all(db,'SELECT id,sender,receiver,body,created_at FROM (SELECT * FROM messages WHERE id>? AND ((sender=? AND receiver=?) OR (sender=? AND receiver=?)) ORDER BY id DESC LIMIT 300) q ORDER BY id',Number(state?.id||0),me.id,other,other,me.id);return json({messages:rows})}
 if(method==='DELETE'&&route.startsWith('/api/messages/')){
 const peer=route.split('/').pop();
