@@ -2,36 +2,159 @@
 (function(){
 const ctx=window.__TANKFARM_ONLINE__;
 if(!ctx)return;
-let version=ctx.revision,saving=false,dirty=false,blocked=false,timer=null;
+const clone=x=>JSON.parse(JSON.stringify(x));
+const sandbox=()=>!!window.tankFarmSyncIsSandbox?.();
+const normalize=game=>{
+ const g=clone(game);
+ if(g.farm)delete g.farm.cropClock; // Local animation clock must not generate save conflicts.
+ return g;
+};
+const live=()=>normalize(window.tankFarmSyncGetState?.()||{data:JSON.parse(localStorage.getItem('tankfarm-v1')||'[]'),farm:JSON.parse(localStorage.getItem('tankfarm-farm')||'{}')});
+let version=ctx.revision,base=normalize(ctx.game);
+let dirty=false,saving=false,fetching=false,blocked=false,debounce=null,retry=null,failures=0;
+const pollPeriod=4000;
+const indicator=document.getElementById('cloudGameState');
+if(indicator)indicator.title='Синхронизация с Cloudflare: проверка каждые 4 секунды';
 function status(msg,bad=false){
-const n=document.getElementById('cloudGameState');
-if(n){n.textContent=msg;n.style.color=bad?'#ffc2a3':'#c3dda4'}
+ if(!indicator)return;
+ indicator.textContent=msg;indicator.style.color=bad?'#ffc2a3':'#c3dda4';
+}
+function same(a,b){return JSON.stringify(a)===JSON.stringify(b)}
+function object(x){return x!==null&&typeof x==='object'&&!Array.isArray(x)}
+function merge(baseValue,localValue,remoteValue,path,conflicts){
+ if(same(localValue,baseValue))return cloneOrUndef(remoteValue);
+ if(same(remoteValue,baseValue)||same(localValue,remoteValue))return cloneOrUndef(localValue);
+ if(object(baseValue)&&object(localValue)&&object(remoteValue)){
+  const result={};
+  for(const key of new Set([...Object.keys(baseValue),...Object.keys(localValue),...Object.keys(remoteValue)])){
+   const value=merge(baseValue[key],localValue[key],remoteValue[key],path+'.'+key,conflicts);
+   if(value!==undefined)result[key]=value;
+  }
+  return result;
+ }
+ conflicts.push(path);return cloneOrUndef(localValue);
+}
+function cloneOrUndef(value){return value===undefined?undefined:clone(value)}
+let conflictBox=null;
+function hideConflict(){if(conflictBox){conflictBox.remove();conflictBox=null}}
+function conflictUI(paths){
+ if(conflictBox)return;
+ conflictBox=document.createElement('div');
+ conflictBox.style.cssText='position:fixed;left:12px;bottom:12px;z-index:2147483640;padding:14px;max-width:440px;background:#412b20;border:2px solid #e6a674;color:#ffefda;border-radius:12px;box-shadow:0 6px 28px #000b;font:14px system-ui';
+ const title=document.createElement('strong');title.textContent='⚠ Одновременные изменения на двух устройствах';conflictBox.append(title);
+ const p=document.createElement('p');p.textContent='Сохранения затрагивают одни и те же данные. Ничего не перезаписано. Скачай локальную копию перед загрузкой облачного сохранения. Совпадающие изменения: '+paths.slice(0,3).join(', ');conflictBox.append(p);
+ const btn=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.style.cssText='margin:5px;padding:8px;color:white;background:#655032;border:1px solid #ba956a';b.onclick=fn;conflictBox.append(b)};
+ btn('⬇ Скачать локальное сохранение',()=>{
+  const text=JSON.stringify(live(),null,2),url=URL.createObjectURL(new Blob([text],{type:'application/json'}));
+  const link=document.createElement('a');link.href=url;link.download='tankfarm-conflict-backup.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+ });
+ btn('Загрузить облачное сохранение',()=>{if(confirm('Локальные несинхронизированные изменения будут заменены последним облачным сохранением. Ты сохранил резервную копию?'))location.reload()});
+ document.body.append(conflictBox);
+}
+function markConflict(paths){
+ blocked=true;clearTimeout(debounce);clearTimeout(retry);
+ try{localStorage.setItem('tankfarm-sync-conflict-backup',JSON.stringify(live()))}catch(e){}
+ status('⚠ Конфликт — сохранено отдельно',true);
+ conflictUI(paths);
+}
+function schedule(delay=300){
+ if(blocked||sandbox())return;
+ clearTimeout(debounce);
+ debounce=setTimeout(flush,delay);
 }
 window.queueTankFarmCloudSave=function(){
-if(blocked)return;dirty=true;clearTimeout(timer);timer=setTimeout(flush,1500)
+ if(sandbox()||blocked)return;
+ dirty=true;status('☁ Изменения ожидают сохранения');schedule(300);
 };
+async function getRemote(since){
+ const query=since===null?'':'?since='+encodeURIComponent(since);
+ const r=await fetch('/api/save'+query,{credentials:'same-origin',cache:'no-store'});
+ if(!r.ok)throw Error('Получение сохранения: HTTP '+r.status);
+ return r.json();
+}
+function applyRemote(g){
+ if(sandbox())return false;
+ if(!window.tankFarmSyncApply?.(clone(g)))throw Error('Не удалось применить сохранение');
+ return true;
+}
+async function rebase(remote,local){
+ if(!remote.game)return false;
+ const latest=normalize(remote.game),conflicts=[];
+ const merged=merge(base,local,latest,'game',conflicts);
+ if(conflicts.length){markConflict(conflicts);return false}
+ if(!same(merged,local))applyRemote(merged);
+ version=remote.revision;base=latest;
+ dirty=!same(merged,latest);
+ if(dirty){status('☁ Объединение изменений…');schedule(100)}
+ else status('☁ Обновлено с другого устройства');
+ return true;
+}
 async function flush(){
-if(blocked||saving||!dirty)return;
-saving=true;dirty=false;status('☁ Сохраняется…');
-try{
-const game={data:JSON.parse(localStorage.getItem('tankfarm-v1')||'[]'),farm:JSON.parse(localStorage.getItem('tankfarm-farm')||'{}')};
-const r=await fetch('/api/save',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({game,revision:version})});
-const d=await r.json();if(!r.ok)throw Error(d.error||'Ошибка сохранения');
-version=d.revision;status('☁ Сохранено');
-}catch(e){
-blocked=true;status('⚠ Ошибка синхронизации',true);
-alert('Синхронизация остановлена. '+e.message+'\nНе продолжайте игру на нескольких устройствах одновременно. Перезагрузите страницу для получения актуального сохранения.')
-}finally{saving=false;if(dirty&&!blocked)window.queueTankFarmCloudSave()}
+ retry=null;
+ if(blocked||sandbox()||saving)return;
+ if(fetching){schedule(250);return}
+ if(!dirty)return;
+ saving=true;clearTimeout(debounce);
+ const current=live();
+ if(same(current,base)){dirty=false;saving=false;status('☁ Синхронизировано');return}
+ status('☁ Сохраняется…');
+ try{
+  const r=await fetch('/api/save',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({game:current,revision:version})});
+  if(r.status===409){
+   const remote=await getRemote(null);
+   await rebase(remote,live());
+  }else{
+   const response=await r.json().catch(()=>({}));
+   if(!r.ok)throw Error(response.error||'HTTP '+r.status);
+   version=response.revision;base=current;failures=0;
+   dirty=!same(live(),current);
+   status(dirty?'☁ Сохраняем новые изменения…':'☁ Синхронизировано');
+  }
+ }catch(e){
+  failures++;dirty=true;status('⚠ Нет связи — повторяем сохранение',true);
+  clearTimeout(retry);retry=setTimeout(flush,Math.min(15000,1000*Math.pow(2,Math.min(failures,4))));
+ }finally{
+  saving=false;
+  if(dirty&&!blocked&&!sandbox()&&!retry)schedule(400);
+ }
+}
+async function poll(){
+ if(document.hidden||saving||fetching||blocked||sandbox())return;
+ if(dirty){schedule(100);return}
+ fetching=true;
+ try{
+  const remote=await getRemote(version);
+  if(remote.unchanged){status('☁ Синхронизировано');return}
+  if(!remote.game)return;
+  // Do not discard actions made while the remote request was in flight.
+  const current=live(),latest=normalize(remote.game);
+  if(dirty||!same(current,base))await rebase({revision:remote.revision,game:latest},current);
+  else{if(applyRemote(latest)){version=remote.revision;base=latest;status('☁ Обновлено с другого устройства')}}
+  failures=0;
+ }catch(e){
+  status('⚠ Нет связи с облаком',true);
+ }finally{fetching=false}
+}
+function wake(){if(sandbox()||blocked)return;if(dirty)schedule(0);else poll()}
+setInterval(poll,pollPeriod);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(dirty)flush()}else{wake();updateOnline()}});
+window.addEventListener('focus',wake);
+window.addEventListener('online',wake);
+window.addEventListener('pagehide',()=>{if(dirty&&!saving)flush()});
+if(typeof BroadcastChannel!=='undefined'){
+ const channel=new BroadcastChannel('tankfarm-cloud-sync');
+ const prevQueue=window.queueTankFarmCloudSave;
+ window.queueTankFarmCloudSave=()=>{prevQueue();if(!sandbox())channel.postMessage('changed')};
+ channel.onmessage=()=>{if(!document.hidden)wake()};
 }
 async function updateOnline(){
-if(document.hidden)return;
-try{
-const r=await fetch('/api/presence',{method:'POST',credentials:'same-origin'});
-if(!r.ok)throw Error('HTTP '+r.status);
-const d=await r.json();const el=document.getElementById('tfOnlineGame');
-if(el)el.textContent='🟢 Онлайн: '+Number(d.online||0).toLocaleString('ru-RU');
-}catch(e){const el=document.getElementById('tfOnlineGame');if(el)el.textContent='Онлайн: —'}
+ if(document.hidden)return;
+ try{
+  const r=await fetch('/api/presence',{method:'POST',credentials:'same-origin'});
+  if(!r.ok)throw Error('HTTP '+r.status);
+  const d=await r.json();const el=document.getElementById('tfOnlineGame');
+  if(el)el.textContent='🟢 Онлайн: '+Number(d.online||0).toLocaleString('ru-RU');
+ }catch(e){const el=document.getElementById('tfOnlineGame');if(el)el.textContent='Онлайн: —'}
 }
-updateOnline();setInterval(updateOnline,45000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateOnline()});
-window.addEventListener('pagehide',()=>{if(dirty&&!saving)flush()});
+updateOnline();setInterval(updateOnline,45000);setTimeout(poll,1200);
 })();
