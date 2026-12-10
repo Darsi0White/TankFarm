@@ -70,7 +70,7 @@ await run(db,'INSERT INTO presence(user_id,last_seen_ms) VALUES(?,?) ON CONFLICT
 const row=await get(db,'SELECT count(*) AS n FROM presence WHERE last_seen_ms>?',Date.now()-120000);
 return json({online:Number(row?.n||0),window_seconds:120})
 }
-if(method==='GET'&&route==='/api/save'){const s=await get(db,'SELECT game,revision FROM saves WHERE user_id=?',me.id);return json(s?{game:JSON.parse(s.game),revision:s.revision}:{game:null,revision:0})}
+if(method==='GET'&&route==='/api/save'){const s=await get(db,'SELECT game,revision FROM saves WHERE user_id=?',me.id);if(!s)return json({game:null,revision:0});const since=url.searchParams.get('since');if(since!==null&&/^\d+$/.test(since)&&Number(since)===s.revision)return json({unchanged:true,revision:s.revision});return json({game:JSON.parse(s.game),revision:s.revision})}
 if(method==='PUT'&&route==='/api/save'){const {game,revision}=await readJson(req);validateGame(game);if(!Number.isSafeInteger(revision)||revision<0)throw fail(400,'Неверная версия');
 const result=await run(db,"UPDATE saves SET game=?,revision=revision+1,updated_at=datetime('now') WHERE user_id=? AND revision=?",JSON.stringify(game),me.id,revision);
 if(!result.meta.changes)throw fail(409,'Данные уже изменены на другом устройстве — обновите страницу');
