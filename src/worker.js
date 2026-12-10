@@ -70,7 +70,7 @@ await run(db,'INSERT INTO presence(user_id,last_seen_ms) VALUES(?,?) ON CONFLICT
 const row=await get(db,'SELECT count(*) AS n FROM presence WHERE last_seen_ms>?',Date.now()-120000);
 return json({online:Number(row?.n||0),window_seconds:120})
 }
-if(method==='GET'&&route==='/api/save'){const s=await get(db,'SELECT game,revision FROM saves WHERE user_id=?',me.id);return json(s?{game:JSON.parse(s.game),revision:s.revision}:{game:null,revision:0})}
+if(method==='GET'&&route==='/api/save'){const s=await get(db,'SELECT game,revision FROM saves WHERE user_id=?',me.id);if(!s)return json({game:null,revision:0});const since=url.searchParams.get('since');if(since!==null&&/^\d+$/.test(since)&&Number(since)===s.revision)return json({unchanged:true,revision:s.revision});return json({game:JSON.parse(s.game),revision:s.revision})}
 if(method==='PUT'&&route==='/api/save'){const {game,revision}=await readJson(req);validateGame(game);if(!Number.isSafeInteger(revision)||revision<0)throw fail(400,'Неверная версия');
 const result=await run(db,"UPDATE saves SET game=?,revision=revision+1,updated_at=datetime('now') WHERE user_id=? AND revision=?",JSON.stringify(game),me.id,revision);
 if(!result.meta.changes)throw fail(409,'Данные уже изменены на другом устройстве — обновите страницу');
@@ -109,7 +109,7 @@ const me=await requireUser(req,env),save=await get(env.DB,'SELECT game,revision 
 const u=new URL(req.url);u.pathname='/legacy.html';const asset=await env.ASSETS.fetch(new Request(u.toString()));if(!asset.ok)throw fail(500,'Игровой файл не найден');
 let html=await asset.text(),serialized=JSON.stringify({game:JSON.parse(save.game),revision:save.revision,tankNickname:identity?.tank_nickname||null}).replace(/</g,'\\u003c');
 const inject='<script>window.__TANKFARM_ONLINE__='+serialized+';localStorage.setItem("tankfarm-v1",JSON.stringify(window.__TANKFARM_ONLINE__.game.data));localStorage.setItem("tankfarm-farm",JSON.stringify(window.__TANKFARM_ONLINE__.game.farm));</script><script defer src="/game-bridge.js"></script><script defer src="/game-ui.js"></script><script defer src="/social-ui.js"></script>';
-html=html.replace('<script>',inject+'<script>').replace('function save(){','function save(){if(window.queueTankFarmCloudSave)window.queueTankFarmCloudSave();');
+html=html.replace('<script>',inject+'<script>').replace('function save(){','function save(){if(!devSnapshot&&window.queueTankFarmCloudSave)window.queueTankFarmCloudSave();');
 return new Response(html,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}})
 }
 export default {async fetch(req,env){try{
