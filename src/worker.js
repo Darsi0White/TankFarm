@@ -147,7 +147,7 @@ if(new URL(req.url).pathname==='/widget'){
  collapse.addEventListener('click',function(){document.body.classList.add('tfWidgetCollapsed')});
  })();
  <\/script>`;
- html=html.replace('</style>','</style>'+widgetStyle).replace('</html>',widgetScript+'</html>');
+ html=html.replace('</style>','</style>'+widgetStyle).replace('<div id="estateHUD">',widgetScript.slice(0,widgetScript.indexOf('<script>'))+'<div id="estateHUD">').replace('</html>',widgetScript.slice(widgetScript.indexOf('<script>'))+'</html>');
 }
 return new Response(html,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}})
 }
