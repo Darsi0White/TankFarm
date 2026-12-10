@@ -116,38 +116,79 @@ if(env.TANKFARM_STAGING_DEV==='enabled'){
 }
 
 if(new URL(req.url).pathname==='/widget'){
+ // A real narrow layout, rather than a scaled-down desktop page.
  const widgetStyle=`<style id="tfWidgetStyle">
- html,body{background:transparent!important}
- body.tfWidget{margin:0;max-width:100%;height:100dvh;overflow:auto;background:rgba(15,24,17,.94)!important;color:#eef6e6}
- body.tfWidget main{padding:7px;max-width:100%;overflow-x:hidden}
- body.tfWidget #estateHUD{position:static;padding:7px;gap:7px;font-size:12px}
- body.tfWidget #estateHUD .tfHudButtons{flex-wrap:wrap}
- body.tfWidget #estateHUD progress{width:120px}
- body.tfWidget section,body.tfWidget article{padding:8px;margin:6px 0}
- body.tfWidget h1,body.tfWidget main>small,body.tfWidget main>section.row{display:none}
- body.tfWidget .animalGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
- body.tfWidget .fieldlayout{grid-template-columns:1fr}
- body.tfWidget .fieldboard{grid-template-columns:repeat(3,minmax(0,1fr))}
+ html{width:100%;height:100%;overflow:hidden}
+ body.tfWidget{margin:0;width:100%;height:100dvh;overflow:hidden!important;background:transparent!important;color:#eef6e6;font-size:12px}
+ body.tfWidget #tfWidgetFrame{display:flex;flex-direction:column;width:100%;height:100dvh;min-width:0;background:rgba(18,30,21,.97);border:1px solid #6c8c65;border-radius:9px;overflow:hidden}
+ body.tfWidget #tfWidgetBar{height:36px;flex:none;display:flex;align-items:center;gap:6px;padding:3px 6px;background:#243724;border-bottom:1px solid #6c8c65}
+ body.tfWidget #tfWidgetBar strong{flex:1;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ body.tfWidget #tfWidgetBar button{font-size:11px;min-height:26px;padding:3px 8px;white-space:nowrap}
+ body.tfWidget #tfWidgetContent{flex:1;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+ body.tfWidget #estateHUD{position:static;z-index:auto;display:flex;flex-wrap:wrap;gap:5px;padding:6px;font-size:11px}
+ body.tfWidget #estateHUD>div:first-of-type{min-width:0}
+ body.tfWidget #estateHUD progress{width:100px;height:7px}
+ body.tfWidget #estateHUD .tfHudButtons{display:none!important}
+ body.tfWidget #estateHUD #tfOnlineGame{font-size:10px}
+ body.tfWidget #hudCoins{font-size:11px}
+ body.tfWidget main{width:100%;max-width:none;min-width:0;margin:0;padding:5px;overflow:hidden}
+ body.tfWidget main>h1,body.tfWidget main>small,body.tfWidget main>section.row{display:none!important}
+ body.tfWidget section,body.tfWidget article{min-width:0;padding:7px;margin:5px 0;border-radius:7px}
+ body.tfWidget h2{font-size:15px;overflow-wrap:anywhere}
+ body.tfWidget p,body.tfWidget small{overflow-wrap:anywhere}
+ body.tfWidget button,body.tfWidget input,body.tfWidget select{max-width:100%;min-width:0;min-height:29px;font-size:11px;padding:4px 6px;overflow-wrap:anywhere}
+ body.tfWidget .row{gap:4px;flex-wrap:wrap}
+ body.tfWidget main>nav{display:none!important}
+ body.tfWidget #world{display:none!important}
+ body.tfWidget #garage{display:none!important}
+ body.tfWidget #farm{display:block!important;max-width:100%;min-width:0}
+ body.tfWidget #farm>section:first-child{display:none}
+ body.tfWidget #farm>div.row{display:flex;gap:4px;overflow-x:auto;flex-wrap:nowrap;white-space:nowrap;padding:4px 0}
+ body.tfWidget #farm>div.row button{flex:none}
+ body.tfWidget .fieldlayout{display:block!important}
+ body.tfWidget .fieldboard{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:4px}
+ body.tfWidget .fieldtile{min-width:0;font-size:10px}
+ body.tfWidget .farmgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+ body.tfWidget .animalGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+ body.tfWidget .animalGrid button{min-height:64px;font-size:10px}
+ body.tfWidget .animalFilters,body.tfWidget .marketTabs{gap:3px}
+ body.tfWidget .animalFilters button{font-size:10px}
  body.tfWidget .roomGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
- body.tfWidget .marketList{max-height:55dvh}
- body.tfWidget button{min-height:32px;padding:5px 7px}
- body.tfWidget #tfWidgetBar{position:sticky;top:0;z-index:500;display:flex;align-items:center;gap:6px;background:#1a2a1e;border:1px solid #6c8c65;border-radius:8px;padding:5px;margin:3px}
- body.tfWidget #tfWidgetBar strong{flex:1}
- body.tfWidget.tfWidgetCollapsed{overflow:hidden;background:transparent!important;width:100%;height:100dvh}
- body.tfWidget.tfWidgetCollapsed>#tfWidgetBar{display:flex;width:max-content;max-width:100%;margin:3px;background:rgba(24,43,29,.96)}
- body.tfWidget.tfWidgetCollapsed>#estateHUD,body.tfWidget.tfWidgetCollapsed>main,body.tfWidget.tfWidgetCollapsed>dialog,body.tfWidget.tfWidgetCollapsed>.tfInfoMask,body.tfWidget.tfWidgetCollapsed>.tfSocialMask{display:none!important}
+ body.tfWidget .pondGrid{padding:5px;border-width:2px;border-radius:9px}
+ body.tfWidget .marketList{max-height:none;overflow:visible}
+ body.tfWidget .seedscroll{max-height:42dvh}
+ body.tfWidget .house3d svg,body.tfWidget .visual svg{max-width:100%;height:auto}
+ body.tfWidget #constructionDialog{max-width:calc(100vw - 12px)}
+ body.tfWidget.tfWidgetCollapsed #tfWidgetFrame{height:36px;border-radius:8px}
+ body.tfWidget.tfWidgetCollapsed #tfWidgetContent{display:none!important}
  body.tfWidget.tfWidgetCollapsed #tfWidgetCollapse{display:none}
  body.tfWidget:not(.tfWidgetCollapsed) #tfWidgetExpand{display:none}
+ @media(max-width:280px){
+ body.tfWidget #estateHUD{gap:3px;padding:4px}
+ body.tfWidget #hudMail{font-size:10px}
+ body.tfWidget .animalGrid,body.tfWidget .roomGrid,body.tfWidget .farmgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body.tfWidget h2{font-size:13px}
+ }
  </style>`;
- const widgetScript=`<div id="tfWidgetBar"><strong>🌾 Tank Farm</strong><button id="tfWidgetExpand" type="button" aria-label="Открыть усадьбу">Открыть</button><button id="tfWidgetCollapse" type="button" aria-label="Свернуть усадьбу">− Свернуть</button></div><script>
- (function(){
- document.body.classList.add('tfWidget','tfWidgetCollapsed');
- var expand=document.getElementById('tfWidgetExpand'),collapse=document.getElementById('tfWidgetCollapse');
- expand.addEventListener('click',function(){document.body.classList.remove('tfWidgetCollapsed')});
- collapse.addEventListener('click',function(){document.body.classList.add('tfWidgetCollapsed')});
- })();
- <\/script>`;
- html=html.replace('</style>','</style>'+widgetStyle).replace('<div id="estateHUD">',widgetScript.slice(0,widgetScript.indexOf('<script>'))+'<div id="estateHUD">').replace('</html>',widgetScript.slice(widgetScript.indexOf('<script>'))+'</html>');
+ const widgetBar='<div id="tfWidgetBar"><strong>🌾 Tank Farm</strong><button id="tfWidgetExpand" type="button">Открыть</button><button id="tfWidgetCollapse" type="button">− Свернуть</button></div>';
+ const widgetInit=`<script>(function(){
+ var body=document.body;
+ body.classList.add('tfWidget');
+ var content=document.getElementById('tfWidgetContent');
+ if(!content){return}
+ // Always start expanded: click-through mode may block the first interaction.
+ var expand=document.getElementById('tfWidgetExpand');
+ var collapse=document.getElementById('tfWidgetCollapse');
+ expand.addEventListener('click',function(e){e.stopPropagation();body.classList.remove('tfWidgetCollapsed')});
+ collapse.addEventListener('click',function(e){e.stopPropagation();body.classList.add('tfWidgetCollapsed')});
+ // Start on the farm tab, not on the full-width world map.
+ try{if(typeof tab==='function'){farmPage='Поле';tab(true)}}catch(e){console.error('Tank Farm widget initialization',e)}
+ })();<\/script>`;
+ html=html.replace('</style>','</style>'+widgetStyle);
+ html=html.replace('<div id="estateHUD">','<div id="tfWidgetFrame">'+widgetBar+'<div id="tfWidgetContent"><div id="estateHUD">');
+ html=html.replace('</script></html>','</script></div></div>'+widgetInit+'</html>');
+ // Stage injects developer tools after </script>; preserve those scripts outside the content frame.
+ if(!html.includes('id="tfWidgetContent"'))throw fail(500,'Не удалось подготовить компактный виджет');
 }
 return new Response(html,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}})
 }
