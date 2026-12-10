@@ -109,7 +109,11 @@ const me=await requireUser(req,env),save=await get(env.DB,'SELECT game,revision 
 const u=new URL(req.url);u.pathname='/legacy.html';const asset=await env.ASSETS.fetch(new Request(u.toString()));if(!asset.ok)throw fail(500,'Игровой файл не найден');
 let html=await asset.text(),serialized=JSON.stringify({game:JSON.parse(save.game),revision:save.revision,tankNickname:identity?.tank_nickname||null}).replace(/</g,'\\u003c');
 const inject='<script>window.__TANKFARM_ONLINE__='+serialized+';localStorage.setItem("tankfarm-v1",JSON.stringify(window.__TANKFARM_ONLINE__.game.data));localStorage.setItem("tankfarm-farm",JSON.stringify(window.__TANKFARM_ONLINE__.game.farm));</script><script defer src="/game-bridge.js"></script><script defer src="/game-ui.js"></script><script defer src="/social-ui.js"></script>';
-html=html.replace('<script>',inject+'<script>').replace('function save(){','function save(){if(window.queueTankFarmCloudSave)window.queueTankFarmCloudSave();');
+html=html.replace('<script>',inject+'<script>').replace('function save(){','function save(){if(!devSnapshot&&window.queueTankFarmCloudSave)window.queueTankFarmCloudSave();');
+if(env.TANKFARM_STAGING_DEV==='enabled'){
+  html=html.replace('</html>','<script defer src="/staging-dev.js"></script></html>');
+  html=html.replace('window.__TANKFARM_ONLINE__='+serialized+';','window.__TANKFARM_ONLINE__='+serialized+';window.__TANKFARM_DEV_ALLOWED__=true;');
+}
 return new Response(html,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}})
 }
 export default {async fetch(req,env){try{
