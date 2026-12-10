@@ -35,6 +35,27 @@ function merge(baseValue,localValue,remoteValue,path,conflicts){
  conflicts.push(path);return cloneOrUndef(localValue);
 }
 function cloneOrUndef(value){return value===undefined?undefined:clone(value)}
+const recoveryKey='tankfarm-replay-recovery-'+String(ctx.userId||'');
+function recoveryEntry(){try{const raw=localStorage.getItem(recoveryKey);return raw?JSON.parse(raw):null}catch(e){return null}}
+function exportRecovery(){
+ const copy=recoveryEntry();if(!copy)return;
+ const blob=new Blob([JSON.stringify(copy,null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(blob),link=document.createElement('a');
+ link.href=url;link.download='tankfarm-replay-recovery.json';link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+function showRecovery(){
+ const backup=recoveryEntry();if(!backup||document.getElementById('tfReplayRecovery'))return;
+ const box=document.createElement('div');box.id='tfReplayRecovery';
+ box.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;max-width:560px;margin:auto;z-index:2147483641;padding:12px;background:#302a17;border:2px solid #e3c36f;border-radius:12px;color:#fff4d7;box-shadow:0 6px 25px #000b;font:13px system-ui';
+ const title=document.createElement('strong');title.textContent='⚠ Найдены локальные реплеи, которых может не быть в облаке';box.append(title);
+ const p=document.createElement('p');p.textContent='Перед синхронизацией сохранена резервная копия боёв этого браузера. Сначала скачайте её, чтобы не потерять историю. Импорт JSON через обычную кнопку заменяет все данные — для восстановления боёв не используйте его без проверки.';box.append(p);
+ const b=document.createElement('button');b.textContent='⬇ Скачать сохранённые реплеи';b.style.cssText='padding:8px;margin-right:8px;background:#526d32;color:white;border:1px solid #bbd28b';b.onclick=exportRecovery;box.append(b);
+ const hide=document.createElement('button');hide.textContent='Скрыть';hide.onclick=()=>box.remove();box.append(hide);
+ document.body.append(box);
+ status('⚠ Есть резервная копия реплеев',true);
+}
+if(recoveryEntry())setTimeout(showRecovery,800);
 let conflictBox=null;
 function hideConflict(){if(conflictBox){conflictBox.remove();conflictBox=null}}
 function conflictUI(paths){
