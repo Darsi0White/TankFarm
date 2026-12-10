@@ -155,6 +155,7 @@ export default {async fetch(req,env){try{
 const url=new URL(req.url),origin=req.headers.get('origin');
 if(origin&&new URL(origin).origin!==url.origin)throw fail(403,'Недопустимый источник');
 if(url.pathname.startsWith('/api/'))return await api(req,env,url);
-if(url.pathname==='/game'||url.pathname==='/widget')return await serveGame(req,env);
+if(url.pathname==='/game')return await serveGame(req,env);
+if(url.pathname==='/widget'){try{return await serveGame(req,env)}catch(e){if(e.code===401)return Response.redirect(url.origin+'/',302);throw e}}
 return env.ASSETS.fetch(req)
 }catch(e){if(!e.code||e.code>=500)console.error('TankFarm worker error:',e);return json({error:e.code?e.message:'Ошибка сервера'},e.code||500)}}};
