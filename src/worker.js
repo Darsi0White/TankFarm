@@ -114,12 +114,47 @@ if(env.TANKFARM_STAGING_DEV==='enabled'){
   html=html.replace('</html>','<script defer src="/staging-dev.js"></script></html>');
   html=html.replace('window.__TANKFARM_ONLINE__='+serialized+';','window.__TANKFARM_ONLINE__='+serialized+';window.__TANKFARM_DEV_ALLOWED__=true;');
 }
+
+if(new URL(req.url).pathname==='/widget'){
+ const widgetStyle=`<style id="tfWidgetStyle">
+ html,body{background:transparent!important}
+ body.tfWidget{margin:0;max-width:100%;height:100dvh;overflow:auto;background:rgba(15,24,17,.94)!important;color:#eef6e6}
+ body.tfWidget main{padding:7px;max-width:100%;overflow-x:hidden}
+ body.tfWidget #estateHUD{position:static;padding:7px;gap:7px;font-size:12px}
+ body.tfWidget #estateHUD .tfHudButtons{flex-wrap:wrap}
+ body.tfWidget #estateHUD progress{width:120px}
+ body.tfWidget section,body.tfWidget article{padding:8px;margin:6px 0}
+ body.tfWidget h1,body.tfWidget main>small,body.tfWidget main>section.row{display:none}
+ body.tfWidget .animalGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body.tfWidget .fieldlayout{grid-template-columns:1fr}
+ body.tfWidget .fieldboard{grid-template-columns:repeat(3,minmax(0,1fr))}
+ body.tfWidget .roomGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body.tfWidget .marketList{max-height:55dvh}
+ body.tfWidget button{min-height:32px;padding:5px 7px}
+ body.tfWidget #tfWidgetBar{position:sticky;top:0;z-index:500;display:flex;align-items:center;gap:6px;background:#1a2a1e;border:1px solid #6c8c65;border-radius:8px;padding:5px;margin:3px}
+ body.tfWidget #tfWidgetBar strong{flex:1}
+ body.tfWidget.tfWidgetCollapsed{overflow:hidden;background:transparent!important;width:100%;height:100dvh}
+ body.tfWidget.tfWidgetCollapsed>#tfWidgetBar{display:flex;width:max-content;max-width:100%;margin:3px;background:rgba(24,43,29,.96)}
+ body.tfWidget.tfWidgetCollapsed>#estateHUD,body.tfWidget.tfWidgetCollapsed>main,body.tfWidget.tfWidgetCollapsed>dialog,body.tfWidget.tfWidgetCollapsed>.tfInfoMask,body.tfWidget.tfWidgetCollapsed>.tfSocialMask{display:none!important}
+ body.tfWidget.tfWidgetCollapsed #tfWidgetCollapse{display:none}
+ body.tfWidget:not(.tfWidgetCollapsed) #tfWidgetExpand{display:none}
+ </style>`;
+ const widgetScript=`<div id="tfWidgetBar"><strong>🌾 Tank Farm</strong><button id="tfWidgetExpand" type="button" aria-label="Открыть усадьбу">Открыть</button><button id="tfWidgetCollapse" type="button" aria-label="Свернуть усадьбу">− Свернуть</button></div><script>
+ (function(){
+ document.body.classList.add('tfWidget','tfWidgetCollapsed');
+ var expand=document.getElementById('tfWidgetExpand'),collapse=document.getElementById('tfWidgetCollapse');
+ expand.addEventListener('click',function(){document.body.classList.remove('tfWidgetCollapsed')});
+ collapse.addEventListener('click',function(){document.body.classList.add('tfWidgetCollapsed')});
+ })();
+ <\/script>`;
+ html=html.replace('</style>',widgetStyle+'</style>').replace('</body>',widgetScript+'</body>');
+}
 return new Response(html,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}})
 }
 export default {async fetch(req,env){try{
 const url=new URL(req.url),origin=req.headers.get('origin');
 if(origin&&new URL(origin).origin!==url.origin)throw fail(403,'Недопустимый источник');
 if(url.pathname.startsWith('/api/'))return await api(req,env,url);
-if(url.pathname==='/game')return await serveGame(req,env);
+if(url.pathname==='/game'||url.pathname==='/widget')return await serveGame(req,env);
 return env.ASSETS.fetch(req)
 }catch(e){if(!e.code||e.code>=500)console.error('TankFarm worker error:',e);return json({error:e.code?e.message:'Ошибка сервера'},e.code||500)}}};
