@@ -35,6 +35,97 @@ function merge(baseValue,localValue,remoteValue,path,conflicts){
  conflicts.push(path);return cloneOrUndef(localValue);
 }
 function cloneOrUndef(value){return value===undefined?undefined:clone(value)}
+const recoveryKey='tankfarm-replay-recovery-'+String(ctx.userId||'');
+function recoveryEntry(){try{const raw=localStorage.getItem(recoveryKey);return raw?JSON.parse(raw):null}catch(e){return null}}
+function exportRecovery(){
+ const copy=recoveryEntry();if(!copy)return;
+ const blob=new Blob([JSON.stringify(copy,null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(blob),link=document.createElement('a');
+ link.href=url;link.download='tankfarm-replay-recovery.json';link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+// Restore only unique replay records. Never overwrite farm progress or existing tank battles.
+function combineRecovery(remoteGame,recovery){
+ const merged=clone(remoteGame), data=merged.data||[];
+ const allIds=new Set(data.flatMap(t=>(t.replayIds?.[1]||[]).filter(Boolean)));
+ let added=0,skipped=0;
+ for(const oldTank of recovery.data||[]){
+  const sourceIds=oldTank.replayIds?.[1]||[];
+  const history=oldTank.modes?.[1]||[];
+  if(!Array.isArray(history)||!Array.isArray(sourceIds))continue;
+  const records=[];
+  for(let i=0;i<Math.min(sourceIds.length,history.length);i++){
+   const id=sourceIds[i];
+   if(typeof id!=='string'||!id){skipped++;continue}
+   if(allIds.has(id))continue;
+   records.push({id,value:history[i],details:oldTank.details?.[i]});
+  }
+  if(!records.length)continue;
+  let tank=data.find(t=>oldTank.vehicle&&t.vehicle===oldTank.vehicle);
+  if(!tank)tank=data.find(t=>t.id===oldTank.id);
+  if(!tank){
+   tank=clone(oldTank);
+   tank.modes=Array.isArray(tank.modes)?tank.modes:[Array(10).fill(null),[],[]];
+   tank.modes[1]=[];tank.modes[2]=[];
+   tank.replayIds=[[],[],[]];tank.details={};
+   // Re-evaluate newly restored progress instead of incorrectly inheriting reward milestones.
+   tank.reward100k=0;tank.reward10kXp=0;tank.reward10kDamage=0;
+   data.push(tank);
+  }
+  if(!Array.isArray(tank.modes?.[1])||!Array.isArray(tank.replayIds?.[1]))throw Error('Повреждённая история танка — восстановление остановлено.');
+  for(const record of records){
+   if(allIds.has(record.id))continue;
+   const i=tank.modes[1].length;
+   tank.modes[1].push(record.value);
+   tank.replayIds[1].push(record.id);
+   tank.details??={};
+   if(record.details!==undefined)tank.details[i]=clone(record.details);
+   allIds.add(record.id);added++;
+  }
+ }
+ return {merged,added,skipped};
+}
+async function recoverMissingReplays(){
+ if(blocked||saving||fetching||dirty||sandbox())throw Error('Завершите синхронизацию и повторите восстановление.');
+ const backup=recoveryEntry();if(!backup)throw Error('Резервная копия не найдена.');
+ if(!Array.isArray(backup.data))throw Error('Неверный формат локальной копии.');
+ for(let attempt=0;attempt<3;attempt++){
+  const remote=await getRemote(null);
+  if(!remote.game||!Array.isArray(remote.game.data))throw Error('Облачное сохранение не найдено.');
+  const result=combineRecovery(remote.game,backup);
+  if(!result.added)return {added:0,skipped:result.skipped};
+  const resp=await fetch('/api/save',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:remote.revision,game:result.merged})});
+  if(resp.status===409)continue; // Another device updated first; recompute union.
+  const body=await resp.json().catch(()=>({}));
+  if(!resp.ok)throw Error(body.error||'Ошибка облачного восстановления');
+  version=body.revision;base=normalize(result.merged);dirty=false;
+  applyRemote(result.merged);
+  status('☁ Восстановлены реплеи: '+result.added);
+  return {added:result.added,skipped:result.skipped};
+ }
+ throw Error('Облако одновременно меняется на другом устройстве. Повторите позже.');
+}
+function showRecovery(){
+ const backup=recoveryEntry();if(!backup||document.getElementById('tfReplayRecovery'))return;
+ const box=document.createElement('div');box.id='tfReplayRecovery';
+ box.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;max-width:560px;margin:auto;z-index:2147483641;padding:12px;background:#302a17;border:2px solid #e3c36f;border-radius:12px;color:#fff4d7;box-shadow:0 6px 25px #000b;font:13px system-ui';
+ const title=document.createElement('strong');title.textContent='⚠ Найдены локальные реплеи, которых может не быть в облаке';box.append(title);
+ const p=document.createElement('p');p.textContent='Перед синхронизацией сохранена резервная копия боёв этого браузера. Сначала скачайте её, чтобы не потерять историю. Импорт JSON через обычную кнопку заменяет все данные — для восстановления боёв не используйте его без проверки.';box.append(p);
+ const b=document.createElement('button');b.textContent='⬇ Скачать сохранённые реплеи';b.style.cssText='padding:8px;margin-right:8px;background:#526d32;color:white;border:1px solid #bbd28b';b.onclick=exportRecovery;box.append(b);
+ const restore=document.createElement('button');
+ restore.textContent='Восстановить недостающие бои';
+ restore.style.cssText='padding:8px;margin-right:8px;background:#316b56;color:white;border:1px solid #91d5b5';
+ restore.onclick=async()=>{
+  if(!confirm('Добавить в облако только отсутствующие бои из локальной копии? Текущие бои и данные усадьбы останутся без изменений. Рекомендуется сначала скачать копию.'))return;
+  restore.disabled=true;
+  try{const x=await recoverMissingReplays();alert(x.added?'Восстановлено боёв: '+x.added:'Все бои из копии уже есть в облаке.')}catch(e){alert('Восстановление не выполнено: '+e.message)}finally{restore.disabled=false}
+ };
+ box.append(restore);
+ const hide=document.createElement('button');hide.textContent='Скрыть';hide.onclick=()=>box.remove();box.append(hide);
+ document.body.append(box);
+ status('⚠ Есть резервная копия реплеев',true);
+}
+if(recoveryEntry())setTimeout(showRecovery,800);
 let conflictBox=null;
 function hideConflict(){if(conflictBox){conflictBox.remove();conflictBox=null}}
 function conflictUI(paths){
