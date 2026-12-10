@@ -186,7 +186,7 @@ if(new URL(req.url).pathname==='/widget'){
  })();<\/script>`;
  html=html.replace('</style>','</style>'+widgetStyle);
  html=html.replace('<div id="estateHUD">','<div id="tfWidgetFrame">'+widgetBar+'<div id="tfWidgetContent"><div id="estateHUD">');
- html=html.replace('</script></html>','</script></div></div>'+widgetInit+'</html>');
+ html=html.replace('</html>','</div></div>'+widgetInit+'</html>');
  // Stage injects developer tools after </script>; preserve those scripts outside the content frame.
  if(!html.includes('id="tfWidgetContent"'))throw fail(500,'Не удалось подготовить компактный виджет');
 }
