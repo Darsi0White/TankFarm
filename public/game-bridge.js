@@ -90,6 +90,7 @@ async function rebase(remote,local){
  return true;
 }
 async function flush(){
+ retry=null;
  if(blocked||sandbox()||saving)return;
  if(fetching){schedule(250);return}
  if(!dirty)return;
