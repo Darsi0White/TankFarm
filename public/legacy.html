@@ -172,7 +172,7 @@ function constructionDialog(x){
    btn(actions,'Открыть',()=>{d.close();enterZone(x)}).className='buildPay';
   }else if(v.end){
    el('p','Строится этап '+(v.done+1)+' • '+countdown(v.end),d);
-   if(devSnapshot)btn(actions,'Пропустить таймер',()=>{if(!devSnapshot||!v.end)return;v.end=Date.now();buildTick(x);save();refreshZones();redraw()});
+   // Production: construction timers cannot be skipped.
   }else{
    const cost=buildPrice(x,v.done);
    el('p','Следующий этап: '+fmt(cost)+' монет • '+buildTime(x,v.done)/60000+' мин',d);
