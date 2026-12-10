@@ -404,4 +404,16 @@ function wellArt(){let l=wellLevel(),stone=['#85877e','#a8a398','#b4a07b','#b8b9
 function wellPanel(a){if(!zoneOpen('Колодец'))return;let l=wellLevel(),stake=1000*l,payout=1500*l,chance=Math.min(100,5+(l-1)*0.000001),upgrade=10000*l;art(a,wellArt());el('h3','Колодец удачи • уровень '+l,a);el('p','Взнос: '+fmt(stake)+' • Возврат при удаче: '+fmt(payout)+' монет',a);el('p','При неудаче взнос теряется. Только игровые монеты.',a);if(farm.wellLast)el('p',farm.wellLast,a);let b=btn(a,'Бросить '+fmt(stake)+' монет',()=>{if(!zoneOpen('Колодец')||!spend(stake))return;let win=Math.random()*100<chance;if(win)farm.coins+=payout;farm.wellLast=win?'Удача! Возвращено '+fmt(payout)+' монет':'Колодец забрал '+fmt(stake)+' монет';save();renderFarm()});b.disabled=farm.coins<stake;if(l>=100){el('p','Максимальный уровень колодца — 100.',a);return}let u=btn(a,'Улучшить • '+fmt(upgrade)+' монет',()=>{if(!zoneOpen('Колодец')||!spend(upgrade))return;farm.wellLevel=l+1;save();renderFarm()});u.disabled=farm.coins<upgrade;}
 const refreshWellBase=refreshEstateModels;refreshEstateModels=function(){refreshWellBase();let g=document.getElementById('wellMapArt');if(g&&g.dataset.level!==String(wellLevel())){g.dataset.level=String(wellLevel());g.innerHTML='<svg width="135" height="85" viewBox="0 0 240 145">'+wellArt()+'</svg>'}};
 
+// Online synchronization: read/write the live game state, not stale localStorage copies.
+window.tankFarmSyncGetState=function(){return {data:JSON.parse(JSON.stringify(data)),farm:JSON.parse(JSON.stringify(farm))}};
+window.tankFarmSyncIsSandbox=function(){return !!devSnapshot};
+window.tankFarmSyncApply=function(game){
+ if(devSnapshot||!game||!Array.isArray(game.data)||!game.farm)return false;
+ data=JSON.parse(JSON.stringify(game.data));farm=JSON.parse(JSON.stringify(game.farm));
+ data.forEach(migrate);initializeTankXpRewards();migrateRewards();
+ localStorage.setItem('tankfarm-v1',JSON.stringify(data));
+ localStorage.setItem('tankfarm-farm',JSON.stringify(farm));
+ updateHUD();render();if(!$('farm').hidden)renderFarm();if(!$('world').hidden)refreshZones();
+ return true;
+};
 setInterval(()=>{let changed=false;for(let x of constructionOrder)if(buildTick(x))changed=true;if(changed)save();if(!$('world').hidden)refreshZones()},1000);migrateRewards();checkTankGoals();updateHUD();render();showWorld();restoreReplayFolder();</script></html>
