@@ -299,10 +299,11 @@ function drawExpansion(){
  secondary.innerHTML=`
  <defs><linearGradient id="territoryGrass" x2="0" y2="1"><stop stop-color="#869872"/><stop offset="1" stop-color="#435b45"/></linearGradient></defs>
  <rect width="1300" height="680" fill="url(#territoryGrass)"/>
- <path d="M-20 608Q340 572 650 605T1340 558" fill="none" stroke="#41493f" stroke-width="120"/>
- <path d="M-20 608Q340 572 650 605T1340 558" fill="none" stroke="#a49e88" stroke-width="78"/>
- <path d="M650 608Q640 480 640 362" fill="none" stroke="#41493f" stroke-width="108"/>
- <path d="M650 608Q640 480 640 362" fill="none" stroke="#a49e88" stroke-width="72"/>
+ <!-- The spur ends at the lower main road as a T junction, without crossing it. -->
+ <path d="M744 420Q744 505 744 598" fill="none" stroke="#42473e" stroke-width="92" stroke-linecap="round"/>
+ <path d="M744 420Q744 505 744 598" fill="none" stroke="#aaa18a" stroke-width="74" stroke-linecap="round"/>
+ <path d="M-35 612Q310 604 630 607T1340 606" fill="none" stroke="#42473e" stroke-width="100"/>
+ <path d="M-35 612Q310 604 630 607T1340 606" fill="none" stroke="#aaa18a" stroke-width="78"/>
  <path d="M930 -30Q1000 95 1205 65T1350 260L1310 410Q1100 340 940 390Q860 264 930 -30Z" fill="#426f8b" stroke="#8eb5bb" stroke-width="9"/>
  <path d="M1000 78q42 -15 90 0m-85 58q48 -16 97 0m-54 74q56 12 95 -4" fill="none" stroke="#99c6ce" stroke-width="5" opacity=".8"/>
  <g data-expansion-page="Охрана" class="estateSpot" tabindex="0" role="button" aria-label="Охрана">
@@ -329,11 +330,26 @@ function drawExpansion(){
  <text x="1008" y="380" text-anchor="middle" fill="#fff4cc" font-size="23">🎣 РЫБАК ${activeFisher?'• работает':''}</text>
  </g>
  <g id="estateReturnSign" class="estateSpot" tabindex="0" role="button" aria-label="Вернуться в усадьбу" style="cursor:pointer">
-  <rect x="470" y="506" width="216" height="62" rx="8" fill="#624e30" stroke="#e1c281" stroke-width="5"/>
-  <path d="M490 536H521M490 536l16 -15M490 536l16 15" stroke="#fff1ce" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="597" y="531" text-anchor="middle" fill="#fff1ce" font-size="18" font-weight="bold">В УСАДЬБУ</text>
-  <text x="597" y="552" text-anchor="middle" fill="#fff1ce" font-size="14">← вернуться</text>
+  <rect x="126" y="468" width="244" height="70" rx="8" fill="#624e30" stroke="#e1c281" stroke-width="5"/>
+  <path d="M144 503H176M144 503l16 -15M144 503l16 15" stroke="#fff1ce" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="265" y="495" text-anchor="middle" fill="#fff1ce" font-size="18" font-weight="bold">В УСАДЬБУ</text>
+  <text x="265" y="520" text-anchor="middle" fill="#fff1ce" font-size="14">← вернуться</text>
  </g>
+ <!-- Additional landscaping gives Zarечье the same full-map visual density as the original estate. -->
+ <g fill="#354d36" opacity=".8">
+ <ellipse cx="22" cy="33" rx="40" ry="25"/><ellipse cx="307" cy="26" rx="52" ry="28"/>
+ <ellipse cx="474" cy="36" rx="58" ry="23"/><ellipse cx="859" cy="36" rx="40" ry="25"/>
+ <ellipse cx="1176" cy="446" rx="75" ry="27"/><ellipse cx="63" cy="458" rx="55" ry="26"/>
+ <ellipse cx="1253" cy="518" rx="64" ry="26"/>
+ </g>
+ <g fill="#6c8c59" opacity=".82">
+ <circle cx="27" cy="27" r="20"/><circle cx="311" cy="22" r="18"/><circle cx="463" cy="31" r="17"/>
+ <circle cx="860" cy="31" r="19"/><circle cx="1186" cy="448" r="25"/><circle cx="1233" cy="505" r="22"/>
+ </g>
+ <g stroke="#c8c5a1" stroke-width="5" fill="none" opacity=".8">
+ <path d="M850 340v125M850 465h185"/><path d="M860 350l80 -25"/>
+ </g>
+ <g fill="#d4cb97" opacity=".65"><circle cx="57" cy="50" r="3"/><circle cx="397" cy="54" r="3"/><circle cx="881" cy="473" r="4"/><circle cx="1242" cy="390" r="4"/></g>
  <rect x="18" y="18" width="260" height="50" rx="10" fill="#203929"/><text x="148" y="50" text-anchor="middle" fill="#fff2c4" font-size="25">ЗАРЕЧЬЕ</text>
  `;
  normal.style.display=estateMapSide===2?'none':'';
