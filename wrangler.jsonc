@@ -14,5 +14,8 @@
       "database_id": "16a4dc75-f675-4488-ba7f-94b61e556c34",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  "vars": {
+    "TANKFARM_STAGING_DEV": "enabled"
+  }
 }
