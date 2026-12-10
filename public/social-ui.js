@@ -57,7 +57,10 @@ top.append(btn('← К списку',()=>{peer=null;clearInterval(poll);poll=nul
 btn('🗑 Удалить историю',()=>action(async()=>{if(!confirm('Удалить историю переписки с '+p.nickname+' только из вашего аккаунта? У друга сообщения останутся.'))return;await request('/messages/'+encodeURIComponent(p.id),'DELETE');await history()}),'danger'));
 pane.append(top);
 const conversation=txt('div',undefined,'tfChatHistory');pane.append(conversation);
-const input=field('Напишите сообщение...');input.maxLength=1000;const controls=row();controls.append(input,btn('Отправить',()=>action(send)));pane.append(controls);
+const input=field('Напишите сообщение...');input.maxLength=1000;const controls=row();const emojis=['😀','😁','😂','😍','🥰','😎','😢','😭','😡','👍','👎','❤️','🔥','⭐','🎉','😺','🐟','🌾','🚜','🎮','💪','🤝','🤣','🙏'];
+const emojiButton=btn('😊 Смайлики',()=>{picker.hidden=!picker.hidden});
+const picker=txt('div',undefined,'tfEmojiPicker');picker.hidden=true;for(const emoji of emojis){const b=btn(emoji,()=>{const start=input.selectionStart??input.value.length,end=input.selectionEnd??input.value.length;if(input.value.length+emoji.length>1000)return;input.value=input.value.slice(0,start)+emoji+input.value.slice(end);input.focus();input.setSelectionRange(start+emoji.length,start+emoji.length);picker.hidden=true});b.title=emoji;picker.append(b)}
+controls.append(input,emojiButton,btn('Отправить',()=>action(send)));pane.append(controls,picker);
 input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();action(send)}});
 async function send(){if(!input.value.trim())return;const msg=input.value;input.value='';try{await request('/messages','POST',{userId:p.id,body:msg});await history()}catch(e){input.value=msg;throw e}}
 async function history(){if(!panel||peer?.id!==p.id)return;const d=await request('/messages/'+encodeURIComponent(p.id));conversation.replaceChildren();
@@ -94,6 +97,9 @@ const css=document.createElement('style');css.textContent=`
 .tfSocialRow{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:10px 0}
 .tfSocialRow input{flex:1;min-width:130px}
 .tfSocialRow button{padding:9px}
+.tfEmojiPicker{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:4px;padding:8px;margin:6px 0;background:#30422d;border:1px solid #728762;border-radius:9px;max-height:160px;overflow-y:auto}
+.tfEmojiPicker[hidden]{display:none}
+.tfEmojiPicker button{padding:5px;font-size:21px;min-height:36px}
 .tfSocialCard{padding:12px;background:#233322;border:1px solid #476042;border-radius:9px;margin:9px 0;display:flex;flex-direction:column;gap:7px}
 .tfSocialCard small{color:#abc29f}
 .tfSocialContent h3{margin:8px 0}
