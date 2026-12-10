@@ -1,0 +1,128 @@
+'use strict';
+// Only the separately deployed staging Worker sets this flag. The production hostname
+// is explicitly excluded, even if this file is copied by accident.
+(function(){
+if(!window.__TANKFARM_DEV_ALLOWED__ || location.hostname!=='tankfarm-staging.cvote3.workers.dev')return;
+let opened=false;
+const copy=v=>JSON.parse(JSON.stringify(v));
+const initialState=()=>({data:copy(data),farm:copy(farm)});
+let snapshot=null;
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,Math.floor(Number(v)||min)));
+const style=document.createElement('style');
+style.textContent=`
+#tfDevToggle{position:fixed;right:14px;bottom:14px;z-index:2147483645;background:#9c6322;color:white;font-weight:700;box-shadow:0 6px 25px #000b}
+#tfDevPanel{position:fixed;right:12px;bottom:65px;z-index:2147483646;width:min(410px,calc(100vw - 24px));max-height:calc(100vh - 90px);overflow:auto;background:#20251d;border:2px solid #d5ab59;border-radius:14px;box-shadow:0 8px 40px #000d;padding:15px;color:#f4eedc;font:14px system-ui}
+#tfDevPanel[hidden]{display:none}
+#tfDevPanel h3{margin:0 0 8px;font-size:19px;color:#ffda8b}
+#tfDevPanel p{margin:8px 0}
+#tfDevPanel .devline{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:9px 0}
+#tfDevPanel label{display:block;color:#eadba9;margin:6px 0}
+#tfDevPanel input,#tfDevPanel select{flex:1;min-width:105px;width:100%;padding:8px;background:#10160e;color:#fff;border:1px solid #617652}
+#tfDevPanel button{padding:9px 11px;background:#3c5431;color:#fff;border:1px solid #789363}
+#tfDevPanel button:disabled{opacity:.5;cursor:default}
+#tfDevPanel .devwarning{background:#5b3519;padding:9px;border-radius:9px;color:#fff2cc}
+#tfDevPanel .devexit{background:#8c3434}
+#tfDevPanel .devmuted{color:#bac6ad;font-size:12px}
+`;
+document.head.append(style);
+const toggle=document.createElement('button');toggle.id='tfDevToggle';toggle.textContent='🛠 Разработчик';document.body.append(toggle);
+const panel=document.createElement('aside');panel.id='tfDevPanel';panel.hidden=true;panel.setAttribute('aria-label','Инструменты разработчика — только тестовая среда');document.body.append(panel);
+function node(parent,tag,text){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;parent.append(el);return el}
+function line(parent){const d=node(parent,'div');d.className='devline';return d}
+function input(parent,value,min,max){const e=node(parent,'input');e.type='number';e.value=String(value);e.min=String(min);e.max=String(max);e.step='1';return e}
+function choose(parent,arr){const s=node(parent,'select');for(const x of arr){const o=node(s,'option',String(x));o.value=String(x)}return s}
+function button(parent,text,fn,active=true){const b=node(parent,'button',text);b.disabled=!active;b.onclick=()=>{try{fn()}catch(e){alert('Ошибка тестового инструмента: '+e.message)}};return b}
+function headline(text){node(panel,'h4',text).style.margin='16px 0 5px'}
+function refresh(){
+  try{updateHUD();render();if(!$('farm').hidden)renderFarm();if(!$('world').hidden)refreshZones()}catch(e){console.error('Dev preview refresh:',e)}
+  if(opened)draw();
+}
+function activate(){
+ if(devSnapshot)return;
+ snapshot=initialState();
+ devSnapshot=snapshot;
+ devAllBuildings=false;
+ renderDevBadge();
+ refresh();
+}
+function restore(){
+ if(!snapshot)return;
+ data=copy(snapshot.data);farm=copy(snapshot.farm);
+ snapshot=null;devSnapshot=null;devAllBuildings=false;
+ renderDevBadge();
+ refresh();
+}
+function ensureActive(){if(!devSnapshot)throw Error('Сначала включите безопасный режим проверки')}
+function setLevel(n){
+ ensureActive();const levelNumber=clamp(n,1,10000);
+ const xp=levelNumber===1?0:Math.ceil(10.052331033722023*Math.pow(levelNumber-1,1/.65))+1;
+ farm.xp=xp;
+}
+function setHouse(n){ensureActive();farm.house=clamp(n,1,150)}
+function fillInterior(){
+ ensureActive();farm.rooms??={};const stage=houseStage(farm.house),room=farm.rooms[stage.t]??={};
+ for(const item of interiorItems())room[item]=stage.step+1;
+}
+function openAll(){
+ ensureActive();
+ devAllBuildings=true;
+ farm.coins=1000000000;setLevel(10000);setHouse(150);
+ farm.construction??={};for(const name of constructionOrder)farm.construction[name]={done:buildSpec(name).steps,end:0};
+ farm.build??={};for(const f of factories)farm.build[f[0]]=true;
+ farm.plots??=[];while(farm.plots.length<20)farm.plots.push(null);
+ farm.trees??=[];while(farm.trees.length<20)farm.trees.push(null);
+ farm.stock??={};for(const item of [...crops,...trees,...ores,...factories.map(x=>x[2])])farm.stock[item]=100000;
+ farm.seeds??={};crops.forEach((_,i)=>farm.seeds['c'+i]=100);trees.forEach((_,i)=>farm.seeds['t'+i]=100);
+ farm.livestockBought??={};animals.forEach((_,i)=>farm.livestockBought[i]=20);
+ farm.travelUnlocks??={};farm.rooms??={};
+ for(let h=1;h<=150;h+=5){const stage=houseStage(h);const room=farm.rooms[stage.t]??={};for(const name of furnishings.slice(0,3+stage.t))room[name]=5}
+ fillInterior();
+}
+function fakeReward(value){
+ ensureActive();farm.mail??=[];farm.mail.unshift({title:'ТЕСТОВАЯ награда разработчика',fxp:clamp(value,1,1000000),coins:0,claimed:false});
+}
+function fakeTankBattle(){
+ ensureActive();const name='Тестовый танк разработчика';let tank=data.find(t=>t.vehicle==='staging-dev-tank');
+ if(!tank){tank={id:'staging-dev-tank',name,nation:'СССР',tier:'10',role:'ТТ',vehicle:'staging-dev-tank',sharedGoals:true,modes:[Array(10).fill(null),[],[]],details:{},replayIds:[[],[],[]],reward100k:0,reward10kXp:0,reward10kDamage:0};data.push(tank)}
+ const index=tank.modes[1].length,id='staging-dev-'+index;
+ tank.modes[1].push(120000);tank.details[index]={xp:12500,damage:15500,id,net:120000};tank.replayIds[1].push(id);
+ checkTankGoals();
+ expanded[tank.id]=true;
+}
+function renderDevBadge(){toggle.textContent=devSnapshot?'🛠 ТЕСТ • ПЕСОЧНИЦА':'🛠 Разработчик'}
+function draw(){
+ panel.replaceChildren();
+ node(panel,'h3','🛠 Панель разработчика');
+ node(panel,'p','ТОЛЬКО ТЕСТОВАЯ ВЕРСИЯ').className='devwarning';
+ const status=node(panel,'p',devSnapshot?'🟢 Песочница включена — изменения НЕ сохраняются в аккаунте.':'⚪ Песочница выключена — настоящий тестовый прогресс не затрагивается.');
+ status.className='devmuted';
+ const top=line(panel);
+ button(top,devSnapshot?'Сбросить тестовые изменения':'Включить безопасный режим',()=>{if(devSnapshot)restore();else activate()});
+ button(top,'Закрыть панель',()=>{opened=false;panel.hidden=true});
+ if(!devSnapshot){node(panel,'p','В безопасном режиме можно испытать любые уровни и награды. После выхода исходный аккаунт восстановится.').className='devmuted';return}
+ headline('Уровень усадьбы');
+ let l=line(panel),lv=input(l,level(),1,10000);
+ button(l,'Установить',()=>{setLevel(lv.value);refresh()});
+ headline('Дом и интерьер');
+ let h=line(panel),house=input(h,farm.house,1,150);
+ button(h,'Установить дом',()=>{setHouse(house.value);refresh()});
+ button(line(panel),'Улучшить весь интерьер текущего дома',()=>{fillInterior();refresh()});
+ headline('Валюта и материалы');
+ let c=line(panel),coins=input(c,farm.coins,0,1000000000);
+ button(c,'Установить монеты',()=>{farm.coins=clamp(coins.value,0,1000000000);refresh()});
+ let stockline=line(panel),resource=choose(stockline,[...new Set([...crops,...trees,...ores,...factories.map(x=>x[2]),...Object.keys(farm.stock||{})])]);
+ const qty=input(stockline,10000,0,100000000);
+ button(stockline,'Выдать ресурс',()=>{farm.stock??={};farm.stock[resource.value]=(farm.stock[resource.value]||0)+clamp(qty.value,0,100000000);refresh()});
+ headline('Разблокировка и награды');
+ button(line(panel),'🔓 Открыть ВСЁ: здания, растения, животных и дом',()=>{openAll();refresh()});
+ let rw=line(panel),amount=input(rw,10,1,1000000);
+ button(rw,'📩 Выдать письмо с опытом',()=>{fakeReward(amount.value);refresh()});
+ button(line(panel),'🎯 Создать тестовый бой: серебро + опыт + урон',()=>{fakeTankBattle();refresh()});
+ button(line(panel),'🧹 Очистить тестовый прогресс и начать сначала',()=>{ensureActive();data=[];farm={coins:3000,xp:0,house:1,plots:[null,null],stock:{},mail:[],paid:{},jobs:[],build:{},decor:[],trees:[],lastAid:0,nick:boundTankNickname};devAllBuildings=false;refresh()});
+ headline('Выход');
+ button(line(panel),'⛔ Выйти без сохранения и вернуть исходное',()=>restore()).className='devexit';
+ node(panel,'p','Режим разработчика существует только на staging. Любые изменения автоматически отменяются после выхода или обновления страницы.').className='devmuted';
+}
+toggle.addEventListener('click',()=>{opened=!opened;panel.hidden=!opened;if(opened)draw()});
+renderDevBadge();
+})();
