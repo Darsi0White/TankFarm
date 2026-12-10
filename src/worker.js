@@ -81,30 +81,6 @@ if(method==='GET'&&route==='/api/friends')return json({friends:await friends(env
 if(method==='POST'&&route==='/api/friends/request'){const b=await readJson(req);const who=await get(db,'SELECT id FROM users WHERE nickname_key=?',String(b.nickname||'').trim().toLowerCase());if(!who||who.id===me.id)throw fail(404,'Игрок не найден');const [a,c]=[who.id,me.id].sort();await run(db,"INSERT OR IGNORE INTO friends(user_a,user_b,status,requester) VALUES(?,?,'pending',?)",a,c,me.id);return json({ok:true})}
 if(method==='POST'&&route==='/api/friends/accept'){const b=await readJson(req);const [a,c]=[me.id,String(b.userId||'')].sort();const result=await run(db,"UPDATE friends SET status='accepted' WHERE user_a=? AND user_b=? AND status='pending' AND requester<>?",a,c,me.id);if(!result.meta.changes)throw fail(404,'Заявка не найдена');return json({ok:true})}
 if(method==='POST'&&route==='/api/friends/remove'){const b=await readJson(req);const [a,c]=[me.id,String(b.userId||'')].sort();await run(db,'DELETE FROM friends WHERE user_a=? AND user_b=?',a,c);return json({ok:true})}
-// Persist the per-conversation read cursor across devices.
-async function ensureMessageReads(){await run(db,'CREATE TABLE IF NOT EXISTS message_reads(user_id TEXT NOT NULL, peer_id TEXT NOT NULL, last_read_id INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(user_id,peer_id))')}
-if(method==='GET'&&route==='/api/messages/unread'){
- await ensureMessageReads();
- const rows=await all(db,`SELECT m.sender AS peer_id,COUNT(*) AS n FROM messages m
- WHERE m.receiver=?
- AND m.id>COALESCE((SELECT r.last_read_id FROM message_reads r WHERE r.user_id=? AND r.peer_id=m.sender),0)
- AND m.id>COALESCE((SELECT c.cleared_through_id FROM chat_clears c WHERE c.user_id=? AND c.peer_id=m.sender),0)
- AND EXISTS(SELECT 1 FROM friends f WHERE f.status='accepted' AND ((f.user_a=m.receiver AND f.user_b=m.sender) OR (f.user_b=m.receiver AND f.user_a=m.sender)))
- GROUP BY m.sender`,me.id,me.id,me.id);
- const byPeer={};let total=0;
- for(const row of rows){const n=Number(row.n)||0;byPeer[row.peer_id]=n;total+=n}
- return json({unread:total,byPeer});
-}
-if(method==='POST'&&route==='/api/messages/read'){
- const body=await readJson(req),peer=String(body.userId||'');
- if(!peer||!await isFriend(db,me.id,peer))throw fail(403,'Чат доступен только друзьям');
- const maxId=Math.max(0,Math.floor(Number(body.lastMessageId)||0));
- await ensureMessageReads();
- // Acknowledgments cannot mark messages that have not yet been received from the server.
- const last=await get(db,'SELECT MAX(id) AS id FROM messages WHERE receiver=? AND sender=? AND id<=?',me.id,peer,maxId);
- if(last?.id)await run(db,'INSERT INTO message_reads(user_id,peer_id,last_read_id) VALUES(?,?,?) ON CONFLICT(user_id,peer_id) DO UPDATE SET last_read_id=MAX(message_reads.last_read_id,excluded.last_read_id)',me.id,peer,Number(last.id));
- return json({ok:true});
-}
 if(method==='GET'&&route.startsWith('/api/messages/')){const other=route.split('/').pop();if(!await isFriend(db,me.id,other))throw fail(403,'Сообщения доступны только друзьям');const state=await get(db,'SELECT cleared_through_id AS id FROM chat_clears WHERE user_id=? AND peer_id=?',me.id,other);const rows=await all(db,'SELECT id,sender,receiver,body,created_at FROM (SELECT * FROM messages WHERE id>? AND ((sender=? AND receiver=?) OR (sender=? AND receiver=?)) ORDER BY id DESC LIMIT 300) q ORDER BY id',Number(state?.id||0),me.id,other,other,me.id);return json({messages:rows})}
 if(method==='DELETE'&&route.startsWith('/api/messages/')){
 const peer=route.split('/').pop();
@@ -131,85 +107,9 @@ throw fail(404,'Маршрут не найден');
 async function serveGame(req,env){
 const me=await requireUser(req,env),save=await get(env.DB,'SELECT game,revision FROM saves WHERE user_id=?',me.id),identity=await get(env.DB,'SELECT tank_nickname FROM users WHERE id=?',me.id);if(!save)throw fail(404,'Сохранение отсутствует');
 const u=new URL(req.url);u.pathname='/legacy.html';const asset=await env.ASSETS.fetch(new Request(u.toString()));if(!asset.ok)throw fail(500,'Игровой файл не найден');
-let html=await asset.text(),serialized=JSON.stringify({game:JSON.parse(save.game),revision:save.revision,userId:me.id,tankNickname:identity?.tank_nickname||null}).replace(/</g,'\\u003c');
-const inject='<script>window.__TANKFARM_ONLINE__='+serialized+';'+"(function(){try{\nconst uid=window.__TANKFARM_ONLINE__.userId;\nconst ownerKey='tankfarm-cloud-owner',priorOwner=localStorage.getItem(ownerKey);\nconst raw=localStorage.getItem('tankfarm-v1');\nif(raw&&(!priorOwner||priorOwner===uid)){\n const old=JSON.parse(raw),incoming=window.__TANKFARM_ONLINE__.game.data;\n if(Array.isArray(old)&&Array.isArray(incoming)){\n  const allIds=new Set(incoming.flatMap(t=>(t.replayIds&&t.replayIds[1])||[]));\n  const missing=old.reduce((n,t)=>n+((t.replayIds&&t.replayIds[1])||[]).filter(id=>!allIds.has(id)).length,0);\n  const oldCount=old.reduce((n,t)=>n+(t.modes&&t.modes[1]||[]).length,0);\n  const cloudCount=incoming.reduce((n,t)=>n+(t.modes&&t.modes[1]||[]).length,0);\n  if(missing>0||(oldCount>cloudCount&&missing===0)){\n   const key='tankfarm-replay-recovery-'+uid;\n   const earlier=localStorage.getItem(key);\n   const earlierCount=earlier?JSON.parse(earlier).data.reduce((n,t)=>n+(t.modes&&t.modes[1]||[]).length,0):0;\n   if(!earlier||oldCount>earlierCount)localStorage.setItem(key,JSON.stringify({data:old,farm:JSON.parse(localStorage.getItem('tankfarm-farm')||'{}'),savedAt:new Date().toISOString(),missingAtStartup:missing,previousOwnerKnown:!!priorOwner}));\n   window.__TANKFARM_RECOVERY_ALERT__=true;\n  }\n }\n}\nlocalStorage.setItem(ownerKey,uid);\n}catch(e){window.__TANKFARM_RECOVERY_ERROR__=String(e)}})();"+';localStorage.setItem("tankfarm-v1",JSON.stringify(window.__TANKFARM_ONLINE__.game.data));localStorage.setItem("tankfarm-farm",JSON.stringify(window.__TANKFARM_ONLINE__.game.farm));</script><script defer src="/game-bridge.js"></script><script defer src="/game-ui.js"></script><script defer src="/social-ui.js"></script>';
+let html=await asset.text(),serialized=JSON.stringify({game:JSON.parse(save.game),revision:save.revision,tankNickname:identity?.tank_nickname||null}).replace(/</g,'\\u003c');
+const inject='<script>window.__TANKFARM_ONLINE__='+serialized+';localStorage.setItem("tankfarm-v1",JSON.stringify(window.__TANKFARM_ONLINE__.game.data));localStorage.setItem("tankfarm-farm",JSON.stringify(window.__TANKFARM_ONLINE__.game.farm));</script><script defer src="/game-bridge.js"></script><script defer src="/game-ui.js"></script><script defer src="/social-ui.js"></script>';
 html=html.replace('<script>',inject+'<script>').replace('function save(){','function save(){if(!devSnapshot&&window.queueTankFarmCloudSave)window.queueTankFarmCloudSave();');
-
-if(new URL(req.url).pathname==='/widget'){
- // A real narrow layout, rather than a scaled-down desktop page.
- const widgetStyle=`<style id="tfWidgetStyle">
- html{width:100%;height:100%;overflow:hidden}
- body.tfWidget{margin:0;width:100%;height:100dvh;overflow:hidden!important;background:transparent!important;color:#eef6e6;font-size:12px}
- body.tfWidget #tfWidgetFrame{display:flex;flex-direction:column;width:100%;height:100dvh;min-width:0;background:rgba(18,30,21,.97);border:1px solid #6c8c65;border-radius:9px;overflow:hidden}
- body.tfWidget #tfWidgetBar{height:36px;flex:none;display:flex;align-items:center;gap:6px;padding:3px 6px;background:#243724;border-bottom:1px solid #6c8c65}
- body.tfWidget #tfWidgetBar strong{flex:1;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- body.tfWidget #tfWidgetBar button{font-size:11px;min-height:26px;padding:3px 8px;white-space:nowrap}
- body.tfWidget #tfWidgetContent{flex:1;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
- body.tfWidget #estateHUD{position:static;z-index:auto;display:flex;flex-wrap:wrap;gap:5px;padding:6px;font-size:11px}
- body.tfWidget #estateHUD>div:first-of-type{min-width:0}
- body.tfWidget #estateHUD progress{width:100px;height:7px}
- body.tfWidget #estateHUD .tfHudButtons{display:none!important}
- body.tfWidget #estateHUD #tfOnlineGame{font-size:10px}
- body.tfWidget #hudCoins{font-size:11px}
- body.tfWidget main{width:100%;max-width:none;min-width:0;margin:0;padding:5px;overflow:hidden}
- body.tfWidget main>h1,body.tfWidget main>small,body.tfWidget main>section.row{display:none!important}
- body.tfWidget section,body.tfWidget article{min-width:0;padding:7px;margin:5px 0;border-radius:7px}
- body.tfWidget h2{font-size:15px;overflow-wrap:anywhere}
- body.tfWidget p,body.tfWidget small{overflow-wrap:anywhere}
- body.tfWidget button,body.tfWidget input,body.tfWidget select{max-width:100%;min-width:0;min-height:29px;font-size:11px;padding:4px 6px;overflow-wrap:anywhere}
- body.tfWidget .row{gap:4px;flex-wrap:wrap}
- body.tfWidget main>nav{display:none!important}
- body.tfWidget #world{display:none!important}
- body.tfWidget #garage{display:none!important}
- body.tfWidget #farm{display:block!important;max-width:100%;min-width:0}
- body.tfWidget #farm>section:first-child{display:none}
- body.tfWidget #farm>div.row{display:flex;gap:4px;overflow-x:auto;flex-wrap:nowrap;white-space:nowrap;padding:4px 0}
- body.tfWidget #farm>div.row button{flex:none}
- body.tfWidget .fieldlayout{display:block!important}
- body.tfWidget .fieldboard{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:4px}
- body.tfWidget .fieldtile{min-width:0;font-size:10px}
- body.tfWidget .farmgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
- body.tfWidget .animalGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
- body.tfWidget .animalGrid button{min-height:64px;font-size:10px}
- body.tfWidget .animalFilters,body.tfWidget .marketTabs{gap:3px}
- body.tfWidget .animalFilters button{font-size:10px}
- body.tfWidget .roomGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
- body.tfWidget .pondGrid{padding:5px;border-width:2px;border-radius:9px}
- body.tfWidget .marketList{max-height:none;overflow:visible}
- body.tfWidget .seedscroll{max-height:42dvh}
- body.tfWidget .house3d svg,body.tfWidget .visual svg{max-width:100%;height:auto}
- body.tfWidget #constructionDialog{max-width:calc(100vw - 12px)}
- body.tfWidget.tfWidgetCollapsed #tfWidgetFrame{height:36px;border-radius:8px}
- body.tfWidget.tfWidgetCollapsed #tfWidgetContent{display:none!important}
- body.tfWidget.tfWidgetCollapsed #tfWidgetCollapse{display:none}
- body.tfWidget:not(.tfWidgetCollapsed) #tfWidgetExpand{display:none}
- @media(max-width:280px){
- body.tfWidget #estateHUD{gap:3px;padding:4px}
- body.tfWidget #hudMail{font-size:10px}
- body.tfWidget .animalGrid,body.tfWidget .roomGrid,body.tfWidget .farmgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
- body.tfWidget h2{font-size:13px}
- }
- </style>`;
- const widgetBar='<div id="tfWidgetBar"><strong>🌾 Tank Farm</strong><button id="tfWidgetExpand" type="button">Открыть</button><button id="tfWidgetCollapse" type="button">− Свернуть</button></div>';
- const widgetInit=`<script>(function(){
- var body=document.body;
- body.classList.add('tfWidget');
- var content=document.getElementById('tfWidgetContent');
- if(!content){return}
- // Always start expanded: click-through mode may block the first interaction.
- var expand=document.getElementById('tfWidgetExpand');
- var collapse=document.getElementById('tfWidgetCollapse');
- expand.addEventListener('click',function(e){e.stopPropagation();body.classList.remove('tfWidgetCollapsed')});
- collapse.addEventListener('click',function(e){e.stopPropagation();body.classList.add('tfWidgetCollapsed')});
- // Start on the farm tab, not on the full-width world map.
- try{if(typeof tab==='function'){farmPage='Поле';tab(true)}}catch(e){console.error('Tank Farm widget initialization',e)}
- })();<\/script>`;
- html=html.replace('</style>','</style>'+widgetStyle);
- html=html.replace('<div id="estateHUD">','<div id="tfWidgetFrame">'+widgetBar+'<div id="tfWidgetContent"><div id="estateHUD">');
- html=html.replace('</html>','</div></div>'+widgetInit+'</html>');
- // Stage injects developer tools after </script>; preserve those scripts outside the content frame.
- if(!html.includes('id="tfWidgetContent"'))throw fail(500,'Не удалось подготовить компактный виджет');
-}
 return new Response(html,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}})
 }
 export default {async fetch(req,env){try{
@@ -217,6 +117,5 @@ const url=new URL(req.url),origin=req.headers.get('origin');
 if(origin&&new URL(origin).origin!==url.origin)throw fail(403,'Недопустимый источник');
 if(url.pathname.startsWith('/api/'))return await api(req,env,url);
 if(url.pathname==='/game')return await serveGame(req,env);
-if(url.pathname==='/widget'){try{return await serveGame(req,env)}catch(e){if(e.code===401)return Response.redirect(url.origin+'/',302);throw e}}
 return env.ASSETS.fetch(req)
 }catch(e){if(!e.code||e.code>=500)console.error('TankFarm worker error:',e);return json({error:e.code?e.message:'Ошибка сервера'},e.code||500)}}};
