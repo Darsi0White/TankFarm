@@ -52,8 +52,8 @@ const me=await requireUser(req,env);
 if(method==='POST'&&route==='/api/logout'){const token=cookieToken(req);await run(db,'DELETE FROM sessions WHERE token_hash=?',await digest(token));return json({ok:true},200,{'set-cookie':cookie(req,'',0)})}
 if(method==='GET'&&route==='/api/me')return json({user:me});
 if(method==='GET'&&route==='/api/tank-identity'){
-const current=await get(db,'SELECT tank_nickname FROM users WHERE id=?',me.id);
-return json({nickname:current?.tank_nickname||null,locked:!!current?.tank_nickname});
+const current=await get(db,'SELECT tank_nickname,tank_nickname_changes FROM users WHERE id=?',me.id);
+return json({nickname:current?.tank_nickname||null,locked:!!current?.tank_nickname,changesRemaining:current?.tank_nickname_changes?0:1});
 }
 if(method==='POST'&&route==='/api/tank-identity'){
 const input=await readJson(req),nickname=String(input.nickname||'').trim();
@@ -63,7 +63,20 @@ if(cur?.tank_nickname)throw fail(409,'Танковый ник уже закре�
 try{const result=await run(db,'UPDATE users SET tank_nickname=?,tank_nickname_key=? WHERE id=? AND tank_nickname IS NULL',nickname,nickname.toLowerCase(),me.id);
 if(!result.meta.changes)throw fail(409,'Танковый ник уже закреплён')}
 catch(e){if(/UNIQUE/i.test(String(e)))throw fail(409,'Такой танковый ник уже привязан к другому аккаунту');throw e}
-return json({nickname,locked:true});
+return json({nickname,locked:true,changesRemaining:1});
+}
+if(method==='POST'&&route==='/api/tank-identity/change'){
+const body=await readJson(req),nickname=String(body.nickname||'').trim();
+if(!/^[a-zA-Zа-яА-ЯёЁ0-9_\-]{2,24}$/u.test(nickname))throw fail(400,'Танковый ник: 2–24 символа, буквы, цифры, дефис или подчёркивание');
+const current=await get(db,'SELECT tank_nickname,tank_nickname_changes FROM users WHERE id=?',me.id);
+if(!current?.tank_nickname)throw fail(409,'Сначала закрепите первоначальный танковый ник');
+if(current.tank_nickname_changes>=1)throw fail(409,'Единственная смена танкового ника уже использована');
+if(current.tank_nickname.toLowerCase()===nickname.toLowerCase())throw fail(400,'Новый танковый ник должен отличаться от старого');
+try{
+const result=await run(db,'UPDATE users SET tank_nickname=?,tank_nickname_key=?,tank_nickname_changes=1 WHERE id=? AND tank_nickname IS NOT NULL AND tank_nickname_changes=0 AND tank_nickname_key<>?',nickname,nickname.toLowerCase(),me.id,nickname.toLowerCase());
+if(!result.meta.changes)throw fail(409,'Смена ника уже использована или ник не изменился');
+}catch(e){if(/UNIQUE/i.test(String(e)))throw fail(409,'Такой танковый ник уже привязан к другому аккаунту');throw e}
+return json({nickname,locked:true,changesRemaining:0});
 }
 
 if(method==='POST'&&route==='/api/presence'){
@@ -106,9 +119,9 @@ return json({ok:true})}
 throw fail(404,'Маршрут не найден');
 }
 async function serveGame(req,env){
-const me=await requireUser(req,env),save=await get(env.DB,'SELECT game,revision FROM saves WHERE user_id=?',me.id),identity=await get(env.DB,'SELECT tank_nickname FROM users WHERE id=?',me.id);if(!save)throw fail(404,'Сохранение отсутствует');
+const me=await requireUser(req,env),save=await get(env.DB,'SELECT game,revision FROM saves WHERE user_id=?',me.id),identity=await get(env.DB,'SELECT tank_nickname,tank_nickname_changes FROM users WHERE id=?',me.id);if(!save)throw fail(404,'Сохранение отсутствует');
 const u=new URL(req.url);u.pathname='/legacy.html';const asset=await env.ASSETS.fetch(new Request(u.toString()));if(!asset.ok)throw fail(500,'Игровой файл не найден');
-let html=await asset.text(),serialized=JSON.stringify({game:JSON.parse(save.game),revision:save.revision,tankNickname:identity?.tank_nickname||null}).replace(/</g,'\\u003c');
+let html=await asset.text(),serialized=JSON.stringify({game:JSON.parse(save.game),revision:save.revision,tankNickname:identity?.tank_nickname||null,tankNicknameChangesRemaining:identity?.tank_nickname_changes?0:1}).replace(/</g,'\\u003c');
 const inject='<script>window.__TANKFARM_ONLINE__='+serialized+';localStorage.setItem("tankfarm-v1",JSON.stringify(window.__TANKFARM_ONLINE__.game.data));localStorage.setItem("tankfarm-farm",JSON.stringify(window.__TANKFARM_ONLINE__.game.farm));</script><script defer src="/game-bridge.js"></script><script defer src="/game-ui.js"></script><script defer src="/social-ui.js"></script>';
 html=html.replace('<script>',inject+'<script>').replace('function save(){','function save(){if(window.queueTankFarmCloudSave)window.queueTankFarmCloudSave();');
 return new Response(html,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}})
