@@ -412,6 +412,18 @@ function mathGame(container){
  const notice=h('p','',container);
  click(container,'Проверить',()=>{if(Number(field.value)===answer&&field.value.trim())rewardGame('math');else notice.textContent='Пока неверно, попробуй ещё раз!'});
 }
+function holidayTimeLeft(){
+ const ms=Math.max(0,end-Date.now()),seconds=Math.floor(ms/1000);
+ const days=Math.floor(seconds/86400),hours=Math.floor((seconds%86400)/3600);
+ const minutes=Math.floor((seconds%3600)/60),secs=seconds%60;
+ const pad=x=>String(x).padStart(2,'0');
+ return days+' дн. '+pad(hours)+' ч. '+pad(minutes)+' мин. '+pad(secs)+' сек.';
+}
+function updateHolidayCountdown(){
+ const timer=$id('nyHolidayCountdown');
+ if(!timer)return;
+ timer.textContent=Date.now()<end?holidayTimeLeft():'Ивент завершён';
+}
 function eventPanel(parent){
  const a=h('section',undefined,parent,'nyEvent');
  const event=storage(),shown=event.completed?20:event.level;
@@ -419,6 +431,9 @@ function eventPanel(parent){
  const top=h('div',undefined,a,'nyEventTop');
  const art=h('div',undefined,top,'nyTreePreview');art.innerHTML=ornamentSvg(shown,event.completed);
  const info=h('div',undefined,top);
+ const timer=h('p',undefined,info,'nyCountdown');
+ h('span','⏳ До конца новогоднего ивента: ',timer);
+ const clock=h('strong',holidayTimeLeft(),timer);clock.id='nyHolidayCountdown';
  h('h3',event.completed?'✨ Ёлка наряжена!':'Уровень ёлки '+shown+' / 20',info);
  h('p','Украшения добавляются по мере выполнения заданий. На 20-м уровне появятся звезда и подарки.',info);
  if(event.completed)h('p','🏅 Медаль «Новый год 2027» • постоянный бонус +1% монет',info);
@@ -536,7 +551,7 @@ const css=h('style',undefined,document.head);css.textContent=`
 .nyWinter #estateExpansionSvg>rect:first-of-type{fill:#e9f4f9}
 .nyWinter #estateExpansionSvg{filter:saturate(.65) brightness(1.13)}
 .nyPageNavigation{padding:6px 0 12px}.nyPageNavigation button{border:1px solid #8da78f;background:#304536;border-radius:8px;padding:10px 14px}.nyEvent,.nyProfile{padding:15px;margin-top:12px;background:#1c3025;border:1px solid #6f9576;border-radius:12px}
-.nyEventTop{display:flex;flex-wrap:wrap;gap:12px}.nyTreePreview{width:min(300px,100%);flex:none}.nyTreePreview svg{width:100%;height:auto}.nyEventTop>div:last-child{flex:1;min-width:180px}
+.nyCountdown{font-size:clamp(14px,2.1vw,18px);line-height:1.55;margin:5px 0 12px;color:#ffe9b7}.nyCountdown strong{font-variant-numeric:tabular-nums;white-space:nowrap;color:#fff4d9}.nyEventTop{display:flex;flex-wrap:wrap;gap:12px}.nyTreePreview{width:min(300px,100%);flex:none}.nyTreePreview svg{width:100%;height:auto}.nyEventTop>div:last-child{flex:1;min-width:180px}
 .nyQuest{padding:12px;border:1px solid #6b8867;border-radius:10px;margin:10px 0;background:#243829}
 .nyQuest progress{display:block;width:100%;margin:7px 0}.nyQuest p{margin:8px 0}
 .nyTabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.nyTabs button.active{background:#557d4b}
@@ -577,6 +592,6 @@ const levelButton=$id('hudLevel')?.closest('div');if(levelButton){
 }
 fetch('/api/me',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(d=>{playerNickname=d?.user?.nickname||'';updateHUD()}).catch(()=>{});
 function repaint(){seasonOverlay();treeOnMap()}
-repaint();updateHUD();setInterval(repaint,60000);
+repaint();updateHUD();setInterval(repaint,60000);setInterval(updateHolidayCountdown,1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){repaint();updateHUD()}});
 })();
