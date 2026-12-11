@@ -194,41 +194,92 @@ function stationDrawing(s){
  '<text x="970" y="458" text-anchor="end" fill="#f4e9d4" font-size="14" opacity=".8">TANK FARM · RAILWAY</text></svg>';
 }
 function trainDrawing(t){
- const color=modelColor(t),type=family(t),up=stat(t,'cosmetics'),level=stat(t,'engine'),wheelCount=type==='steam'?5:type==='speed'?4:6;
- const width=400,design=t.model%9;let out='<svg viewBox="0 0 1040 265" role="img" aria-label="'+model(t).replace(/&/g,'&amp;')+'"><rect width="1040" height="265" fill="#233b40"/><path d="M0 228H1040M0 252H1040" stroke="#8f9b9b" stroke-width="6"/>';
+ // Detailed, scalable side-view locomotive with actual attached wagons.
+ // SVG keeps mobile rendering light, with motion tied to the train's real dispatch state.
+ const type=family(t),color=modelColor(t),up=stat(t,'cosmetics'),engine=stat(t,'engine'),design=t.model%9;
+ const active=t.status==='running',wagons=(t.wagons||[]).slice(0,5);
+ const locomotiveWidth=600,wagonWidth=176,canvasWidth=Math.max(1060,locomotiveWidth+wagons.length*wagonWidth+55);
+ const name=model(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+ const wheel=(cx,cy,r)=>'<g class="railLocoWheel" style="transform-origin:'+cx+'px '+cy+'px"><circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="#182329" stroke="#a8b2a7" stroke-width="8"/><circle cx="'+cx+'" cy="'+cy+'" r="'+(r-8)+'" fill="#33444b" stroke="#c3b9a2" stroke-width="3"/>'+Array.from({length:6},(_,i)=>'<path d="M'+cx+' '+cy+'v-'+(r-9)+'" stroke="#b6c4c0" stroke-width="4" transform="rotate('+(i*60)+' '+cx+' '+cy+')"/>').join('')+'<circle cx="'+cx+'" cy="'+cy+'" r="7" fill="#d9c8a9"/></g>';
+ const metal='<linearGradient id="locoSteel" x2="0" y2="1"><stop stop-color="#f0f3e8"/><stop offset=".18" stop-color="#96abb0"/><stop offset=".55" stop-color="#405762"/><stop offset="1" stop-color="#233740"/></linearGradient>';
+ let out='<svg viewBox="0 0 '+canvasWidth+' 380" role="img" aria-label="Боковая модель '+name+' и сцепленные вагоны" xmlns="http://www.w3.org/2000/svg"><defs>'+
+ '<linearGradient id="locoSky" x2="0" y2="1"><stop stop-color="#293e54"/><stop offset=".65" stop-color="#6c8c96"/><stop offset="1" stop-color="#e8b993"/></linearGradient>'+metal+
+ '<linearGradient id="locoTint" x2="0" y2="1"><stop stop-color="#d0d6cb" stop-opacity=".48"/><stop offset=".35" stop-color="'+color+'"/><stop offset="1" stop-color="#182a31"/></linearGradient>'+
+ '<linearGradient id="locoWindow" x2="0" y2="1"><stop stop-color="#b2d8de"/><stop offset="1" stop-color="#3d6475"/></linearGradient>'+
+ '<filter id="locoShadow"><feDropShadow dx="3" dy="7" stdDeviation="7" flood-color="#07111a" flood-opacity=".65"/></filter>'+
+ '<radialGradient id="locoLight"><stop stop-color="#fff5bb" stop-opacity=".9"/><stop offset="1" stop-color="#fff5bb" stop-opacity="0"/></radialGradient>'+
+ '<style>.railLocoWheel{animation:railLocoSpin 1s linear infinite;animation-play-state:'+(active?'running':'paused')+'}.railExhaust{animation:railLocoSteam 3.2s ease-out infinite;animation-play-state:'+(active?'running':'paused')+'}.railTrainBounce{animation:railLocoBounce .35s ease-in-out infinite alternate;animation-play-state:'+(active?'running':'paused')+'}.railLightBeam{animation:railLocoGlow 2s infinite alternate}@keyframes railLocoSpin{to{transform:rotate(360deg)}}@keyframes railLocoSteam{0%{opacity:0;transform:translate(0,0) scale(.5)}25%{opacity:.55}100%{opacity:0;transform:translate(-45px,-90px) scale(2)}}@keyframes railLocoBounce{to{transform:translateY(-2px)}}@keyframes railLocoGlow{to{opacity:.75}}@media(prefers-reduced-motion:reduce){.railLocoWheel,.railExhaust,.railTrainBounce,.railLightBeam{animation:none}}</style></defs>'+
+ '<rect width="'+canvasWidth+'" height="380" fill="url(#locoSky)"/><circle cx="'+(canvasWidth-135)+'" cy="82" r="95" fill="url(#locoLight)" opacity=".6"/>'+
+ '<path d="M0 235Q160 195 370 229T820 220T'+canvasWidth+' 217V380H0Z" fill="#476e68" opacity=".8"/>'+
+ '<path d="M0 253Q270 232 520 254T'+canvasWidth+' 239V380H0Z" fill="#3c5454"/>'+
+ Array.from({length:Math.floor(canvasWidth/48)},(_,i)=>'<path d="M'+i*48+' 255v-27m-13 27h26" stroke="#334d48" stroke-width="5" opacity=".66"/>').join('')+
+ '<path d="M0 331H'+canvasWidth+'" stroke="#2a353d" stroke-width="24"/><path d="M0 331H'+canvasWidth+'" stroke="#d4d7cc" stroke-width="5"/><path d="M0 352H'+canvasWidth+'" stroke="#2a353d" stroke-width="17"/>'+
+ Array.from({length:Math.ceil(canvasWidth/32)},(_,i)=>'<rect x="'+(i*32)+'" y="324" width="13" height="31" rx="2" fill="#7c6654"/>').join('')+
+ '<rect x="14" y="14" width="'+Math.min(570,canvasWidth-28)+'" height="47" rx="10" fill="#11242b" opacity=".76"/>'+
+ '<text x="30" y="46" font-size="25" font-weight="700" fill="#f3e6c6">'+t.model+' · '+name+'</text>'+
+ '<text x="'+(canvasWidth-26)+'" y="45" text-anchor="end" font-size="17" font-weight="bold" fill="#f4e3bc">'+(active?'● В РЕЙСЕ':'● НА СТАНЦИИ')+'</text>'+
+ '<g class="railTrainBounce" filter="url(#locoShadow)">';
  if(type==='steam'){
-  out+='<path d="M60 179H'+(width-20)+'V205H60Z" fill="'+color+'" stroke="#b3aa7d" stroke-width="6"/><rect x="88" y="88" width="195" height="93" rx="30" fill="'+color+'"/><rect x="111" y="57" width="25" height="43" fill="#3c3b39"/><path d="M290 73H352V181H290Z" fill="'+color+'"/><rect x="295" y="88" width="46" height="43" fill="#b7cacc"/><path d="M355 178h55v32h-55Z" fill="#604c39"/><path d="M70 171L45 198h50Z" fill="#ab6e4a"/>';
+  // Boiler, front smoke box, pistons, valve gear, cab, tender and real animated driving wheels.
+  out+='<path d="M54 285L79 249H558V307H54Z" fill="#293d43" stroke="#c9bb9a" stroke-width="5"/>'+
+  '<path d="M67 239H404V255H67Z" fill="#c6a579"/>'+
+  '<rect x="94" y="150" width="328" height="99" rx="49" fill="url(#locoTint)" stroke="#d4c7a6" stroke-width="7"/>'+
+  '<path d="M106 173Q244 149 406 172" fill="none" stroke="#f4e4c2" stroke-width="5" opacity=".55"/>'+
+  '<ellipse cx="109" cy="199" rx="44" ry="51" fill="#293940" stroke="#c7b8a0" stroke-width="9"/>'+
+  '<circle cx="109" cy="197" r="16" fill="#9ea8a8" stroke="#e9ddbd" stroke-width="4"/>'+
+  '<rect x="180" y="122" width="33" height="54" rx="5" fill="#343a3b" stroke="#c5b18f" stroke-width="5"/>'+
+  '<path d="M174 122h44l12 -10h-70Z" fill="#a9987a"/>'+
+  '<rect x="339" y="131" width="28" height="39" rx="8" fill="#9c8e7c" stroke="#d7c9a7" stroke-width="4"/>'+
+  '<path d="M419 140H540V260H419Z" fill="url(#locoTint)" stroke="#c4b598" stroke-width="6"/>'+
+  '<path d="M414 143L425 98H535L551 143Z" fill="#334a50" stroke="#d9c6a5" stroke-width="6"/>'+
+  '<rect x="445" y="153" width="65" height="61" rx="5" fill="url(#locoWindow)" stroke="#cfbfa7" stroke-width="7"/>'+
+  '<path d="M477 155v55" stroke="#e7e0c6" stroke-width="4"/>'+
+  '<path d="M455 234h92" stroke="#e6c892" stroke-width="5"/>'+
+  '<rect x="552" y="195" width="42" height="106" rx="4" fill="#534d45" stroke="#c8b292" stroke-width="5"/>'+
+  '<path d="M80 259v25M400 256v26" stroke="#b8aa91" stroke-width="8"/>';
+  for(const x of [126,205,284,363])out+=wheel(x,295,x===126?22:31);
+  out+='<path d="M205 295H365" stroke="#d7d0bc" stroke-width="7"/><path d="M165 273L224 295 307 282" fill="none" stroke="#ceb795" stroke-width="5"/>';
+  for(let i=0;i<5;i++)out+='<ellipse class="railExhaust" cx="'+(194+i*3)+'" cy="'+(116-i*5)+'" rx="'+(9+i*2)+'" ry="'+(7+i*2)+'" fill="#e1eaeb" opacity=".35" style="animation-delay:-'+i*.58+'s"/>';
  }else if(type==='speed'){
-  out+='<path d="M35 186Q33 129 125 86L210 74H400V207H45Z" fill="'+color+'" stroke="#c6d3d2" stroke-width="5"/><path d="M84 139L150 96H205L178 139Z" fill="#aacbd2"/>';
+  out+='<path d="M38 265Q33 192 110 151Q200 100 332 111H551L581 139V289H43Z" fill="url(#locoTint)" stroke="#d0d7d2" stroke-width="7"/>'+
+  '<path d="M52 237Q67 168 182 136L265 127 202 203Z" fill="url(#locoWindow)" stroke="#f0e2ba" stroke-width="6"/>'+
+  '<path d="M52 263H569" stroke="#e9c88d" stroke-width="8"/><path d="M99 236Q235 172 562 187" stroke="#e8f1e7" stroke-width="4" fill="none" opacity=".5"/>'+
+  '<path d="M276 148h239" stroke="#d8e0de" stroke-width="4"/>'+
+  '<circle cx="76" cy="256" r="13" fill="#fff4b6"/>';
+  for(const x of [112,212,372,475])out+=wheel(x,301,19);
  }else{
-  out+='<path d="M36 193V95L85 67H'+(width-24)+'V209H36Z" fill="'+color+'" stroke="#9fafaa" stroke-width="6"/><path d="M52 104L96 78H140V128H52Z" fill="#b5d2d3"/>';
-  for(let i=0;i<7;i++)out+='<path d="M'+(156+i*26)+' 103v58" stroke="#28393b" stroke-width="7"/>';
-  if(type==='electric')out+='<path d="M178 68L195 15H286L309 68M197 21h94" fill="none" stroke="#a6bdc2" stroke-width="6"/>';
+  out+='<path d="M60 155L113 113H530L575 143V285H59Z" fill="url(#locoTint)" stroke="#c4c9bd" stroke-width="7"/>'+
+  '<path d="M75 154L121 124H223V209H75Z" fill="url(#locoWindow)" stroke="#ddceae" stroke-width="6"/>'+
+  '<path d="M112 123v86M174 123v86" stroke="#e2dbbe" stroke-width="4"/>'+
+  '<path d="M240 129H523V209H240Z" fill="#28424a" opacity=".7"/>'+
+  Array.from({length:9},(_,i)=>'<path d="M'+(253+i*29)+' 140v58" stroke="#a3b9b6" stroke-width="5"/>').join('')+
+  '<path d="M77 225H557" stroke="#e9c58f" stroke-width="7"/>'+
+  '<rect x="80" y="257" width="472" height="22" rx="4" fill="#293b42"/>'+
+  '<circle cx="79" cy="232" r="9" fill="#fff3bb"/>';
+  if(type==='electric')out+='<path d="M200 115L225 55H339L362 115M228 60h108" stroke="#b9c9cc" stroke-width="7" fill="none"/><path d="M0 47H590" stroke="#798d91" stroke-width="3"/>';
+  if(design%2===0)out+='<rect x="320" y="87" width="130" height="19" rx="6" fill="#333f47" stroke="#a6b0ae" stroke-width="3"/>';
+  for(const x of [110,190,290,370,470,545])out+=wheel(x,300,19);
  }
- // Each prototype has its own styling cues: smoke deflectors, distinct roof
- // equipment, side windows, grille patterns and nose highlights.
- if(type==='steam'){
-  if(design%2===0)out+='<path d="M75 110l-22 -34v91" fill="none" stroke="#cbc09b" stroke-width="8"/>';
-  if(design%3===0)out+='<path d="M90 105h175" stroke="#e1ae6b" stroke-width="5"/>';
-  if(design%4===0)out+='<rect x="163" y="52" width="21" height="41" rx="4" fill="#4a4941"/>';
-  out+='<circle cx="'+(65+design*3)+'" cy="158" r="'+(12+design%3*3)+'" fill="#303c3d" stroke="#cdbd90" stroke-width="4"/>';
- }else{
-  const roof=(design%2===0?44:65),vents=3+(t.model%7);
-  out+='<path d="M122 '+roof+'H365" stroke="'+(design%2?'#e4d7b6':'#b9d1c9')+'" stroke-width="'+(design%3+3)+'"/>';
-  for(let k=0;k<vents;k++)out+='<rect x="'+(146+k*27)+'" y="'+(142+design%3*5)+'" width="11" height="'+(15+design%3*7)+'" rx="2" fill="#263e41" opacity=".8"/>';
-  if(type==='electric')out+='<path d="M'+(210+design*5)+' 65L'+(212+design*5)+' 27H'+(252+design*3)+'" stroke="#cbd1c0" fill="none" stroke-width="3"/>';
-  if(type==='speed')out+='<path d="M42 180Q90 '+(122-design*3)+' 205 99H380" fill="none" stroke="#f1e4b7" stroke-width="5"/>';
-  if(design%3===0)out+='<circle cx="378" cy="177" r="13" fill="#f3d9a1"/>';
- }
- for(let i=0;i<wheelCount;i++){let x=65+i*58,r=type==='steam'?22:17;out+='<g class="railTrainWheel" style="transform-origin:'+x+'px 210px"><circle cx="'+x+'" cy="210" r="'+r+'" fill="#252929" stroke="#aa9c80" stroke-width="6"/><path d="M'+x+' '+(210-r)+'v'+2*r+'M'+(x-r)+' 210h'+2*r+'" stroke="#b3a78c" stroke-width="3"/><circle cx="'+x+'" cy="210" r="4" fill="#d0c0a0"/></g>'}
- if(up>=5||stat(t,'engine')>=6)out+='<path d="M55 170H395" stroke="#e1c66c" stroke-width="5"/>';
- if(up>=10||stat(t,'gears')>=8)out+='<rect x="337" y="84" width="31" height="20" rx="5" fill="#f5e1b0"/>';
- if(up>=15||stat(t,'reliability')>=10)out+='<path d="M55 188H390" stroke="#e4d6be" stroke-width="4"/>';
- if(up>=20)out+='<text x="177" y="164" fill="#f7eeb5" font-size="21" font-weight="bold">★ МАКС</text>';
- out+='<text x="34" y="38" fill="#f5f2e6" font-size="22" font-weight="bold">'+t.model+' · '+model(t).replace(/&/g,'&amp;')+'</text>';
- let x=440;for(const w of (t.wagons||[]).slice(0,6)){let c=WAGONS.find(k=>k.id===w.id);if(!c)continue;out+='<g transform="translate('+x+' 0)"><rect x="0" y="140" width="86" height="60" rx="5" fill="'+c.color+'" stroke="#d7ddc5" stroke-width="3"/><rect x="10" y="154" width="66" height="14" fill="#26353b" opacity=".22"/><circle cx="18" cy="211" r="13" fill="#272b2c"/><circle cx="69" cy="211" r="13" fill="#272b2c"/><text x="44" y="187" font-size="12" text-anchor="middle" fill="#f5e8ca">ур. '+w.level+'</text></g>';x+=99}
- if((t.wagons||[]).length>6)out+='<text x="990" y="135" fill="#fff">+'+((t.wagons||[]).length-6)+'</text>';
- out+='<style>.railTrainWheel{animation:railWheelSpin 1s linear infinite;animation-play-state:'+(t.status==='running'?'running':'paused')+'}@keyframes railWheelSpin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.railTrainWheel{animation:none}}</style>';out+='</svg>';return out;
+ if(up>=5||engine>=6)out+='<path d="M75 244H560" stroke="#f8d18c" stroke-width="4"/>';
+ if(up>=10||stat(t,'gears')>=8)out+='<path d="M85 220H570" stroke="#faf0c8" stroke-width="3"/>';
+ if(up>=15||stat(t,'reliability')>=10)out+='<rect x="489" y="167" width="36" height="23" rx="3" fill="#e9c37e"/>';
+ if(up>=20)out+='<text x="309" y="216" text-anchor="middle" fill="#f8eabd" font-size="25" font-weight="bold">★ ПРЕМИУМ</text>';
+ out+='</g>';
+ // Each purchased wagon connects visibly to the previous wagon.
+ wagons.forEach((w,i)=>{
+  const spec=WAGONS.find(z=>z.id===w.id),x=locomotiveWidth+i*wagonWidth,wcolor=spec?.color||'#7c7770';
+  out+='<g transform="translate('+x+' 0)" class="railTrainBounce"><path d="M-18 280H14" stroke="#c6b296" stroke-width="10"/>'+
+   '<rect x="9" y="177" width="153" height="107" rx="9" fill="'+wcolor+'" stroke="#d2c3a9" stroke-width="6"/>'+
+   '<path d="M17 186H150V202H17Z" fill="#edf0de" opacity=".18"/>'+
+   '<path d="M24 216h120M24 251h120" stroke="#293b40" stroke-width="5" opacity=".65"/>'+
+   '<path d="M24 281h120" stroke="#283840" stroke-width="13"/>'+
+   wheel(45,301,18)+wheel(128,301,18)+
+   '<rect x="39" y="209" width="95" height="32" rx="3" fill="#273840" opacity=".52"/>'+
+   '<text x="86" y="231" text-anchor="middle" font-weight="bold" fill="#f9e2b9" font-size="16">ВАГОН '+(i+1)+'</text>'+
+   '<text x="86" y="268" text-anchor="middle" fill="#f5e6ca" font-size="16">Ур. '+w.level+'</text></g>';
+ });
+ if((t.wagons||[]).length>wagons.length)out+='<text x="'+(canvasWidth-45)+'" y="155" text-anchor="end" fill="#fff3cb" font-size="23">+'+((t.wagons||[]).length-wagons.length)+' ваг.</text>';
+ out+='</svg>';return out;
 }
 function createSign(){
  const map=$('estateMap');if(!map)return;
@@ -245,7 +296,7 @@ function createSign(){
 }
 function css(){
  if($('railStyles'))return;
- const st=h('style',document.head);st.id='railStyles';st.textContent=" \n.railwayScreen{position:fixed;inset:0;z-index:210;background:#101b20;color:#e5e9d8;overflow:auto;padding:16px clamp(12px,4vw,36px);font:inherit}\n.railwayScreen[hidden]{display:none!important}.railwayScreen *{box-sizing:border-box}\n.railHeader{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:0 auto 15px;max-width:1280px}\n.railHeader h2{color:#f6dfa6;font-size:clamp(23px,3vw,34px);margin:0}.railHeader small{display:block;color:#a6bbc0;margin-top:3px}\n.railBtn{border:1px solid #728782;background:#304b51;border-radius:10px;padding:9px 13px;color:#eff8ed;font:inherit;cursor:pointer;text-align:center}\n.railBtn:hover:not(:disabled),.railBtn.active{background:#527d6b;border-color:#94b68e}.railBtn:disabled{opacity:.42;cursor:not-allowed}\n.railStats{max-width:1280px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 auto 14px}\n.railStat,.railPanel{background:#213237;border:1px solid #496264;border-radius:13px;padding:13px}\n.railStat small{display:block;color:#a7bbc2;font-size:12px}.railStat strong{font-size:clamp(14px,2vw,20px);color:#e8e4c8;display:block;margin-top:5px}\n.railTabs{max-width:1280px;margin:0 auto 14px;display:flex;flex-wrap:wrap;gap:7px}.railTabs .railBtn{flex:1;min-width:100px}\n.railBody{max-width:1280px;margin:0 auto;display:grid;gap:13px}\n.railPanel h3{margin:0 0 10px;color:#f5dc9c}.railPanel p{color:#b6c8c8;line-height:1.5}\n.railScene{overflow:hidden;border:1px solid #61797e;border-radius:16px;background:#40575e}.railScene svg{display:block;width:100%;height:auto;max-height:440px}\n@media(prefers-reduced-motion:reduce){.railScene svg *{animation:none!important}}\n.railScene{box-shadow:0 15px 40px #0006,inset 0 0 50px #fff1}\n.railVisual{border:1px solid #495d60;background:#20313b;border-radius:12px;overflow:hidden;margin:12px 0}.railVisual svg{width:100%;height:auto;display:block}\n.railGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:12px 0}\n.railCard{background:#172a2e;border:1px solid #526b6e;border-radius:10px;padding:11px;display:flex;flex-direction:column;gap:7px}\n.railCard b{font-size:14px}.railCard small{color:#adc3c4;line-height:1.4}.railCard .railBtn{margin-top:auto}\n.railActions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}\n.railSelect{max-width:100%;padding:10px;background:#15282e;border:1px solid #79918e;color:#fff4db;border-radius:8px}\n.railCatalog{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;max-height:450px;overflow:auto}\n.railCatalogItem{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid #3c6062;border-radius:9px;background:#192e35}\n.railCatalogItem small{color:#acbfbd}.railCatalogItem .railBtn{margin-top:auto}\n.railFoot{max-width:1280px;margin:18px auto;color:#849da0;font-size:12px}\n@media(max-width:600px){.railwayScreen{padding:10px}.railHeader{position:sticky;top:0;background:#101b20;z-index:3;padding:6px}.railStats{grid-template-columns:repeat(2,minmax(0,1fr))}.railTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.railTabs .railBtn{min-width:0;font-size:12px;padding:8px 4px}.railGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.railCard{padding:8px}.railCard .railBtn{font-size:12px;padding:7px 4px}}";
+ const st=h('style',document.head);st.id='railStyles';st.textContent=" \n.railwayScreen{position:fixed;inset:0;z-index:210;background:#101b20;color:#e5e9d8;overflow:auto;padding:16px clamp(12px,4vw,36px);font:inherit}\n.railwayScreen[hidden]{display:none!important}.railwayScreen *{box-sizing:border-box}\n.railHeader{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:0 auto 15px;max-width:1280px}\n.railHeader h2{color:#f6dfa6;font-size:clamp(23px,3vw,34px);margin:0}.railHeader small{display:block;color:#a6bbc0;margin-top:3px}\n.railBtn{border:1px solid #728782;background:#304b51;border-radius:10px;padding:9px 13px;color:#eff8ed;font:inherit;cursor:pointer;text-align:center}\n.railBtn:hover:not(:disabled),.railBtn.active{background:#527d6b;border-color:#94b68e}.railBtn:disabled{opacity:.42;cursor:not-allowed}\n.railStats{max-width:1280px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 auto 14px}\n.railStat,.railPanel{background:#213237;border:1px solid #496264;border-radius:13px;padding:13px}\n.railStat small{display:block;color:#a7bbc2;font-size:12px}.railStat strong{font-size:clamp(14px,2vw,20px);color:#e8e4c8;display:block;margin-top:5px}\n.railTabs{max-width:1280px;margin:0 auto 14px;display:flex;flex-wrap:wrap;gap:7px}.railTabs .railBtn{flex:1;min-width:100px}\n.railBody{max-width:1280px;margin:0 auto;display:grid;gap:13px}\n.railPanel h3{margin:0 0 10px;color:#f5dc9c}.railPanel p{color:#b6c8c8;line-height:1.5}\n.railScene{overflow:hidden;border:1px solid #61797e;border-radius:16px;background:#40575e}.railScene svg{display:block;width:100%;height:auto;max-height:440px}\n@media(prefers-reduced-motion:reduce){.railScene svg *{animation:none!important}}\n.railScene{box-shadow:0 15px 40px #0006,inset 0 0 50px #fff1}\n.railVisual{border:1px solid #495d60;background:#20313b;border-radius:12px;overflow:hidden;margin:12px 0}.railVisual svg{width:100%;min-width:780px;height:auto;display:block}.railVisual{overflow-x:auto;scrollbar-color:#b6a580 #233941}\n.railGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:12px 0}\n.railCard{background:#172a2e;border:1px solid #526b6e;border-radius:10px;padding:11px;display:flex;flex-direction:column;gap:7px}\n.railCard b{font-size:14px}.railCard small{color:#adc3c4;line-height:1.4}.railCard .railBtn{margin-top:auto}\n.railActions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}\n.railSelect{max-width:100%;padding:10px;background:#15282e;border:1px solid #79918e;color:#fff4db;border-radius:8px}\n.railCatalog{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;max-height:450px;overflow:auto}\n.railCatalogItem{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid #3c6062;border-radius:9px;background:#192e35}\n.railCatalogItem small{color:#acbfbd}.railCatalogItem .railBtn{margin-top:auto}\n.railFoot{max-width:1280px;margin:18px auto;color:#849da0;font-size:12px}\n@media(max-width:600px){.railwayScreen{padding:10px}.railHeader{position:sticky;top:0;background:#101b20;z-index:3;padding:6px}.railStats{grid-template-columns:repeat(2,minmax(0,1fr))}.railTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.railTabs .railBtn{min-width:0;font-size:12px;padding:8px 4px}.railGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.railCard{padding:8px}.railCard .railBtn{font-size:12px;padding:7px 4px}}";
 }
 function open(){
  sync();css();createSign();
