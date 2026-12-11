@@ -52,7 +52,7 @@ function cupid(){
  if(!id('tfLoveGround')){let layer=document.createElementNS('http://www.w3.org/2000/svg','g');layer.id='tfLoveGround';layer.innerHTML='<rect width="1300" height="680" fill="#ffe1ec" opacity=".66"/>';map.insertBefore(layer,map.querySelector('.mapzone')||map.firstChild)}
  let c=id('tfCupid');
  if(!c){
- c=document.createElementNS('http://www.w3.org/2000/svg','g');c.id='tfCupid';c.setAttribute('transform','translate(970 435)');c.setAttribute('role','button');c.setAttribute('tabindex','0');
+ c=document.createElementNS('http://www.w3.org/2000/svg','g');c.id='tfCupid';c.setAttribute('transform','translate(1060 485)');c.setAttribute('role','button');c.setAttribute('tabindex','0');
  c.setAttribute('aria-label','Открыть Купидона');
  c.innerHTML='<circle cx="92" cy="90" r="84" fill="#ffd7e8" stroke="#f49bbc" stroke-width="5"/><path d="M66 70Q0 0 38 116L86 100Z M118 70Q185 0 147 116L101 100Z" fill="#fff" stroke="#e8b6ca" stroke-width="3"/><circle cx="92" cy="78" r="32" fill="#f3bd9e"/><path d="M60 62Q92 20 123 61" fill="none" stroke="#f5d477" stroke-width="12"/><circle cx="80" cy="80" r="3"/><circle cx="102" cy="80" r="3"/><path d="M82 95Q93 105 104 95" stroke="#a54c6a" stroke-width="3" fill="none"/><path d="M92 112L71 155 116 155Z" fill="#ef97c1"/><path d="M145 75Q115 112 145 146" stroke="#9e6843" stroke-width="5" fill="none"/><path d="M145 75V146" stroke="#fff" stroke-width="2"/><path d="M106 115L170 99" stroke="#9e6843" stroke-width="4"/><text x="92" y="188" text-anchor="middle" fill="#a13769" font-size="17">14 ФЕВРАЛЯ</text>';
  c.onclick=()=>{farmPage='День всех влюблённых';id('world').hidden=true;tab(true);window.scrollTo(0,0)};
