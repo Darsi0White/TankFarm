@@ -43,7 +43,7 @@ function makeWheels(group,baseX,number,radius,wheels){
 function locomotive(group,t,wheels,smoke){
  const id=Math.max(1,Math.min(100,Number(t.model)||1)),type=id<=20?'steam':id<=50||id===90?'diesel':id>=93?'speed':'electric';
  const variant=id%9,size=1+(id%5)*.045,upgrade=Math.max(1,Number(t.upgrades?.cosmetics)||1);
- const palette=['#38566a','#8a493b','#45604b','#b8a188','#536b7d','#735548','#697f82','#4c4542','#80907b'];
+ const palette=['#3f5055','#4a504e','#39494e','#525650','#3e5257','#464c4c','#55605e','#465258','#4d5450'];
  const paint=material(palette[id%palette.length],.45+Math.min(.4,upgrade*.012),.32);
  const loco=new THREE.Group();group.add(loco);
  box(loco,0,1.52,0,10.6,.48,2.25,dark);
@@ -94,47 +94,61 @@ function locomotive(group,t,wheels,smoke){
   }
   makeWheels(loco,0,6,.49,wheels);
  }
- // Five unmistakable cosmetic generations, with a visible addition at EVERY level.
- // 1-4: workshop trim; 5-8: engineered body kit; 9-12: upgraded roof,
- // 13-16: luxury chrome and lighting; 17-20: prestige armoured/exhibition finish.
- const phase=Math.floor((upgrade-1)/4),paintStage=[
-  material('#705a40',.22,.7),material('#8b957f',.4,.48),
-  material('#b1c7d0',.7,.3),material('#d4aa62',.72,.23),
-  material('#e5d6bb',.85,.14)
- ][phase];
- for(let side of [-1,1]){
-  const z=side*1.38;
-  // A different physical piece is added at each individual upgrade.
-  for(let n=2;n<=upgrade;n++){
-   const ix=(n-2)%5,row=Math.floor((n-2)/5);
-   const accent= n>=17?gold:n>=13?paintStage:n>=9?steel:n>=5?paintStage:wood;
-   const bx=-3.9+ix*1.78;
-   if(row===0){
-    box(loco,bx,2.1,z,.9,.16,.12,accent);
-    box(loco,bx,2.36,z,.48,.21,.15,dark);
-   }else if(row===1){
-    box(loco,bx,3.8,z,.85,.25,.23,accent);
-    box(loco,bx,3.99,z,.47,.13,.29,steel);
-   }else if(row===2){
-    box(loco,bx,4.36,side*.9,.92,.19,.3,accent);
-    box(loco,bx,4.65,side*.9,.08,.51,.08,steel);
-   }else{
-    box(loco,bx,3.03,z,.93,.35,.19,accent);
-    sphere(loco,bx,3.03,z+side*.13,.17,material(n>=17?'#ffe9a5':'#c6ebf7',.18,.2));
-   }
+ // Authentic-looking incremental refinement rather than stacking unrelated cubes.
+ // Steam locomotive parts stay aligned to the boiler's cylindrical silhouette.
+ const tier=Math.floor((upgrade-1)/4);
+ const accent=upgrade>=17?material('#b5bdc0',.72,.26):
+              upgrade>=13?material('#c19b61',.57,.32):
+              upgrade>=9?steel:material('#87847b',.42,.57);
+ if(type==='steam'){
+  // Smooth boiler is left unobstructed. Thin metal boiler bands follow its curve.
+  const bandCount=Math.min(5,1+Math.floor((upgrade-1)/4));
+  for(let i=0;i<bandCount;i++){
+   const x=-3.35+i*1.04;
+   const band=cyl(loco,x,3.05,0,.953,.055,accent,32,'x');band.rotation.z=Math.PI/2;
   }
-  if(upgrade>=5){box(loco,0,1.92,z,8.6,.18,.2,steel);box(loco,0,2.18,z,7.3,.085,.24,gold)}
-  if(upgrade>=9){box(loco,0,4.68,side*.95,7.5,.3,.22,paintStage);for(let x of [-3,-1,1,3])box(loco,x,4.89,side*.95,.18,.14,.3,dark)}
-  if(upgrade>=13){box(loco,0,2.52,z,9.2,.15,.13,gold);for(let x of [-3.6,3.6])sphere(loco,x,2.85,z+side*.1,.26,material('#fff3bc',.1,.2))}
-  if(upgrade>=17){box(loco,0,4.98,side*.86,7.8,.12,.19,gold);box(loco,-4.45,2.78,z,.35,1.17,.23,paintStage)}
- }
- if(upgrade>=5){box(loco,-4.85,1.9,0,.3,.65,2.7,steel)}
- if(upgrade>=9){box(loco,2.6,5.02,0,3.4,.25,1.9,dark);for(let i=0;i<4;i++)box(loco,1.4+i*.8,5.22,0,.25,.21,1.3,steel)}
- if(upgrade>=13){for(let z of [-1,1])sphere(loco,-5.0,3.12,z,.23,material('#fff0ad',.1,.15))}
- if(upgrade>=17){box(loco,-5.12,2.02,0,.4,.7,2.7,gold);box(loco,3.7,5.23,0,1.65,.23,1.3,gold)}
- for(let i=0;i<variant;i++){
-  const x=-2.9+i*.7;
-  box(loco,x,1.99,-1.31,.25,.15,.12,paintStage);
+  // Controlled amount of realistic running-board hardware.
+  for(let side of [-1,1]){
+   const z=side*1.1;
+   box(loco,-.7,1.96,z,7.3,.12,.17,upgrade>=9?steel:dark);
+   if(upgrade>=5)box(loco,-.65,2.1,z,6.6,.075,.09,accent);
+   if(upgrade>=9){
+    for(let i=0;i<3;i++)box(loco,-2.8+i*1.7,2.27,z,.11,.32,.11,dark);
+   }
+   if(upgrade>=13){
+    box(loco,3.55,3.94,side*1.2,1.75,.065,.09,accent);
+    box(loco,3.55,2.68,side*1.2,1.75,.065,.09,accent);
+   }
+   if(upgrade>=17)box(loco,3.55,4.43,side*.95,2.38,.075,.1,accent);
+  }
+  // Very small separate changes on intervening levels: rivets / gauges,
+  // always on the chassis rather than floating over the body.
+  const count=Math.max(0,(upgrade-1)%4);
+  for(let i=0;i<count;i++)for(let side of [-1,1]){
+   sphere(loco,-2.65+i*.73,2.03,side*1.2,.055,accent);
+  }
+  if(upgrade>=5)box(loco,-4.76,1.84,0,.3,.38,1.98,dark);
+  if(upgrade>=9){
+   cyl(loco,-1.89,4.08,0,.28,.36,dark,20);
+   cyl(loco,-1.89,4.3,0,.23,.09,accent,20);
+  }
+  if(upgrade>=13)box(loco,3.6,4.54,0,2.55,.09,2.42,accent);
+  if(upgrade>=17)for(let z of [-.65,.65])sphere(loco,-4.71,2.54,z,.15,material('#fff3bc',.05,.25));
+ }else{
+  // Streamlined diesel/electric/speed designs use long, unobtrusive panel work.
+  for(let side of [-1,1]){
+   const z=side*1.29;
+   for(let i=0;i<Math.min(4,upgrade-1);i++)
+    box(loco,-3.3+i*1.75,2.05,z,.9,.085,.085,accent);
+   if(upgrade>=5)box(loco,.15,2.13,z,8.0,.085,.085,accent);
+   if(upgrade>=9){
+    for(let i=0;i<3;i++)box(loco,-1.5+i*1.7,3.23,z,.88,.12,.07,steel);
+   }
+   if(upgrade>=13)box(loco,0,4.34,side*.85,8.8,.12,.08,accent);
+   if(upgrade>=17)box(loco,0,2.43,z,8.9,.1,.09,gold);
+  }
+  if(upgrade>=9)box(loco,1.15,4.43,0,1.5,.18,1.3,dark);
+  if(upgrade>=17)box(loco,-4.9,1.91,0,.19,.3,2.1,accent);
  }
  sphere(loco,-5.35,2.85,0,.26,material('#fff3c4',.1,.2));
  const beam=new THREE.PointLight('#ffe3a2',type==='steam'?8:4,13);beam.position.set(-5.4,2.85,0);loco.add(beam);
