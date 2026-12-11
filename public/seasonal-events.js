@@ -7,7 +7,7 @@ window.tankFarmEventNow=()=>Date.now()+(offset||0);
 const now=()=>window.tankFarmEventNow(),id=x=>document.getElementById(x);
 const elem=(tag,p,t,cl)=>{const a=document.createElement(tag);if(t!==undefined)a.textContent=t;if(cl)a.className=cl;if(p)p.append(a);return a};
 const season=()=>now()>=LOVE_START&&now()<LOVE_END?'love':now()>=NY_START&&now()<NY_END?'winter':'green';
-const state=()=>farm.valentine2027??=( {level:1,medal:false} );
+const state=()=>farm.valentine2027??=( {level:1,medal:false,extraMisses:0} );
 const css=elem('style',document.head);
 css.textContent=[
 '#tfEventDevClock{position:fixed;right:12px;bottom:72px;z-index:2147483640;padding:12px;max-width:320px;width:calc(100vw - 24px);background:#253226;border:2px solid #d5ab59;border-radius:12px;color:#fff4df;box-shadow:0 6px 24px #000b;font:13px system-ui}',
@@ -70,7 +70,22 @@ function lovePage(root){
  if(season()!=='love'){elem('p',p,'Ивент завершён. Оформление снова зелёное.');return}
  elem('p',p,'🏹 Попади по движущимся сердечкам. Всего 50 уровней, каждый сложнее предыдущего.');
  elem('h3',p,'Уровень '+Math.min(50,s.level||1)+' / 50');
- const button=elem('button',p,'🏹 Начать уровень'),stats=elem('p',p,'3 промаха или окончание времени — повтор уровня.');
+ s.extraMisses=Math.max(0,Math.floor(Number(s.extraMisses)||0));
+ const shop=elem('div',p);
+ const balance=elem('p',shop,'');
+ const buy=elem('button',shop,'➕ Купить дополнительный промах — 10 000 монет');
+ function paintShop(){
+  balance.textContent='Дополнительные попытки: '+s.extraMisses+' • Монет: '+Math.floor(farm.coins||0).toLocaleString('ru-RU');
+  buy.disabled=season()!=='love'||Number(farm.coins||0)<10000;
+ }
+ buy.onclick=()=>{
+  if(season()!=='love'||Number(farm.coins||0)<10000)return;
+  // Purchased chances are stored with the player's farm, and are spent only on actual misses.
+  farm.coins-=10000;s.extraMisses++;
+  save();paintShop();
+ };
+ paintShop();
+ const button=elem('button',p,'🏹 Начать уровень'),stats=elem('p',p,'3 бесплатных промаха, затем используются купленные попытки.');
  const arena=elem('div',p,undefined,'tfLoveArena');
  let hits=0,misses=0,deadline=0,need=0;
  function begin(){
@@ -83,16 +98,16 @@ function lovePage(root){
   arena.replaceChildren();
   const bow=elem('span',arena,'🏹');
   bow.style.cssText='position:absolute;z-index:2;left:8px;bottom:8px;font-size:35px;pointer-events:none';
-  const display=()=>{stats.textContent='🎯 '+hits+'/'+need+' • Промахи '+misses+'/3 • '+Math.max(0,Math.ceil((deadline-Date.now())/1000))+' сек. • Опасных клеток: '+hazards.length};
+  const display=()=>{stats.textContent='🎯 '+hits+'/'+need+' • Бесплатных промахов осталось: '+Math.max(0,3-misses)+' • Купленных: '+s.extraMisses+' • '+Math.max(0,Math.ceil((deadline-Date.now())/1000))+' сек. • Опасных клеток: '+hazards.length};
   // Hazards arrive at level 16 and become denser in the late game.
   const hazards=[];
   const hCount=lvl<16?0:Math.min(12,1+Math.floor((lvl-16)/4));
   for(let i=0;i<hCount;i++){
    const box=elem('button',arena,'✕','tfLoveHazard');box.type='button';
    const size=lvl>=36?38:44;
-   const cols=Math.max(1,Math.floor((arena.clientWidth-size-12)/55));
-   const x=8+(i*71+Math.floor(i/cols)*31)%Math.max(9,arena.clientWidth-size-16);
-   const y=12+(i*57+Math.floor(i/cols)*43)%Math.max(9,arena.clientHeight-size-24);
+   // Every hazard can cross the entire arena; not constrained to a grid or a lane.
+   const x=Math.random()*Math.max(0,arena.clientWidth-size-4);
+   const y=Math.random()*Math.max(0,arena.clientHeight-size-4);
    box.style.width=size+'px';box.style.height=size+'px';box.style.left=x+'px';box.style.top=y+'px';
    const hazardSpeed=lvl>=41?115:lvl>=30?65:27;
    const direction=Math.random()*Math.PI*2;
@@ -143,8 +158,10 @@ function lovePage(root){
   for(let i=0;i<Math.min(5,2+Math.floor(lvl/12));i++)spawn();
   arena.onclick=e=>{
    if(!playing||e.target.closest('.tfLoveTarget,.tfLoveHazard'))return;
-   if(++misses>=3){stop();stats.textContent='Промахи закончились. Повтори уровень.';button.disabled=false;button.textContent='↻ Повторить'}
-   else display();
+   if(misses<3){misses++}
+   else if(s.extraMisses>0){s.extraMisses--;save();paintShop()}
+   else {stop();stats.textContent='Попытки закончились. Повтори уровень.';button.disabled=false;button.textContent='↻ Повторить';return}
+   display();
   };
   display();
   let lastFrame=performance.now();
