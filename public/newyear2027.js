@@ -285,13 +285,13 @@ function treeOnMap(){
   tree=document.createElementNS('http://www.w3.org/2000/svg','g');
   tree.id='nyEventTree';tree.setAttribute('role','button');tree.setAttribute('tabindex','0');
   tree.setAttribute('aria-label','Новогодний ивент — открыть ёлку');
-  tree.style.cursor='pointer';tree.style.pointerEvents='all';tree.setAttribute('transform','translate(1004 445) scale(.68)');
+  tree.style.cursor='pointer';tree.style.pointerEvents='all';tree.setAttribute('transform','translate(1000 439) scale(.74)');
   const open=()=>openPage('Новогодний ивент');
   tree.addEventListener('click',open);
   tree.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}});
   map.append(tree);
  }
- tree.innerHTML='<rect x="-12" y="-12" width="314" height="315" rx="12" fill="#fff" fill-opacity=".003"/>'+ornamentSvg(storage().completed?20:storage().level,storage().completed);
+ tree.innerHTML='<rect x="-12" y="-12" width="314" height="320" rx="12" fill="#ffffff" fill-opacity=".003"/><ellipse cx="145" cy="275" rx="130" ry="24" fill="#cadbe0" stroke="#f7fcff" stroke-width="5"/><path d="M25 268L145 232 265 268 145 305Z" fill="#b5c5ce" stroke="#eef8ff" stroke-width="4"/>'+ornamentSvg(storage().completed?20:storage().level,storage().completed);
 }
 const css=h('style',undefined,document.head);css.textContent=`
 .nySnowfall{position:fixed;inset:0;pointer-events:none;z-index:110;overflow:hidden}
@@ -300,7 +300,7 @@ const css=h('style',undefined,document.head);css.textContent=`
 .nyWinter #estateMap .mapzone{filter:saturate(.6)}
 .nyWinter #estateExpansionSvg>rect:first-of-type{fill:#e9f4f9}
 .nyWinter #estateExpansionSvg{filter:saturate(.65) brightness(1.13)}
-.nyEvent,.nyProfile{padding:15px;margin-top:12px;background:#1c3025;border:1px solid #6f9576;border-radius:12px}
+.nyPageNavigation{padding:6px 0 12px}.nyPageNavigation button{border:1px solid #8da78f;background:#304536;border-radius:8px;padding:10px 14px}.nyEvent,.nyProfile{padding:15px;margin-top:12px;background:#1c3025;border:1px solid #6f9576;border-radius:12px}
 .nyEventTop{display:flex;flex-wrap:wrap;gap:12px}.nyTreePreview{width:min(300px,100%);flex:none}.nyTreePreview svg{width:100%;height:auto}.nyEventTop>div:last-child{flex:1;min-width:180px}
 .nyQuest{padding:12px;border:1px solid #6b8867;border-radius:10px;margin:10px 0;background:#243829}
 .nyQuest progress{display:block;width:100%;margin:7px 0}.nyQuest p{margin:8px 0}
@@ -316,12 +316,18 @@ const css=h('style',undefined,document.head);css.textContent=`
 `;
 const previousShowWorld=showWorld;showWorld=function(){previousShowWorld();seasonOverlay();treeOnMap()};
 const previousSwitchEstateMap=switchEstateMap;switchEstateMap=function(side){previousSwitchEstateMap(side);seasonOverlay();treeOnMap()};
-const previousRenderFarm=renderFarm;renderFarm=function(){previousRenderFarm();
- if(farmPage==='Новогодний ивент'){
-  if(active())eventPanel($id('farm'));
-  else h('p','Новогодний ивент завершился 10 января 2027 года. Медаль и бонус остаются у получивших их игроков.',$id('farm'));
+const previousRenderFarm=renderFarm;renderFarm=function(){
+ if(farmPage==='Новогодний ивент'||farmPage==='Профиль'){
+  const root=$id('farm');root.replaceChildren();
+  const navigation=h('div',undefined,root,'nyPageNavigation');
+  click(navigation,'← На карту усадьбы',()=>{farmPage='Поле';showWorld()});
+  if(farmPage==='Новогодний ивент'){
+   if(active())eventPanel(root);
+   else h('p','Новогодний ивент завершился 10 января 2027 года. Медаль и бонус остаются у получивших их игроков.',root);
+  }else profilePanel(root);
+  return;
  }
- if(farmPage==='Профиль')profilePanel($id('farm'));
+ previousRenderFarm();
 };
 const previousHUD=updateHUD;updateHUD=function(){previousHUD();const display=$id('hudLevel');if(display)display.textContent=(playerNickname||farm.nick||'Игрок')+' • уровень '+level()};
 const previousHarvest=recordFieldHarvest;recordFieldHarvest=function(name){previousHarvest(name);if(active())storage()};
