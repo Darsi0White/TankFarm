@@ -1,0 +1,582 @@
+(function(){
+'use strict';
+const start=Date.parse('2026-12-11T00:00:00+04:00'), end=Date.parse('2027-01-11T00:00:00+04:00');
+const active=()=>Date.now()>=start&&Date.now()<end;
+const $id=id=>document.getElementById(id);
+const h=(tag,value,parent,cls)=>{const e=document.createElement(tag);if(value!==undefined)e.textContent=String(value);if(parent)parent.append(e);if(cls)e.className=cls;return e};
+const click=(parent,label,fn)=>{const b=h('button',label,parent);b.type='button';b.onclick=fn;return b};
+let playerNickname='',eventTab='tasks',seenSnowState=null;
+const storage=()=>{
+ farm.newYear2027??={level:1,stages:{},productTotals:{},completed:false,medal:false};
+ return farm.newYear2027;
+};
+function earningMultiplier(){return storage().medal?1.01:1}
+function totalCrops(){return Object.entries(farm.harvested||{}).filter(([k])=>crops.includes(k)).reduce((n,[k,v])=>n+Number(v||0),0)}
+function sourceValue(task){
+ if(task.kind==='crop')return task.name==='*'?totalCrops():Number(farm.harvested?.[task.name]||0);
+ if(task.kind==='tree')return Number(farm.harvested?.[task.name]||0);
+ return Number(storage().productTotals?.[task.name]||0);
+}
+function options(){
+ const l=level();
+ // The developer sandbox unlocks exclusive species for inspection; it must not
+ // make them eligible as seasonal assignments for a low-level player.
+ const available=crops.filter((name,i)=>{
+  if(exCrop.has(i))return !!farm.travelUnlocks?.[name]&&!!farm.seeds?.['c'+i];
+  return cropInfo(i).unlock<=l;
+ });
+ const opts=available.map(name=>({kind:'crop',name,label:'Собрать: '+name}));
+ if(l>=50&&(farm.trees||[]).some(Boolean)&&zoneOpen('Сад')){
+  const grown=(farm.trees||[]).filter(Boolean).map(t=>t.i);
+  opts.push(...trees.filter((name,i)=>grown.includes(i)&&(
+   exTree.has(i)?!!farm.travelUnlocks?.[name]:treeInfo(i).unlock<=l
+  )).map(name=>({kind:'tree',name,label:'Собрать плоды: '+name})));
+ }
+ if(l>=30&&zoneOpen('Животные')&&((farm.animals||[]).length||(farm.livestockUnits||[]).length)){
+  const products=new Set([...(farm.animals||[]),...(farm.livestockUnits||[])].filter(v=>
+   !exAnimal.has(v.i)||!!farm.travelUnlocks?.[animals[v.i][0]]
+  ).map(v=>animals[v.i]?.[1]).filter(Boolean));
+  for(const name of products)opts.push({kind:'product',name,label:'Получить продукцию: '+name});
+ }
+ if(l>=200&&zoneOpen('Производство')&&Object.values(farm.build||{}).some(Boolean)){
+  const built=factories.filter(([name])=>farm.build[name]).map(([,input,out])=>out);
+  for(const name of built)opts.push({kind:'product',name,label:'Изготовить: '+name});
+ }
+ // Wheat must always be available to a level-1 player, even without seeds in stock.
+ return opts.length?opts:[{kind:'crop',name:'Пшеница',label:'Собрать: Пшеница'}];
+}
+function questSelection(n){
+ const opts=options();
+ const wheat=opts.find(o=>o.kind==='crop'&&o.name==='Пшеница')||opts[0];
+ const carrot=opts.find(o=>o.kind==='crop'&&o.name==='Морковь');
+ const first=n===1?wheat:opts[(n*3)%opts.length];
+ const second=n===1?(carrot||{kind:'crop',name:'*',label:'Собрать любые открытые культуры'}):
+  opts.find((o,i)=>i>=(n*7+1)%opts.length&&(o.kind!==first.kind||o.name!==first.name))||
+  opts.find(o=>o.kind!==first.kind||o.name!==first.name)||
+  {kind:'crop',name:'*',label:'Собрать любые открытые культуры'};
+ return [first,second];
+}
+function makeQuest(o,n,i){
+ return {kind:o.kind,name:o.name,label:o.label,goal:n===1?(o.name==='*'?100:100):
+ Math.round((70+n*35)*(o.kind==='product'?.65:1))+(i*10),base:sourceValue(o),claimed:false};
+}
+function makeStage(n){
+ const tasks=questSelection(n).map((o,i)=>makeQuest(o,n,i));
+ const games=n===1?[]:n<5?['word','simon']:n<8?['word','pairs','simon']:n<12?['simon','math','word']:n<16?['pairs','math','word','simon']:['word','simon','pairs','math'];
+ return {tasks,games,done:{},started:Date.now()};
+}
+function stageState(){
+ const event=storage(),n=Math.max(1,Math.min(20,event.level||1));
+ const stage=event.stages[n]??=(makeStage(n));
+ // Existing saved levels may contain inaccessible exclusive crops from the old
+ // sandbox-unlock bug. Repair unclaimed assignments without resetting the event.
+ const allowed=options(),available=new Set(allowed.map(o=>o.kind+':'+o.name));
+ const selection=questSelection(n);
+ stage.tasks.forEach((task,i)=>{
+  if(task.claimed||task.name==='*'||available.has(task.kind+':'+task.name))return;
+  stage.tasks[i]=makeQuest(selection[i],n,i);
+ });
+ if(!stage.sequentialV2){
+  // Existing event progress remains, but every still-locked task starts
+  // counting only once its preceding decoration is obtained.
+  stage.sequentialV2=true;
+  let foundOpen=false;
+  for(const step of ornamentSteps(stage)){
+   if(ornamentDone(stage,step))continue;
+   if(step.kind==='task'){
+    const task=stage.tasks[step.index];
+    task.activated=!foundOpen;
+    if(!foundOpen)task.base=sourceValue(task);
+   }
+   foundOpen=true;
+  }
+ }
+ activateNextOrnament(stage);
+ return stage;
+}
+// The decorating chain is strictly ordered: first ball, second ball, then
+// the mini-games (ribbon and all later ornaments) in their listed order.
+function ornamentSteps(st){
+ return [...st.tasks.map((_,i)=>({kind:'task',index:i})),...st.games.map(game=>({kind:'game',game}))];
+}
+function ornamentDone(st,step){
+ return step.kind==='task'?!!st.tasks[step.index]?.claimed:!!st.done[step.game];
+}
+function activeOrnament(st){
+ return ornamentSteps(st).find(step=>!ornamentDone(st,step))||null;
+}
+function ornamentUnlocked(st,kind,key){
+ const step=activeOrnament(st);
+ return !!step&&step.kind===kind&&(kind==='task'?step.index===key:step.game===key);
+}
+function activateNextOrnament(st){
+ const next=activeOrnament(st);
+ if(next?.kind==='task'){
+  const task=st.tasks[next.index];
+  // Begin counting only now; harvesting while a task was locked does not count.
+  if(!task.activated){
+   task.base=sourceValue(task);task.activated=true;
+  }
+ }
+}
+function currentProgress(t){return t.activated?Math.max(0,sourceValue(t)-t.base):0}
+function isStageFinished(st){return st.tasks.every(t=>t.claimed)&&st.games.every(g=>st.done[g])}
+function finalize(){
+ const event=storage(),n=event.level,st=stageState();
+ if(event.completed||!isStageFinished(st))return;
+ if(n>=20){event.completed=true;event.medal=true;event.bonusAt=Date.now();event.completedAt=Date.now();}
+ else event.level=n+1;
+ save();
+}
+function rewardTask(t){
+ const st=stageState(),index=st.tasks.indexOf(t);
+ if(!active()||storage().completed||t.claimed||!ornamentUnlocked(st,'task',index)||currentProgress(t)<t.goal)return;
+ t.claimed=true;activateNextOrnament(st);finalize();save();renderFarm();treeOnMap();
+}
+function rewardGame(type){
+ if(!active()||storage().completed)return;
+ const st=stageState();
+ if(!ornamentUnlocked(st,'game',type)||st.done[type])return;
+ st.done[type]=true;activateNextOrnament(st);finalize();save();renderFarm();treeOnMap();
+}
+function ornamentCount(){return Object.values(storage().stages||{}).reduce((n,st)=>n+(st.tasks||[]).filter(t=>t.claimed).length+Object.values(st.done||{}).filter(Boolean).length,0)}
+function ornamentSvg(level,complete){
+ const count=complete?40:Math.ceil(ornamentCount()*40/88);
+ const ribbonEarned=complete||Object.values(storage().stages||{}).some(st=>st.done?.simon);
+ let out='<ellipse cx="145" cy="277" rx="118" ry="15" fill="#223f39" opacity=".8"/><path d="M142 245V284" stroke="#805139" stroke-width="18"/>';
+ for(let i=0;i<5;i++){
+  const y=30+i*46,half=38+i*16;
+  out+='<path d="M142 '+y+' L'+(142-half)+' '+(y+66)+' Q142 '+(y+50)+' '+(142+half)+' '+(y+66)+'Z" fill="'+['#2a6545','#2f794d','#277044','#3c8a55','#235d42'][i]+'" stroke="#144b39" stroke-width="3"/>';
+ }
+ out+='<path d="M84 160Q140 182 199 160" stroke="#ffd368" stroke-width="5" fill="none" opacity="'+(ribbonEarned?1:0)+'"/>';
+ out+='<path d="M60 212Q145 232 224 206" stroke="#d9514d" stroke-width="6" fill="none" opacity="'+(count>=9?1:0)+'"/>';
+ for(let i=0;i<Math.min(40,count);i++){
+  const row=i%5,y=76+row*34,spread=24+row*14, x=142+Math.sin(i*2.7)*spread;
+  out+='<circle cx="'+x.toFixed(1)+'" cy="'+(y+(i%3)*3)+'" r="'+(4+(i%3))+'" fill="'+['#f5c644','#da4d4d','#8fd7ef','#e5b9ef'][i%4]+'" stroke="#fff4cc" stroke-width="1"/>';
+ }
+ if(complete){
+  out+='<path d="M142 13L150 31L170 33L155 47L159 66L142 57L125 66L129 47L114 33L134 31Z" fill="#ffe36e" stroke="#fff8b6" stroke-width="3"/>';
+  out+='<rect x="57" y="249" width="49" height="32" fill="#d64c4c"/><path d="M81 249V281M57 259H106" stroke="#ffe0a2" stroke-width="6"/>';
+  out+='<rect x="170" y="251" width="54" height="30" fill="#567fda"/><path d="M197 251V281M170 263H224" stroke="#ffe0a2" stroke-width="6"/>';
+ }
+ return '<svg viewBox="0 0 290 295" role="img" aria-label="Новогодняя ёлка, уровень '+level+'">'+out+'</svg>';
+}
+function showTaskSection(container){
+ const event=storage();
+ if(event.completed){h('h3','🏆 Все 20 уровней пройдены!',container);h('p','Получены медаль «Новый год 2027» и постоянный бонус +1% к заработку монет.',container);return}
+ const st=stageState(),levelNumber=event.level;
+ h('p','Уровень '+levelNumber+' из 20. Выполняй доступные тебе задания и получай украшения.',container);
+ st.tasks.forEach((t,i)=>{
+  const card=h('article',undefined,container,'nyQuest');
+  const unlocked=ornamentUnlocked(st,'task',i),current=Math.min(t.goal,currentProgress(t));
+  h('b',(i===0?'🔴 Шарик':'🔵 Шарик')+' — '+t.label,card);
+  h('p',t.claimed?'✓ Украшение получено':unlocked?current+' / '+t.goal:'🔒 Откроется после предыдущего украшения',card);
+  const bar=h('progress',undefined,card);bar.max=t.goal;bar.value=current;
+  const b=click(card,t.claimed?'✓ Украшение получено':'Получить украшение',()=>rewardTask(t));
+  b.disabled=!unlocked||t.claimed||current<t.goal;
+ });
+ if(!st.games.length)h('p','На втором уровне ёлки откроются мини-игры: филворды и запоминание последовательности.',container);
+ for(const game of st.games){
+  const names={word:'🔠 Филворды — новогоднее слово',simon:'🎀 Лента — запомни последовательность',pairs:'🎁 Найди пары подарков',math:'❄️ Снежный шифр'};
+  const card=h('article',undefined,container,'nyQuest');
+  h('b',names[game],card);
+  const unlocked=ornamentUnlocked(st,'game',game);
+  if(st.done[game])h('p','✓ Мини-игра пройдена, украшение получено',card);
+  else {
+   if(!unlocked)h('p','🔒 Откроется после предыдущего украшения',card);
+   const play=click(card,'Играть',()=>{if(!ornamentUnlocked(stageState(),'game',game))return;eventTab=game;renderFarm()});
+   play.disabled=!unlocked;
+  }
+ }
+}
+function seeded(seed){let n=seed|0;return ()=>{n=(n*1664525+1013904223)|0;return (n>>>0)/4294967296}}
+// An offline set of valid Russian words for the five-word free-search puzzle.
+// No target words are displayed to players; this word bank validates discoveries.
+const holidayWords=[
+ 'СНЕГ','ЗИМА','ЁЛКА','МОРOЗ','МОРОЗ','ШАР','ШАРИК','ЛЁД','ЛЕД','САНИ','ЛЫЖИ','СНЕГИРЬ','ИНЕЙ','ШУБА','ШАПКА',
+ 'КАТОК','КОНЬКИ','МЕТЕЛЬ','ВЬЮГА','ЗВЕЗДА','ПОДАРОК','БАНТ','ЛЕНТА','ОГНИ','ЕЛЬ','СОСНА','ШИШКА','ИГОЛКА',
+ 'СНЕЖОК','СНЕЖКИ','СУГРОБ','МОРКОВЬ','СНЕГОВИК','СНЕЖИНКА','ХЛОПУШКА','ХЛОПУШКИ','ГИРЛЯНДА','ФОНАРЬ',
+ 'ФОНАРИК','ВАРЕЖКА','ВАРЕЖКИ','РУКАВИЦА','РУКАВИЦЫ','ПРАЗДНИК','КАНИКУЛЫ','ИГРУШКА','ИГРУШКИ','ПЕЧЕНЬЕ',
+ 'КОНФЕТА','КОНФЕТЫ','МАНДАРИН','МАНДАРИНЫ','АПЕЛЬСИН','ЧАСЫ','ПОЛНОЧЬ','САЛЮТ','ФЕЙЕРВЕРК','ХОРОВОД',
+ 'ПУРГА','ПОЗЁМКА','ПОЗЕМКА','ЗАМОРОЗКИ','ЗАВИРУХА','СНЕГОПАД','ЛЕДЯНКА','СНЕГОХОД','КАРНАВАЛ',
+ 'ВОЛШЕБСТВО','ВОЛШЕБНИК','НОВОГОДНИЙ','РОЖДЕСТВО','ДЕДМОРОЗ','СНЕГУРОЧКА','ОБЛЕДЕНЕНИЕ','СОСУЛЬКА',
+ 'СОСУЛЬКИ','СНЕГОУБОРКА','МАНДАРИНКА','УПАКОВКА','СЮРПРИЗ','КОЛОКОЛЬЧИК','КОЛОКОЛЬЧИКИ','ИСКОРКА',
+ 'БЛЁСТКИ','БЛЕСТКИ','СЕРПАНТИН','МИШУРА','СВЕРКАНИЕ','ЗИМОВКА','МОРОЗЕЦ','ЗИМУШКА','СНЕЖНЫЙ',
+ 'КАТАНИЕ','САНКИ','ПОЛОЗЬЯ','КОЛОКОЛ','СТУЖА','ХОЛОД','СНЕГИ','ПЛЕД','КАМИН','ОЧАГ','СВЕЧА','СВЕЧИ',
+ 'ТРЕСК','ДУШЕГРЕЙКА','ПАЛЬТО','ПУХОВИК','УШАНКА','ПЕРЧАТКИ','НОСКИ','СНЕГОКАТ','МЕШОК','УЗОР','УЗОРЫ',
+ 'ПИСЬМО','ОТКРЫТКА','ПОЖЕЛАНИЕ','СЧАСТЬЕ','УЛЫБКА','УЛЫБКИ','ВОЛШЕБНЫЙ','ПОДАРКИ',
+ 'ДОМ','ДОМ ИК','КРАСОТА','ГОСТИ','ПЕСНЯ','МУЗЫКА','ТАНЕЦ','ТАНЦЫ','КРУЖЕВО','КРУЖЕВА'
+].filter(w=>/^[А-ЯЁ]{3,}$/.test(w));
+const holidayDictionary=new Set(holidayWords);
+function wordPuzzle(n){
+ const tier=n<=4?0:n<=8?1:n<=13?2:3;
+ const size=[7,9,10,12][tier],minLen=[3,5,6,7][tier],maxLen=[5,7,9,12][tier];
+ const random=seeded(n*311+2027),alphabet='АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЫЭЮЯ';
+ const candidates=[...new Set(holidayWords)].filter(w=>w.length>=minLen&&w.length<=maxLen);
+ const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+ // Embed five guaranteed legitimate words, not just random letters.
+ for(let attempt=0;attempt<80;attempt++){
+  const cells=Array(size*size).fill(null),placed=[],used=new Set();
+  for(let k=0;k<5;k++){
+   let candidatesShuffled=candidates.map((w,i)=>({w,r:random()+i/100000})).sort((a,b)=>a.r-b.r).map(x=>x.w),inserted=false;
+   for(const word of candidatesShuffled){
+    if(used.has(word))continue;
+    for(let trial=0;trial<100;trial++){
+     const [dx,dy]=dirs[Math.floor(random()*dirs.length)];
+     const x=Math.floor(random()*size),y=Math.floor(random()*size);
+     const lastX=x+dx*(word.length-1),lastY=y+dy*(word.length-1);
+     if(lastX<0||lastX>=size||lastY<0||lastY>=size)continue;
+     let ok=true;const positions=[];
+     for(let i=0;i<word.length;i++){
+      const index=(y+dy*i)*size+x+dx*i;
+      if(cells[index]!==null&&cells[index]!==word[i]){ok=false;break}
+      positions.push(index);
+     }
+     if(!ok)continue;
+     positions.forEach((idx,i)=>cells[idx]=word[i]);
+     placed.push(word);used.add(word);inserted=true;break;
+    }
+    if(inserted)break;
+   }
+   if(!inserted)break;
+  }
+  if(placed.length===5)return {size,placed,cells:cells.map(v=>v??alphabet[Math.floor(random()*alphabet.length)])};
+ }
+ // Fixed fallback: five horizontal words, preserving a playable puzzle.
+ const pool=candidates.slice(0,5),cells=Array.from({length:size*size},()=>alphabet[Math.floor(random()*alphabet.length)]);
+ pool.forEach((word,y)=>word.split('').forEach((letter,x)=>cells[y*size+x]=letter));
+ return {size,placed:pool,cells};
+}
+function wordGame(container){
+ const n=storage().level,puzzle=wordPuzzle(n),{size,cells}=puzzle;
+ h('h3','Филворды • '+n+' уровень ёлки',container);
+ h('p','Найди любые 5 существующих слов на поле. Выбирай соседние буквы по горизонтали, вертикали или диагонали. Список слов скрыт.',container);
+ const progress=h('b','Найдено слов: 0 / 5',container);
+ const grid=h('div',undefined,container,'nyWordGrid');grid.style.gridTemplateColumns='repeat('+size+',1fr)';
+ const display=h('p','Выбрано: —',container),notice=h('p','',container);
+ let selected=[],found=new Set(),tiles=[];
+ function drawSelection(){
+  display.textContent='Выбрано: '+(selected.map(i=>cells[i]).join('')||'—');
+  tiles.forEach((b,i)=>b.classList.toggle('selected',selected.includes(i)));
+ }
+ function reset(){selected=[];drawSelection()}
+ cells.forEach((letter,index)=>{
+  const b=click(grid,letter,()=>{
+   if(selected.includes(index))return;
+   if(selected.length){
+    const last=selected[selected.length-1],dx=Math.abs(index%size-last%size),dy=Math.abs(Math.floor(index/size)-Math.floor(last/size));
+    if(dx>1||dy>1){notice.textContent='Выбирай только соседние буквы.';return}
+   }
+   selected.push(index);notice.textContent='';drawSelection();
+  });
+  b.className='nyLetter';tiles.push(b);
+ });
+ click(container,'✓ Проверить слово',()=>{
+  const word=selected.map(i=>cells[i]).join('');
+  if(!holidayDictionary.has(word)){
+   notice.textContent='Такого слова нет в словаре игры. Попробуй другое.';reset();return;
+  }
+  if(found.has(word)){notice.textContent='Это слово уже найдено. Найди другое.';reset();return}
+  found.add(word);progress.textContent='Найдено слов: '+found.size+' / 5';
+  notice.textContent='✓ Слово принято!';reset();
+  if(found.size>=5)rewardGame('word');
+ });
+ click(container,'← Убрать букву',()=>{selected.pop();drawSelection()});
+ click(container,'Сбросить выбор',reset);
+}
+function simonGame(container){
+ const n=storage().level,stage=stageState(),colors=['🔴','🔵','🟢','🟡'];
+ stage.simonRound=Math.max(0,Math.min(3,Number(stage.simonRound)||0));
+ let round=stage.simonRound,seq=[],position=0,ready=false,busy=false;
+ const status=h('p','',container);
+ h('h3','Последовательность • 3 раунда',container);
+ const board=h('div',undefined,container,'nySimon');
+ const buttons=colors.map((c,i)=>click(board,c,()=>{
+  if(!ready||busy)return;
+  if(seq[position]!==i){ready=false;position=0;status.textContent='Ошибка! Посмотри последовательность ещё раз.';return}
+  position++;status.textContent='Раунд '+(round+1)+'/3 • верно '+position+'/'+seq.length;
+  if(position===seq.length){
+   ready=false;round++;stage.simonRound=round;save();
+   if(round===3){rewardGame('simon');return}
+   status.textContent='✓ Раунд '+round+'/3 пройден. Следующий раунд длиннее!';
+  }
+ }));
+ function setup(){
+  const length=Math.min(18,3+Math.floor(n/3)+round*2),random=seeded(700+n*31+round*919);
+  seq=Array.from({length},()=>Math.floor(random()*4));
+  position=0;ready=false;
+  status.textContent='Раунд '+(round+1)+'/3 • '+length+' цветов. Нажми «Показать».';
+ }
+ const show=click(container,'👀 Показать последовательность',()=>{
+  if(busy||round>=3)return;
+  busy=true;ready=false;position=0;
+  buttons.forEach(b=>b.disabled=true);
+  status.textContent='Раунд '+(round+1)+'/3 • запоминай...';
+  seq.forEach((v,i)=>setTimeout(()=>{
+   if(!buttons[v].isConnected)return;
+   buttons.forEach(b=>b.classList.remove('lit'));
+   buttons[v].classList.add('lit');
+   setTimeout(()=>buttons[v].classList.remove('lit'),400);
+  },450+i*650));
+  setTimeout(()=>{
+   busy=false;ready=true;buttons.forEach(b=>b.disabled=false);
+   status.textContent='Раунд '+(round+1)+'/3 • твоя очередь!';
+  },700+seq.length*650);
+ });
+ // Rebuild a new deterministic, longer sequence at each completed round.
+ const originalListener=buttons.map(b=>b.onclick);
+ buttons.forEach((b,i)=>{const previous=b.onclick;b.onclick=()=>{const before=round;previous();if(round!==before&&round<3)setup()}});
+ setup();
+}
+function pairsGame(container){
+ const n=storage().level,stage=stageState();
+ stage.pairsRound=Math.max(0,Math.min(3,Math.floor(Number(stage.pairsRound)||0)));
+ const symbols=['🎁','❄️','🎀','🔔','⭐','🧤','🦌','⛄','🍬','🎄','🧣','🛷','🎅','🕯️','🍪','🧦'];
+ const title=h('h3','Пары подарков • 3 раунда',container);
+ const details=h('p','',container);
+ const progress=h('p','',container);
+ const board=h('div',undefined,container,'nyPairs');
+ const notice=h('p','',container);
+ const next=click(container,'➡ Следующий раунд',()=>{if(!roundFinished||stage.pairsRound>=3)return;renderRound()});
+ next.hidden=true;
+ let opened=[],matched=new Set(),locked=false,roundFinished=false;
+ function pairCount(round){
+  // Both the Christmas tree level and the current round increase difficulty.
+  return Math.min(symbols.length,Math.max(3,3+Math.floor(n/3)+round*2));
+ }
+ function renderRound(){
+  const round=stage.pairsRound;
+  if(round>=3){rewardGame('pairs');return}
+  const count=pairCount(round),rnd=seeded(n*177+round*997+71);
+  const items=symbols.slice(0,count);
+  const deck=[...items,...items].map((emoji,i)=>({emoji,id:i}));
+  // A reproducible Fisher-Yates shuffle, rather than sorting on a random comparator.
+  for(let i=deck.length-1;i>0;i--){
+   const j=Math.floor(rnd()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]];
+  }
+  opened=[];matched=new Set();locked=false;roundFinished=false;next.hidden=true;
+  details.textContent='Раунд '+(round+1)+' / 3 • '+count+' пар. Найди одинаковые подарки.';
+  progress.textContent='Найдено пар: 0 / '+count;
+  notice.textContent='';
+  board.replaceChildren();
+  board.style.gridTemplateColumns='repeat('+Math.min(6,Math.max(4,Math.ceil(Math.sqrt(deck.length))))+',minmax(0,1fr))';
+  deck.forEach((card,i)=>{
+   const b=click(board,'?',()=>{
+    if(locked||opened.includes(i)||matched.has(i)||roundFinished)return;
+    b.textContent=card.emoji;opened.push(i);
+    if(opened.length!==2)return;
+    const [a,z]=opened;
+    if(deck[a].emoji===deck[z].emoji){
+     matched.add(a);matched.add(z);
+     board.children[a].disabled=true;board.children[z].disabled=true;
+     opened=[];
+     progress.textContent='Найдено пар: '+(matched.size/2)+' / '+count;
+     if(matched.size===deck.length){
+      roundFinished=true;
+      if(round===2){
+       stage.pairsRound=3;save();notice.textContent='🎉 Все три раунда пройдены!';
+       rewardGame('pairs');
+      }else{
+       stage.pairsRound=round+1;save();
+       notice.textContent='✓ Раунд '+(round+1)+' / 3 пройден! Следующий раунд сложнее.';
+       next.hidden=false;
+      }
+     }
+    }else{
+     locked=true;
+     setTimeout(()=>{
+      if(board.children[a]?.isConnected)board.children[a].textContent='?';
+      if(board.children[z]?.isConnected)board.children[z].textContent='?';
+      opened=[];locked=false;
+     },850);
+    }
+   });
+   b.className='nyPair';
+  });
+ }
+ // Existing round progress survives page changes and reloads.
+ // A completed round advances to the following one without replaying it.
+ // The next button only redraws the newly unlocked round.
+ function renderSavedRound(){
+  renderRound();
+ }
+ renderSavedRound();
+}
+function mathGame(container){
+ const n=storage().level,random=seeded(n*2027+123);
+ const a=5+n*3+Math.floor(random()*n*2),b=5+n*2+Math.floor(random()*n);
+ const useMultiply=n>=16,answer=useMultiply?a*b:a+b;
+ h('h3','Снежный шифр',container);h('p','Реши праздничный пример, чтобы получить украшение.',container);
+ h('h2',a+(useMultiply?' × ':' + ')+b+' = ?',container);
+ const field=h('input',undefined,container);field.type='number';field.placeholder='Твой ответ';field.inputMode='numeric';
+ const notice=h('p','',container);
+ click(container,'Проверить',()=>{if(Number(field.value)===answer&&field.value.trim())rewardGame('math');else notice.textContent='Пока неверно, попробуй ещё раз!'});
+}
+function eventPanel(parent){
+ const a=h('section',undefined,parent,'nyEvent');
+ const event=storage(),shown=event.completed?20:event.level;
+ h('h2','🎄 Новогодний ивент · 2027',a);
+ const top=h('div',undefined,a,'nyEventTop');
+ const art=h('div',undefined,top,'nyTreePreview');art.innerHTML=ornamentSvg(shown,event.completed);
+ const info=h('div',undefined,top);
+ h('h3',event.completed?'✨ Ёлка наряжена!':'Уровень ёлки '+shown+' / 20',info);
+ h('p','Украшения добавляются по мере выполнения заданий. На 20-м уровне появятся звезда и подарки.',info);
+ if(event.completed)h('p','🏅 Медаль «Новый год 2027» • постоянный бонус +1% монет',info);
+ const tabs=h('div',undefined,a,'nyTabs');
+ for(const [id,title] of [['tasks','Задания'],['word','Филворды'],['simon','Последовательность'],['pairs','Пары'],['math','Снежный шифр']]){
+  const stage=stageState();
+  if(id!=='tasks'&&!stage.games.includes(id))continue;
+  const unlocked=id==='tasks'||!!stage.done[id]||ornamentUnlocked(stage,'game',id);
+  const b=click(tabs,(unlocked?'':'🔒 ')+title,()=>{if(!unlocked)return;eventTab=id;renderFarm()});
+  b.disabled=!unlocked;if(eventTab===id)b.classList.add('active');
+ }
+ const box=h('div',undefined,a);
+ if(eventTab==='word'&&ornamentUnlocked(stageState(),'game','word')&&!event.completed)wordGame(box);
+ else if(eventTab==='simon'&&ornamentUnlocked(stageState(),'game','simon')&&!event.completed)simonGame(box);
+ else if(eventTab==='pairs'&&ornamentUnlocked(stageState(),'game','pairs')&&!event.completed)pairsGame(box);
+ else if(eventTab==='math'&&ornamentUnlocked(stageState(),'game','math')&&!event.completed)mathGame(box);
+ else showTaskSection(box);
+ if(eventTab!=='tasks')click(a,'← К заданиям',()=>{eventTab='tasks';renderFarm()});
+}
+function profilePanel(parent){
+ const p=h('section',undefined,parent,'nyProfile');
+ h('h2','👤 Профиль игрока',p);h('h3',playerNickname||farm.nick||'Игрок Tank Farm',p);
+ h('p','Уровень усадьбы: '+level(),p);
+ h('p','Опыт усадьбы: '+Math.floor(farm.xp||0),p);
+ const tabs=h('div',undefined,p,'nyTabs');
+ const achievements=h('div',undefined,p);
+ function show(tab){
+  achievements.replaceChildren();
+  tabs.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));
+  if(tab==='medals'){
+   h('h3','🏅 Медали и достижения',achievements);
+   if(storage().medal){
+    const medal=h('div',undefined,achievements,'nyMedal');
+    medal.innerHTML='<svg viewBox="0 0 90 90" width="70" height="70" role="img" aria-label="Медаль с новогодней ёлкой"><circle cx="45" cy="45" r="39" fill="#c89f38" stroke="#ffe2a1" stroke-width="6"/><path d="M45 12L27 43H35L19 64H71L55 43H63Z" fill="#286a43"/><rect x="41" y="64" width="8" height="12" fill="#865338"/><path d="M45 14l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1Z" fill="#ffe26b"/></svg>';
+    h('b','Новый год 2027 — ёлка с золотой звездой',medal);
+   }
+   h('p','Боёв сыграно: '+Math.floor(farm.totals?.battles||0),achievements);
+   h('p','Урожая собрано: '+totalCrops(),achievements);
+   if(zoneOpen('Рыбак'))
+    h('p','Рыбак поймал: '+Math.floor(farm.fishermanCaught||0)+' рыб',achievements);
+  }else{
+   h('h3','✨ Постоянные бонусы',achievements);
+   if(storage().medal){
+    h('div','🎄 Новый год 2027 — бонус к зарабатываемым монетам +1%',achievements,'nyMedal');
+    h('p','Действует с '+new Date(storage().bonusAt||Date.now()).toLocaleString('ru-RU')+' на всей территории усадьбы.',achievements);
+   }
+  }
+ }
+ for(const [id,label] of [['medals','🏅 Медали'],['bonuses','✨ Бонусы']]){
+  const b=click(tabs,label,()=>show(id));b.dataset.tab=id;
+ }
+ show('medals');
+}
+function openPage(page){
+ farmPage=page;
+ const world=$id('world');if(world)world.hidden=true;
+ tab(true);
+ window.scrollTo(0,0);
+}
+function seasonOverlay(){
+ const winter=active();
+ // Re-apply map snow if a territory SVG has been rebuilt.
+ seenSnowState=winter;document.body.classList.toggle('nyWinter',winter);
+ let snowfall=$id('nySnowfall');
+ if(!winter){snowfall?.remove();$id('nyGroundLayer')?.remove();$id('nyGroundLayerSecondary')?.remove();return}
+ if(!snowfall){
+  snowfall=h('div',undefined,document.body,'nySnowfall');snowfall.id='nySnowfall';snowfall.setAttribute('aria-hidden','true');
+  for(let i=0;i<22;i++){
+   const flake=h('span',i%3===0?'❄':'•',snowfall);
+   flake.style.left=(i*41%100)+'%';flake.style.animationDelay=(-(i*0.83)%13)+'s';
+   flake.style.animationDuration=(7+i%7)+'s';flake.style.fontSize=(10+i%13)+'px';
+  }
+ }
+ const secondary=$id('estateExpansionSvg');
+ if(secondary&&!$id('nyGroundLayerSecondary')){
+  const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.id='nyGroundLayerSecondary';g.style.pointerEvents='none';
+  g.innerHTML='<rect width="1300" height="680" fill="#eaf4fb" opacity=".69"/><path d="M0 560Q320 538 650 558T1300 528V680H0Z" fill="#fff" opacity=".25"/>';
+  const before=secondary.querySelector('[data-expansion-page]');
+  if(before)secondary.insertBefore(g,before);else secondary.append(g);
+ }
+ const map=$id('estateMap');
+ if(map&&!$id('nyGroundLayer')){
+  const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.id='nyGroundLayer';g.style.pointerEvents='none';
+  g.innerHTML='<rect width="1300" height="680" fill="#edf6fa" opacity=".73"/><path d="M0 228Q210 204 400 240T810 227T1300 210V260H0Z" fill="#f3f9ff" opacity=".38"/><path d="M0 575Q220 555 400 590T930 570T1300 558V680H0Z" fill="#f8fbff" opacity=".37"/>';
+  const before=map.querySelector('.mapzone');if(before)map.insertBefore(g,before);else map.append(g);
+ }
+}
+function treeOnMap(){
+ const map=$id('estateMap');if(!map)return;
+ let tree=$id('nyEventTree');
+ if(!active()){tree?.remove();return}
+ if(!tree){
+  tree=document.createElementNS('http://www.w3.org/2000/svg','g');
+  tree.id='nyEventTree';tree.setAttribute('role','button');tree.setAttribute('tabindex','0');
+  tree.setAttribute('aria-label','Новогодний ивент — открыть ёлку');
+  tree.style.cursor='pointer';tree.style.pointerEvents='all';tree.setAttribute('transform','translate(1000 439) scale(.74)');
+  const open=()=>openPage('Новогодний ивент');
+  tree.addEventListener('click',open);
+  tree.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}});
+  map.append(tree);
+ }
+ // SVG nested inside another SVG is constrained to its default 300×150 viewport.
+ // Insert the tree drawing primitives directly into the map group, not a nested <svg>.
+ const treeDrawing=ornamentSvg(storage().completed?20:storage().level,storage().completed)
+  .replace(/^<svg[^>]*>/,'').replace(/<\/svg>$/,'');
+ tree.innerHTML='<rect x="-12" y="-12" width="314" height="320" rx="12" fill="#ffffff" fill-opacity=".003"/><ellipse cx="145" cy="275" rx="130" ry="24" fill="#cadbe0" stroke="#f7fcff" stroke-width="5"/><path d="M25 268L145 232 265 268 145 305Z" fill="#b5c5ce" stroke="#eef8ff" stroke-width="4"/>'+treeDrawing;
+ // Keep the clickable tree above the other map objects after map refreshes.
+ map.append(tree);
+}
+const css=h('style',undefined,document.head);css.textContent=`
+.nySnowfall{position:fixed;inset:0;pointer-events:none;z-index:110;overflow:hidden}
+.nySnowfall span{position:absolute;top:-35px;display:block;color:#f8feff;text-shadow:0 1px 5px #5b7f9a;opacity:.9;animation:nyFall linear infinite}
+@keyframes nyFall{0%{transform:translate(0,-35px) rotate(0)}100%{transform:translate(65px,110vh) rotate(260deg)}}
+.nyWinter #estateMap .mapzone{filter:saturate(.6)}
+.nyWinter #estateExpansionSvg>rect:first-of-type{fill:#e9f4f9}
+.nyWinter #estateExpansionSvg{filter:saturate(.65) brightness(1.13)}
+.nyPageNavigation{padding:6px 0 12px}.nyPageNavigation button{border:1px solid #8da78f;background:#304536;border-radius:8px;padding:10px 14px}.nyEvent,.nyProfile{padding:15px;margin-top:12px;background:#1c3025;border:1px solid #6f9576;border-radius:12px}
+.nyEventTop{display:flex;flex-wrap:wrap;gap:12px}.nyTreePreview{width:min(300px,100%);flex:none}.nyTreePreview svg{width:100%;height:auto}.nyEventTop>div:last-child{flex:1;min-width:180px}
+.nyQuest{padding:12px;border:1px solid #6b8867;border-radius:10px;margin:10px 0;background:#243829}
+.nyQuest progress{display:block;width:100%;margin:7px 0}.nyQuest p{margin:8px 0}
+.nyTabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.nyTabs button.active{background:#557d4b}
+.nyWordGrid{display:grid;gap:4px;max-width:440px;margin:12px 0}
+.nyWordGrid button{min-height:38px;padding:3px;background:#e1eaf2;color:#25382b;font-size:19px;font-weight:bold}
+.nyWordGrid button.selected{background:#7dd19b}
+.nySimon{display:grid;grid-template-columns:repeat(2,minmax(65px,100px));gap:10px;margin:12px 0}
+.nySimon button{font-size:35px;height:80px;opacity:.6;transition:opacity .15s,transform .15s}.nySimon button.lit{opacity:1;background:#8ba444;transform:scale(1.08)}
+.nyPairs{display:grid;grid-template-columns:repeat(4,minmax(45px,75px));gap:8px}
+.nyPairs button{min-height:62px;font-size:28px}.nyMedal{padding:12px;border:1px solid #dcba68;background:#493b24;border-radius:10px}
+#nyEventTree:hover,#nyEventTree:focus{filter:brightness(1.2)}
+`;
+const previousShowWorld=showWorld;showWorld=function(){previousShowWorld();seasonOverlay();treeOnMap()};
+const previousSwitchEstateMap=switchEstateMap;switchEstateMap=function(side){previousSwitchEstateMap(side);seasonOverlay();treeOnMap()};
+const previousRenderFarm=renderFarm;renderFarm=function(){
+ if(farmPage==='Новогодний ивент'||farmPage==='Профиль'){
+  const root=$id('farm');root.replaceChildren();
+  const navigation=h('div',undefined,root,'nyPageNavigation');
+  click(navigation,'← На карту усадьбы',()=>{farmPage='Поле';showWorld()});
+  if(farmPage==='Новогодний ивент'){
+   if(active())eventPanel(root);
+   else h('p','Новогодний ивент завершился 10 января 2027 года. Медаль и бонус остаются у получивших их игроков.',root);
+  }else profilePanel(root);
+  return;
+ }
+ previousRenderFarm();
+};
+const previousHUD=updateHUD;updateHUD=function(){previousHUD();const display=$id('hudLevel');if(display)display.textContent=(playerNickname||farm.nick||'Игрок')+' • уровень '+level()};
+const previousHarvest=recordFieldHarvest;recordFieldHarvest=function(name){previousHarvest(name);if(active())storage()};
+const previousGain=gain;gain=function(name,amount=1){previousGain(name,amount);if(!active()||!['Животные','Акваферма','Производство'].includes(farmPage))return;
+ const event=storage();event.productTotals[name]=(event.productTotals[name]||0)+amount;
+};
+const levelButton=$id('hudLevel')?.closest('div');if(levelButton){
+ levelButton.style.cursor='pointer';levelButton.setAttribute('role','button');levelButton.setAttribute('tabindex','0');
+ levelButton.title='Открыть профиль, медали и бонусы';
+ levelButton.addEventListener('click',()=>openPage('Профиль'));
+ levelButton.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPage('Профиль')}});
+}
+fetch('/api/me',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(d=>{playerNickname=d?.user?.nickname||'';updateHUD()}).catch(()=>{});
+function repaint(){seasonOverlay();treeOnMap()}
+repaint();updateHUD();setInterval(repaint,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){repaint();updateHUD()}});
+})();
