@@ -142,6 +142,18 @@ function draw(){
  button(rw,'📩 Выдать письмо с опытом',()=>{fakeReward(amount.value);refresh()});
  button(line(panel),'🎯 Создать тестовый бой: серебро + опыт + урон',()=>{fakeTankBattle();refresh()});
  button(line(panel),'🧹 Очистить тестовый прогресс и начать сначала',()=>{ensureActive();data=[];farm={coins:3000,xp:0,house:1,plots:[null,null],stock:{},mail:[],paid:{},jobs:[],build:{},decor:[],trees:[],lastAid:0,nick:boundTankNickname};devAllBuildings=false;refresh()});
+ headline('💘 Купидон · проверка уровней');
+ const cupid=window.tankFarmSeasonalDev;
+ if(cupid?.cupidStatus){
+  const progress=cupid.cupidStatus();
+  node(panel,'p','Уровень '+progress.level+' / 50'+(progress.medal?' • 🏅 Медаль получена':'')+(progress.active?' • событие активно':' • установи 14 февраля в календаре')).className='devmuted';
+  button(line(panel),'⏭️ Пропустить текущий уровень Купидона',()=>{
+   ensureActive();
+   if(!cupid.skipCupidLevel())throw Error('Для пропуска установите 14 февраля и убедитесь, что все 50 уровней ещё не пройдены');
+   refresh();
+  },progress.active&&!progress.medal);
+  node(panel,'p','Пропускается один уровень. На 50-м уровне выдаётся тестовая медаль. Только в песочнице.').className='devmuted';
+ }else node(panel,'p','Ивент Купидона ещё не загрузился.').className='devmuted';
  headline('🎄 Новогодний ивент 2027');
  const holiday=window.tankFarmHolidayPreview;
  if(holiday){
