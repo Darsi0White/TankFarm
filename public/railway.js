@@ -55,7 +55,7 @@ const levels=t=>t.upgrades||{};
 const stat=(t,key)=>Number(levels(t)[key]||1);
 const model=t=>MODELS[Math.max(0,Math.min(99,t.model-1))];
 const family=t=>t.model<=20?'steam':t.model<=50||t.model===90?'diesel':t.model>=93?'speed':'electric';
-const modelColor=t=>['#56735a','#607b8b','#b46d52','#aa965d','#597a84','#7d6581','#557e67','#a15950'][Math.floor((t.model-1)/5)%8];
+const modelColor=t=>'hsl('+((t.model*37+71)%360)+' 30% '+(35+(t.model%5)*4)+'%)';
 const owned=(s,id)=>s.trains.find(t=>t.uid===id);
 const totalCapacity=s=>2500*Math.pow(2,s.warehouse-1);
 const offlineCap=s=>[8,12,24,36,72][Math.min(4,Math.floor((s.warehouse-1)/4))]*3600000;
@@ -152,7 +152,7 @@ function stationDrawing(s){
 }
 function trainDrawing(t){
  const color=modelColor(t),type=family(t),up=stat(t,'cosmetics'),level=stat(t,'engine'),wheelCount=type==='steam'?5:type==='speed'?4:6;
- const width=400;let out='<svg viewBox="0 0 1040 265" role="img" aria-label="'+model(t).replace(/&/g,'&amp;')+'"><rect width="1040" height="265" fill="#233b40"/><path d="M0 228H1040M0 252H1040" stroke="#8f9b9b" stroke-width="6"/>';
+ const width=400,design=t.model%9;let out='<svg viewBox="0 0 1040 265" role="img" aria-label="'+model(t).replace(/&/g,'&amp;')+'"><rect width="1040" height="265" fill="#233b40"/><path d="M0 228H1040M0 252H1040" stroke="#8f9b9b" stroke-width="6"/>';
  if(type==='steam'){
   out+='<path d="M60 179H'+(width-20)+'V205H60Z" fill="'+color+'" stroke="#b3aa7d" stroke-width="6"/><rect x="88" y="88" width="195" height="93" rx="30" fill="'+color+'"/><rect x="111" y="57" width="25" height="43" fill="#3c3b39"/><path d="M290 73H352V181H290Z" fill="'+color+'"/><rect x="295" y="88" width="46" height="43" fill="#b7cacc"/><path d="M355 178h55v32h-55Z" fill="#604c39"/><path d="M70 171L45 198h50Z" fill="#ab6e4a"/>';
  }else if(type==='speed'){
@@ -162,13 +162,28 @@ function trainDrawing(t){
   for(let i=0;i<7;i++)out+='<path d="M'+(156+i*26)+' 103v58" stroke="#28393b" stroke-width="7"/>';
   if(type==='electric')out+='<path d="M178 68L195 15H286L309 68M197 21h94" fill="none" stroke="#a6bdc2" stroke-width="6"/>';
  }
+ // Each prototype has its own styling cues: smoke deflectors, distinct roof
+ // equipment, side windows, grille patterns and nose highlights.
+ if(type==='steam'){
+  if(design%2===0)out+='<path d="M75 110l-22 -34v91" fill="none" stroke="#cbc09b" stroke-width="8"/>';
+  if(design%3===0)out+='<path d="M90 105h175" stroke="#e1ae6b" stroke-width="5"/>';
+  if(design%4===0)out+='<rect x="163" y="52" width="21" height="41" rx="4" fill="#4a4941"/>';
+  out+='<circle cx="'+(65+design*3)+'" cy="158" r="'+(12+design%3*3)+'" fill="#303c3d" stroke="#cdbd90" stroke-width="4"/>';
+ }else{
+  const roof=(design%2===0?44:65),vents=3+(t.model%7);
+  out+='<path d="M122 '+roof+'H365" stroke="'+(design%2?'#e4d7b6':'#b9d1c9')+'" stroke-width="'+(design%3+3)+'"/>';
+  for(let k=0;k<vents;k++)out+='<rect x="'+(146+k*27)+'" y="'+(142+design%3*5)+'" width="11" height="'+(15+design%3*7)+'" rx="2" fill="#263e41" opacity=".8"/>';
+  if(type==='electric')out+='<path d="M'+(210+design*5)+' 65L'+(212+design*5)+' 27H'+(252+design*3)+'" stroke="#cbd1c0" fill="none" stroke-width="3"/>';
+  if(type==='speed')out+='<path d="M42 180Q90 '+(122-design*3)+' 205 99H380" fill="none" stroke="#f1e4b7" stroke-width="5"/>';
+  if(design%3===0)out+='<circle cx="378" cy="177" r="13" fill="#f3d9a1"/>';
+ }
  for(let i=0;i<wheelCount;i++)out+='<circle cx="'+(65+i*58)+'" cy="210" r="'+(type==='steam'?22:17)+'" fill="#252929" stroke="#aa9c80" stroke-width="6"/>';
- if(up>=5)out+='<path d="M55 170H395" stroke="#e1c66c" stroke-width="5"/>';
- if(up>=10)out+='<rect x="337" y="84" width="31" height="20" rx="5" fill="#f5e1b0"/>';
- if(up>=15)out+='<path d="M55 188H390" stroke="#e4d6be" stroke-width="4"/>';
+ if(up>=5||stat(t,'engine')>=6)out+='<path d="M55 170H395" stroke="#e1c66c" stroke-width="5"/>';
+ if(up>=10||stat(t,'gears')>=8)out+='<rect x="337" y="84" width="31" height="20" rx="5" fill="#f5e1b0"/>';
+ if(up>=15||stat(t,'reliability')>=10)out+='<path d="M55 188H390" stroke="#e4d6be" stroke-width="4"/>';
  if(up>=20)out+='<text x="177" y="164" fill="#f7eeb5" font-size="21" font-weight="bold">★ МАКС</text>';
  out+='<text x="34" y="38" fill="#f5f2e6" font-size="22" font-weight="bold">'+t.model+' · '+model(t).replace(/&/g,'&amp;')+'</text>';
- let x=440;for(const w of (t.wagons||[]).slice(0,6)){let c=WAGONS.find(k=>k.id===w.id);if(!c)continue;out+='<g transform="translate('+x+' 0)"><rect x="0" y="140" width="86" height="60" rx="5" fill="'+c.color+'" stroke="#d7ddc5" stroke-width="3"/><rect x="10" y="154" width="66" height="14" fill="#26353b" opacity=".22"/><circle cx="18" cy="211" r="13" fill="#272b2c"/><circle cx="69" cy="211" r="13" fill="#272b2c"/></g>';x+=99}
+ let x=440;for(const w of (t.wagons||[]).slice(0,6)){let c=WAGONS.find(k=>k.id===w.id);if(!c)continue;out+='<g transform="translate('+x+' 0)"><rect x="0" y="140" width="86" height="60" rx="5" fill="'+c.color+'" stroke="#d7ddc5" stroke-width="3"/><rect x="10" y="154" width="66" height="14" fill="#26353b" opacity=".22"/><circle cx="18" cy="211" r="13" fill="#272b2c"/><circle cx="69" cy="211" r="13" fill="#272b2c"/><text x="44" y="187" font-size="12" text-anchor="middle" fill="#f5e8ca">ур. '+w.level+'</text></g>';x+=99}
  if((t.wagons||[]).length>6)out+='<text x="990" y="135" fill="#fff">+'+((t.wagons||[]).length-6)+'</text>';
  out+='</svg>';return out;
 }
