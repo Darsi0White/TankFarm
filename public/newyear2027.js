@@ -291,7 +291,13 @@ function treeOnMap(){
   tree.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}});
   map.append(tree);
  }
- tree.innerHTML='<rect x="-12" y="-12" width="314" height="320" rx="12" fill="#ffffff" fill-opacity=".003"/><ellipse cx="145" cy="275" rx="130" ry="24" fill="#cadbe0" stroke="#f7fcff" stroke-width="5"/><path d="M25 268L145 232 265 268 145 305Z" fill="#b5c5ce" stroke="#eef8ff" stroke-width="4"/>'+ornamentSvg(storage().completed?20:storage().level,storage().completed);
+ // SVG nested inside another SVG is constrained to its default 300×150 viewport.
+ // Insert the tree drawing primitives directly into the map group, not a nested <svg>.
+ const treeDrawing=ornamentSvg(storage().completed?20:storage().level,storage().completed)
+  .replace(/^<svg[^>]*>/,'').replace(/<\/svg>$/,'');
+ tree.innerHTML='<rect x="-12" y="-12" width="314" height="320" rx="12" fill="#ffffff" fill-opacity=".003"/><ellipse cx="145" cy="275" rx="130" ry="24" fill="#cadbe0" stroke="#f7fcff" stroke-width="5"/><path d="M25 268L145 232 265 268 145 305Z" fill="#b5c5ce" stroke="#eef8ff" stroke-width="4"/>'+treeDrawing;
+ // Keep the clickable tree above the other map objects after map refreshes.
+ map.append(tree);
 }
 const css=h('style',undefined,document.head);css.textContent=`
 .nySnowfall{position:fixed;inset:0;pointer-events:none;z-index:110;overflow:hidden}
