@@ -208,34 +208,59 @@ function switchEstateMap(side){
  estateMapSide=side;drawExpansion();
  const box=$('mapScroll');if(box)box.scrollTo(0,0);
 }
+// Fisherman progression: independent tackle equipment, fair 24h shifts and catch quality.
+const fishingEquipment=[
+ {name:'Бамбуковая удочка',price:0,fish:['Карась'],interval:120},
+ {name:'Удочка с катушкой',price:15000,fish:['Карась','Плотва'],interval:110},
+ {name:'Карбоновая удочка',price:40000,fish:['Карась','Плотва','Окунь'],interval:100},
+ {name:'Спиннинг',price:95000,fish:['Плотва','Окунь','Лещ','Карп'],interval:90},
+ {name:'Донные снасти',price:190000,fish:['Лещ','Карп','Линь','Судак'],interval:80},
+ {name:'Рыболовная сеть',price:350000,fish:['Карп','Линь','Судак','Щука'],interval:70},
+ {name:'Усиленная сеть',price:650000,fish:['Судак','Щука','Сом'],interval:60},
+ {name:'Глубоководная ловушка',price:1100000,fish:['Щука','Сом','Осётр'],interval:50},
+ {name:'Профессиональные ловушки',price:1800000,fish:['Сом','Осётр','Форель'],interval:40},
+ {name:'Мастерские снасти',price:3000000,fish:['Осётр','Форель','Белуга'],interval:30}
+];
+function fisherLevel(){return Math.max(1,Math.min(10,Math.floor(Number(farm.fishermanLevel)||1)))}
+function fisherSalary(){return Math.round(2500*Math.pow(fisherLevel(),1.42)/100)*100}
 function fisherCatchTick(){
  if(!farm.fishermanUntil||!farm.fishermanNextCatch)return false;
  const limit=Math.min(Date.now(),farm.fishermanUntil);
- const names=['Карась','Карп','Окунь','Щука','Судак','Лещ','Плотва','Сом','Линь','Форель'];
  let count=0;farm.fishermanLog??=[];
  while(farm.fishermanNextCatch<=limit&&count<100){
-  const fish=names[Math.floor(Math.random()*names.length)];
-  gain('Рыба',1);
+  const level=fisherLevel(),equip=fishingEquipment[Math.min(level-1,fishingEquipment.length-1)];
+  const fish=equip.fish[Math.floor(Math.random()*equip.fish.length)];
+  gain('Рыба',1);farm.fishermanCatchBySpecies??={};farm.fishermanCatchBySpecies[fish]=(farm.fishermanCatchBySpecies[fish]||0)+1;
   farm.fishermanLog.unshift({fish,at:farm.fishermanNextCatch});farm.fishermanCaught=(farm.fishermanCaught||0)+1;
-  count++;farm.fishermanNextCatch+=2*60*60*1000;
+  count++;farm.fishermanNextCatch+=equip.interval*60000;
  }
  if(farm.fishermanLog.length>40)farm.fishermanLog.length=40;
  return count>0;
 }
 function fishermanPanel(a){
  el('h3','🎣 Рыбак у лодки',a);
- el('p','Работает на берегу озера. Зарплата: 2 500 монет за 24 часа. За каждые два часа оплаченной работы вылавливает одну случайную рыбу.',a);
- const active=(farm.fishermanUntil||0)>Date.now();
  if(fisherCatchTick())save();
- el('p',active?'Работает • осталось '+countdown(farm.fishermanUntil):'Смена не оплачена',a);
- const b=fb(a,active?'Продлить смену на 24 часа • 2 500 монет':'Оплатить день рыбака • 2 500 монет',()=>{
-  if(!spend(2500))return;
-  const now=Date.now(),wasActive=(farm.fishermanUntil||0)>now;
-  farm.fishermanUntil=Math.max(now,farm.fishermanUntil||0)+86400000;
-  if(!wasActive)farm.fishermanNextCatch=now+7200000;
- });
- b.disabled=farm.coins<2500;
- el('p','Поймано за историю: '+fmt(Number(farm.fishermanCaught)||0)+' рыб',a);
+ const level=fisherLevel(),equip=fishingEquipment[level-1],active=(farm.fishermanUntil||0)>Date.now();
+ const shiftEnd=farm.fishermanUntil||0,salary=fisherSalary();
+ el('p','Уровень рыбака: '+level+' / 10 • снасти: '+equip.name,a);
+ el('p','Улов: '+equip.fish.join(', ')+' • 1 рыба каждые '+equip.interval+' минут',a);
+ el('p','Зарплата за сутки: '+fmt(salary)+' монет. С каждым уровнем зарплата растёт.',a);
+ el('p',active?'🎣 Рыбак на смене • возвращается через '+countdown(shiftEnd):'🏡 Рыбак вернулся. Можно оплатить следующую смену.',a);
+ const shift=fb(a,active?'Нельзя нанять до возвращения рыбака':'Отправить на 24 часа • '+fmt(salary)+' монет',()=>{
+  if(farm.fishermanUntil>Date.now())return;
+  if(!spend(fisherSalary()))return;
+  const now=Date.now();farm.fishermanUntil=now+86400000;
+  farm.fishermanNextCatch=now+fishingEquipment[fisherLevel()-1].interval*60000;
+ });shift.disabled=active||farm.coins<salary;
+ if(level<10){
+  const next=fishingEquipment[level],b=fb(a,'Улучшить до '+(level+1)+' ур. • '+next.name+' • '+fmt(next.price)+' монет',()=>{
+   // Equipment cannot change while the fisherman is out at sea.
+   if(farm.fishermanUntil>Date.now()||fisherLevel()!==level||!spend(next.price))return;
+   farm.fishermanLevel=level+1;
+  });b.disabled=active||farm.coins<next.price;
+  if(active)el('small','Сначала дождитесь окончания смены, чтобы выдать новые снасти.',a);
+ }else el('p','Все снасти и ловушки улучшены.',a);
+ el('p','Всего поймано: '+fmt(Number(farm.fishermanCaught)||0)+' рыб',a);
  for(const item of (farm.fishermanLog||[]).slice(0,12))el('p',item.fish+' • '+new Date(item.at).toLocaleString('ru-RU'),a);
 }
 const guardStages=['Заграждения','ДОТы','Танки','Вертолёты'];
