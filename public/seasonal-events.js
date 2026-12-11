@@ -55,7 +55,23 @@ if(stagingDev)window.tankFarmSeasonalDev={
   if(!Number.isFinite(t))return false;
   offset=t-Date.now();refresh(true);return true;
  },
- resetDate(){offset=null;refresh(true)}
+ resetDate(){offset=null;refresh(true)},
+ cupidStatus(){
+  const s=state();
+  return {active:season()==='love',level:Math.max(1,Math.min(50,Math.floor(Number(s.level)||1))),medal:!!s.medal};
+ },
+ skipCupidLevel(){
+  if(!stagingDev||!window.devSnapshot||season()!=='love')return false;
+  const s=state();
+  if(s.medal)return false;
+  const current=Math.max(1,Math.min(50,Math.floor(Number(s.level)||1)));
+  stop();
+  if(current===50){s.level=51;s.medal=true;s.awardedAt=now()}
+  else s.level=current+1;
+  save();
+  if(farmPage==='День всех влюблённых')renderFarm();
+  return true;
+ }
 };
 function stop(){if(timer)clearInterval(timer);timer=null;playing=false}
 function cleanup(){document.body.classList.remove('tfValentine');id('tfHearts')?.remove();id('tfCupid')?.remove();id('tfLoveGround')?.remove()}
