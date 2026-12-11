@@ -27,11 +27,14 @@ css.textContent=[
 '.tfLovePanel{max-width:800px;margin:12px auto;padding:18px;border:2px solid #eda0bf;border-radius:14px;background:#ffe5f0;color:#563547}',
 '.tfLovePanel button{min-height:44px}',
 '.tfLoveArena{position:relative;max-width:720px;height:300px;margin:15px auto;overflow:hidden;background:linear-gradient(#fbd5e4,#fff6fa);border:3px solid #e89eba;border-radius:14px;cursor:crosshair;touch-action:manipulation}',
-'.tfLoveTarget{position:absolute;border:0!important;background:none!important;font-size:35px;cursor:crosshair;animation:tfLoveMove var(--speed,2s) ease-in-out infinite alternate}',
+'.tfLoveTarget{position:absolute;z-index:3;display:grid;place-items:center;padding:0!important;border:0!important;background:none!important;font-size:35px;cursor:crosshair;will-change:left,top;touch-action:manipulation}',
 '@keyframes tfLoveMove{from{transform:translate(-18px,-12px)}to{transform:translate(18px,12px)}}',
 '.tfLoveArrow{position:absolute;pointer-events:none;font-size:28px;animation:tfArrow .4s forwards}',
 '@keyframes tfArrow{to{transform:translate(25px,-28px);opacity:0}}',
-'.tfLoveMedal{padding:12px;border:1px solid #e584aa;background:#f8ccdd;border-radius:10px;font-size:23px}'
+'.tfLoveMedal{padding:12px;border:1px solid #e584aa;background:#f8ccdd;border-radius:10px;font-size:23px}',
+'.tfLoveHazard{position:absolute;z-index:4;display:grid;place-items:center;padding:0!important;border:2px solid #9c526f!important;border-radius:8px;background:repeating-linear-gradient(45deg,#c36585,#c36585 9px,#f3b4cd 9px,#f3b4cd 18px)!important;color:#fff!important;font-size:23px;box-shadow:0 2px 6px #8e365b66;cursor:crosshair;touch-action:manipulation}',
+'.tfLoveHazard:focus-visible{outline:3px solid #82244c}',
+'.tfLoveArena .tfLoveTarget{color:#e74b8f!important}'
 ].join('\n');
 const panel=elem('aside',document.body,undefined);panel.id='tfEventDevClock';
 elem('b',panel,'🧪 Календарь проверки событий');
@@ -71,27 +74,100 @@ function lovePage(root){
  const arena=elem('div',p,undefined,'tfLoveArena');
  let hits=0,misses=0,deadline=0,need=0;
  function begin(){
-  stop();if(season()!=='love'){renderFarm();return}
+  stop();
+  if(season()!=='love'){renderFarm();return}
   playing=true;button.disabled=true;hits=0;misses=0;
-  let lvl=Math.max(1,Math.min(50,s.level||1));
-  need=2+Math.floor((lvl-1)/5);deadline=Date.now()+Math.max(5,16-Math.floor((lvl-1)/5))*1000;
-  arena.replaceChildren();let bow=elem('span',arena,'🏹');bow.style.cssText='position:absolute;left:8px;bottom:8px;font-size:35px;pointer-events:none';
-  const display=()=>{stats.textContent='🎯 '+hits+'/'+need+' • Промахи '+misses+'/3 • '+Math.max(0,Math.ceil((deadline-Date.now())/1000))+' сек.'};
+  const lvl=Math.max(1,Math.min(50,s.level||1));
+  need=2+Math.floor((lvl-1)/5);
+  deadline=Date.now()+Math.max(5,16-Math.floor((lvl-1)/5))*1000;
+  arena.replaceChildren();
+  const bow=elem('span',arena,'🏹');
+  bow.style.cssText='position:absolute;z-index:2;left:8px;bottom:8px;font-size:35px;pointer-events:none';
+  const display=()=>{stats.textContent='🎯 '+hits+'/'+need+' • Промахи '+misses+'/3 • '+Math.max(0,Math.ceil((deadline-Date.now())/1000))+' сек. • Опасных клеток: '+hazards.length};
+  // Hazards arrive at level 16 and become denser in the late game.
+  const hazards=[];
+  const hCount=lvl<16?0:Math.min(12,1+Math.floor((lvl-16)/4));
+  for(let i=0;i<hCount;i++){
+   const box=elem('button',arena,'✕','tfLoveHazard');box.type='button';
+   const size=lvl>=36?38:44;
+   const cols=Math.max(1,Math.floor((arena.clientWidth-size-12)/55));
+   const x=8+(i*71+Math.floor(i/cols)*31)%Math.max(9,arena.clientWidth-size-16);
+   const y=12+(i*57+Math.floor(i/cols)*43)%Math.max(9,arena.clientHeight-size-24);
+   box.style.width=size+'px';box.style.height=size+'px';box.style.left=x+'px';box.style.top=y+'px';
+   hazards.push({x,y,size});
+   box.title='Запретная клетка — уровень начнётся заново';
+   box.onclick=e=>{e.stopPropagation();if(!playing)return;begin()};
+  }
+  const moving=[];
+  const cellSize=Math.max(24,44-lvl*.3);
+  const hitsHazard=(x,y)=>hazards.some(o=>x<o.x+o.size+6&&x+cellSize+6>o.x&&y<o.y+o.size+6&&y+cellSize+6>o.y);
   function spawn(){
    if(!playing)return;
-   let h=elem('button',arena,'💗','tfLoveTarget');h.type='button';
-   let x=8+Math.random()*75,y=8+Math.random()*60;
-   h.style.left=x+'%';h.style.top=y+'%';h.style.fontSize=Math.max(20,39-lvl/3)+'px';h.style.setProperty('--speed',Math.max(.4,2.4-lvl*.04)+'s');
-   h.onclick=e=>{e.stopPropagation();if(!playing)return;h.remove();hits++;let a=elem('span',arena,'➶','tfLoveArrow');a.style.left=x+'%';a.style.top=y+'%';setTimeout(()=>a.remove(),400);
-    if(hits>=need){stop();s.level=lvl+1;if(s.level>50){s.medal=true;s.awardedAt=now();save();renderFarm();return}save();stats.textContent='Уровень '+lvl+' пройден!';button.disabled=false;button.textContent='🏹 Уровень '+s.level}
-    else spawn();
+   const heart=elem('button',arena,'💗','tfLoveTarget');heart.type='button';
+   heart.setAttribute('aria-label','Попасть стрелой в сердечко');
+   heart.style.width=cellSize+'px';heart.style.height=cellSize+'px';
+   heart.style.fontSize=Math.max(19,38-lvl*.31)+'px';
+   let x=0,y=0;
+   for(let tries=0;tries<70;tries++){
+    x=Math.random()*Math.max(5,arena.clientWidth-cellSize-8);
+    y=Math.random()*Math.max(5,arena.clientHeight-cellSize-8);
+    if(!hitsHazard(x,y))break;
+   }
+   const item={heart,x,y,vx:0,vy:0,turn:0};
+   // Increasing speed, directional changes and unpredictable acceleration.
+   function turn(){
+    const base=20+lvl*5.2,angle=Math.random()*Math.PI*2;
+    const speed=base*(.8+Math.random()*.75);
+    item.vx=Math.cos(angle)*speed;
+    item.vy=Math.sin(angle)*speed;
+    item.turn=performance.now()+Math.max(140,920-lvl*13)*(0.55+Math.random()*.75);
+   }
+   turn();heart.style.left=x+'px';heart.style.top=y+'px';moving.push(item);
+   heart.onclick=e=>{
+    e.stopPropagation();if(!playing)return;
+    heart.remove();moving.splice(moving.indexOf(item),1);hits++;
+    const arrow=elem('span',arena,'➶','tfLoveArrow');
+    arrow.style.left=item.x+'px';arrow.style.top=item.y+'px';
+    setTimeout(()=>arrow.remove(),400);
+    if(hits>=need){
+     stop();s.level=lvl+1;
+     if(s.level>50){s.medal=true;s.awardedAt=now();save();renderFarm();return}
+     save();stats.textContent='Уровень '+lvl+' пройден!';button.disabled=false;button.textContent='🏹 Уровень '+s.level;
+    }else spawn();
     display();
    };
   }
+  // Start with multiple hearts and spawn replacements after hits.
   for(let i=0;i<Math.min(5,2+Math.floor(lvl/12));i++)spawn();
-  arena.onclick=e=>{if(!playing||e.target.closest('.tfLoveTarget'))return;if(++misses>=3){stop();stats.textContent='Промахи закончились. Повтори уровень.';button.disabled=false;button.textContent='↻ Повторить'}else display()};
+  arena.onclick=e=>{
+   if(!playing||e.target.closest('.tfLoveTarget,.tfLoveHazard'))return;
+   if(++misses>=3){stop();stats.textContent='Промахи закончились. Повтори уровень.';button.disabled=false;button.textContent='↻ Повторить'}
+   else display();
+  };
   display();
-  timer=setInterval(()=>{if(!playing)return;if(season()!=='love'){stop();renderFarm();return}if(Date.now()>=deadline){stop();stats.textContent='Время закончилось. Повтори уровень.';button.disabled=false;button.textContent='↻ Повторить'}else display()},250);
+  let lastFrame=performance.now();
+  timer=setInterval(()=>{
+   if(!playing)return;
+   if(season()!=='love'){stop();renderFarm();return}
+   if(Date.now()>=deadline){stop();stats.textContent='Время закончилось. Повтори уровень.';button.disabled=false;button.textContent='↻ Повторить';return}
+   const frame=performance.now(),dt=Math.min(.09,(frame-lastFrame)/1000);lastFrame=frame;
+   const maxX=Math.max(0,arena.clientWidth-cellSize-4),maxY=Math.max(0,arena.clientHeight-cellSize-4);
+   for(const a of moving){
+    if(frame>a.turn){const angle=Math.random()*Math.PI*2,speed=(20+lvl*5.2)*(.8+Math.random()*.75);a.vx=Math.cos(angle)*speed;a.vy=Math.sin(angle)*speed;a.turn=frame+Math.max(140,920-lvl*13)*(.55+Math.random()*.75)}
+    let nx=a.x+a.vx*dt,ny=a.y+a.vy*dt;
+    if(nx<0||nx>maxX){a.vx*=-1;nx=Math.max(0,Math.min(maxX,nx))}
+    if(ny<0||ny>maxY){a.vy*=-1;ny=Math.max(0,Math.min(maxY,ny))}
+    if(hitsHazard(nx,ny)){
+     a.vx*=-1;a.vy*=-1;
+     nx=Math.max(0,Math.min(maxX,a.x+a.vx*dt));
+     ny=Math.max(0,Math.min(maxY,a.y+a.vy*dt));
+     if(hitsHazard(nx,ny)){nx=a.x;ny=a.y}
+    }
+    a.x=nx;a.y=ny;
+    a.heart.style.left=nx+'px';a.heart.style.top=ny+'px';
+   }
+   display();
+  },40);
  }
  button.onclick=begin;
 }
