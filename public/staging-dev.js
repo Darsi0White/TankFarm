@@ -99,6 +99,20 @@ function draw(){
  const top=line(panel);
  button(top,devSnapshot?'Сбросить тестовые изменения':'Включить безопасный режим',()=>{if(devSnapshot)restore();else activate()});
  button(top,'Закрыть панель',()=>{opened=false;panel.hidden=true});
+ headline('📅 Календарь проверки событий');
+ const calendar=window.tankFarmSeasonalDev;
+ if(calendar){
+  const current=calendar.status();
+  node(panel,'p','Текущее время UTC+4: '+current.date+(current.simulated?' • тестовая дата':' • реальное время')).className='devmuted';
+  const dateRow=line(panel),dateField=node(dateRow,'input');
+  dateField.type='datetime-local';dateField.value=current.inputDate;dateField.style.minWidth='180px';
+  button(dateRow,'Проверить дату',()=>{
+   if(!calendar.setDate(dateField.value))throw Error('Выберите корректную дату');
+   draw();
+  });
+  button(line(panel),'↩ Вернуть реальное время',()=>{calendar.resetDate();draw()});
+  node(panel,'p','🎄 11 декабря 2026 — 10 января 2027 · 💗 14 февраля 2027. Отдельное плавающее окно календаря убрано.').className='devmuted';
+ }else node(panel,'p','События ещё загружаются.').className='devmuted';
  if(!devSnapshot){node(panel,'p','В безопасном режиме можно испытать любые уровни и награды. После выхода исходный аккаунт восстановится.').className='devmuted';return}
  headline('Уровень усадьбы');
  let l=line(panel),lv=input(l,level(),1,10000);
@@ -110,6 +124,15 @@ function draw(){
  headline('Валюта и материалы');
  let c=line(panel),coins=input(c,farm.coins,0,1000000000);
  button(c,'Установить монеты',()=>{farm.coins=clamp(coins.value,0,1000000000);refresh()});
+ headline('🚂 Железная дорога · ЖК');
+ const railway=window.tankFarmRailway;
+ if(railway){
+  node(panel,'p','Сейчас: '+Math.floor(railway.devGetCredits()).toLocaleString('ru-RU')+' ЖК • только в песочнице').className='devmuted';
+  const lineRail=line(panel),creditInput=input(lineRail,1000000,0,1000000000000);
+  button(lineRail,'➕ Выдать ЖК',()=>{ensureActive();const amount=Number(creditInput.value);if(!Number.isSafeInteger(amount)||amount<0||amount>1000000000000)throw Error('Неверное количество ЖК');railway.devSetCredits(railway.devGetCredits()+amount);refresh()});
+  button(line(panel),'Установить ЖК точно',()=>{ensureActive();railway.devSetCredits(creditInput.value);refresh()});
+  button(line(panel),'💳 Выдать 1 000 000 000 ЖК',()=>{ensureActive();railway.devSetCredits(railway.devGetCredits()+1000000000);refresh()});
+ }else node(panel,'p','Железная дорога ещё загружается.').className='devmuted';
  let stockline=line(panel),resource=choose(stockline,[...new Set([...crops,...trees,...ores,...factories.map(x=>x[2]),...Object.keys(farm.stock||{})])]);
  const qty=input(stockline,10000,0,100000000);
  button(stockline,'Выдать ресурс',()=>{farm.stock??={};farm.stock[resource.value]=(farm.stock[resource.value]||0)+clamp(qty.value,0,100000000);refresh()});
