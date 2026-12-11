@@ -61,7 +61,7 @@ if(stagingDev)window.tankFarmSeasonalDev={
   return {active:season()==='love',level:Math.max(1,Math.min(50,Math.floor(Number(s.level)||1))),medal:!!s.medal};
  },
  skipCupidLevel(){
-  if(!stagingDev||!devSnapshot||season()!=='love')return false;
+  if(!stagingDev||season()!=='love')return false; // Sandbox check is performed by the developer panel's ensureActive().
   const s=state();
   if(s.medal)return false;
   const current=Math.max(1,Math.min(50,Math.floor(Number(s.level)||1)));
