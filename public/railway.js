@@ -191,7 +191,7 @@ function createSign(){
  const map=$('estateMap');if(!map)return;
  if(map.querySelector('#estateRailwaySign'))return;
  const ns='http://www.w3.org/2000/svg',sign=document.createElementNS(ns,'g');
- sign.id='estateRailwaySign';sign.setAttribute('transform','translate(1108 331)');sign.setAttribute('role','button');sign.setAttribute('tabindex','0');sign.setAttribute('aria-label','Перейти на железнодорожную станцию');
+ sign.id='estateRailwaySign';sign.setAttribute('transform','translate(1005 308) scale(.58)');sign.setAttribute('role','button');sign.setAttribute('tabindex','0');sign.setAttribute('aria-label','Перейти на железнодорожную станцию');
  sign.style.cursor='pointer';
  sign.innerHTML='<rect x="-9" y="-10" width="192" height="91" rx="11" fill="#273c30" opacity=".18"/><path d="M22 22V78M153 22V78" stroke="#594632" stroke-width="9"/><path d="M0 3H165L184 29L165 55H0Z" fill="#946b39" stroke="#e6c179" stroke-width="4"/><text x="86" y="22" fill="#fff6d8" font-size="17" font-weight="bold" text-anchor="middle">🚂 ЖЕЛЕЗНАЯ</text><text x="86" y="43" fill="#fff6d8" font-size="17" font-weight="bold" text-anchor="middle">ДОРОГА ➜</text>';
  sign.addEventListener('click',open);
