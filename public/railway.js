@@ -43,6 +43,27 @@ const UPGRADE_KEYS=[
  ['cosmetics','Внешняя модернизация','Новый вид локомотива',20]
 ];
 let activeTab='overview',selected=1,screen=null,lastRender=0;
+let rail3DInstance=null,rail3DImport=null,rail3DRequest=0;
+function disposeRail3D(){rail3DRequest++;try{rail3DInstance?.dispose()}catch(e){console.warn('3D cleanup',e)}rail3DInstance=null}
+function showRail3D(container,t,stationLevel){
+ const request=++rail3DRequest;
+ const loading=h('p',container,'Загружается 3D-сцена…','rail3DNotice');
+ const load=rail3DImport??=(import('/railway-3d.js?v=20261211-3d1'));
+ load.then(module=>{
+  if(request!==rail3DRequest||!container.isConnected||!screen||screen.hidden)return;
+  try{rail3DInstance=module.mount(container,t,{stationLevel})}
+  catch(err){console.warn('3D scene could not start',err);loading.textContent='3D недоступно на этом устройстве. Используй 2D-вид.'}
+ }).catch(err=>{console.warn('3D module unavailable',err);if(loading.isConnected)loading.textContent='3D не загрузилось. Выберите 2D-вид.'});
+}
+let railRenderMode='3d';
+function railVisual(root,t,stationLevel){
+ const row=h('div',root,undefined,'railActions');
+ b(row,'🎮 3D Full HD',()=>{railRenderMode='3d';render()},railRenderMode==='3d');
+ b(row,'🖼️ 2D (запасной)',()=>{railRenderMode='2d';render()},railRenderMode==='2d');
+ const visual=h('div',root,undefined,'railVisual');
+ if(railRenderMode==='3d'){visual.classList.add('rail3DHost');showRail3D(visual,t,stationLevel)}else visual.innerHTML=trainDrawing(t);
+ return visual;
+}
 const $=id=>document.getElementById(id);
 const fmt=n=>Math.floor(Number(n)||0).toLocaleString('ru-RU');
 const money=n=>fmt(n)+' ЖК';
@@ -296,7 +317,7 @@ function createSign(){
 }
 function css(){
  if($('railStyles'))return;
- const st=h('style',document.head);st.id='railStyles';st.textContent=" \n.railwayScreen{position:fixed;inset:0;z-index:210;background:#101b20;color:#e5e9d8;overflow:auto;padding:16px clamp(12px,4vw,36px);font:inherit}\n.railwayScreen[hidden]{display:none!important}.railwayScreen *{box-sizing:border-box}\n.railHeader{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:0 auto 15px;max-width:1280px}\n.railHeader h2{color:#f6dfa6;font-size:clamp(23px,3vw,34px);margin:0}.railHeader small{display:block;color:#a6bbc0;margin-top:3px}\n.railBtn{border:1px solid #728782;background:#304b51;border-radius:10px;padding:9px 13px;color:#eff8ed;font:inherit;cursor:pointer;text-align:center}\n.railBtn:hover:not(:disabled),.railBtn.active{background:#527d6b;border-color:#94b68e}.railBtn:disabled{opacity:.42;cursor:not-allowed}\n.railStats{max-width:1280px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 auto 14px}\n.railStat,.railPanel{background:#213237;border:1px solid #496264;border-radius:13px;padding:13px}\n.railStat small{display:block;color:#a7bbc2;font-size:12px}.railStat strong{font-size:clamp(14px,2vw,20px);color:#e8e4c8;display:block;margin-top:5px}\n.railTabs{max-width:1280px;margin:0 auto 14px;display:flex;flex-wrap:wrap;gap:7px}.railTabs .railBtn{flex:1;min-width:100px}\n.railBody{max-width:1280px;margin:0 auto;display:grid;gap:13px}\n.railPanel h3{margin:0 0 10px;color:#f5dc9c}.railPanel p{color:#b6c8c8;line-height:1.5}\n.railScene{overflow:hidden;border:1px solid #61797e;border-radius:16px;background:#40575e}.railScene svg{display:block;width:100%;height:auto;max-height:440px}\n@media(prefers-reduced-motion:reduce){.railScene svg *{animation:none!important}}\n.railScene{box-shadow:0 15px 40px #0006,inset 0 0 50px #fff1}\n.railVisual{border:1px solid #495d60;background:#20313b;border-radius:12px;overflow:hidden;margin:12px 0}.railVisual svg{width:100%;min-width:780px;height:auto;display:block}.railVisual{overflow-x:auto;scrollbar-color:#b6a580 #233941}\n.railGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:12px 0}\n.railCard{background:#172a2e;border:1px solid #526b6e;border-radius:10px;padding:11px;display:flex;flex-direction:column;gap:7px}\n.railCard b{font-size:14px}.railCard small{color:#adc3c4;line-height:1.4}.railCard .railBtn{margin-top:auto}\n.railActions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}\n.railSelect{max-width:100%;padding:10px;background:#15282e;border:1px solid #79918e;color:#fff4db;border-radius:8px}\n.railCatalog{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;max-height:450px;overflow:auto}\n.railCatalogItem{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid #3c6062;border-radius:9px;background:#192e35}\n.railCatalogItem small{color:#acbfbd}.railCatalogItem .railBtn{margin-top:auto}\n.railFoot{max-width:1280px;margin:18px auto;color:#849da0;font-size:12px}\n@media(max-width:600px){.railwayScreen{padding:10px}.railHeader{position:sticky;top:0;background:#101b20;z-index:3;padding:6px}.railStats{grid-template-columns:repeat(2,minmax(0,1fr))}.railTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.railTabs .railBtn{min-width:0;font-size:12px;padding:8px 4px}.railGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.railCard{padding:8px}.railCard .railBtn{font-size:12px;padding:7px 4px}}";
+ const st=h('style',document.head);st.id='railStyles';st.textContent=" \n.railwayScreen{position:fixed;inset:0;z-index:210;background:#101b20;color:#e5e9d8;overflow:auto;padding:16px clamp(12px,4vw,36px);font:inherit}\n.railwayScreen[hidden]{display:none!important}.railwayScreen *{box-sizing:border-box}\n.railHeader{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:0 auto 15px;max-width:1280px}\n.railHeader h2{color:#f6dfa6;font-size:clamp(23px,3vw,34px);margin:0}.railHeader small{display:block;color:#a6bbc0;margin-top:3px}\n.railBtn{border:1px solid #728782;background:#304b51;border-radius:10px;padding:9px 13px;color:#eff8ed;font:inherit;cursor:pointer;text-align:center}\n.railBtn:hover:not(:disabled),.railBtn.active{background:#527d6b;border-color:#94b68e}.railBtn:disabled{opacity:.42;cursor:not-allowed}\n.railStats{max-width:1280px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 auto 14px}\n.railStat,.railPanel{background:#213237;border:1px solid #496264;border-radius:13px;padding:13px}\n.railStat small{display:block;color:#a7bbc2;font-size:12px}.railStat strong{font-size:clamp(14px,2vw,20px);color:#e8e4c8;display:block;margin-top:5px}\n.railTabs{max-width:1280px;margin:0 auto 14px;display:flex;flex-wrap:wrap;gap:7px}.railTabs .railBtn{flex:1;min-width:100px}\n.railBody{max-width:1280px;margin:0 auto;display:grid;gap:13px}\n.railPanel h3{margin:0 0 10px;color:#f5dc9c}.railPanel p{color:#b6c8c8;line-height:1.5}\n.railScene{overflow:hidden;border:1px solid #61797e;border-radius:16px;background:#40575e}.railScene svg{display:block;width:100%;height:auto;max-height:440px}\n@media(prefers-reduced-motion:reduce){.railScene svg *{animation:none!important}}\n.railScene{box-shadow:0 15px 40px #0006,inset 0 0 50px #fff1}\n.railVisual{border:1px solid #495d60;background:#20313b;border-radius:12px;overflow:hidden;margin:12px 0}.railVisual svg{width:100%;min-width:780px;height:auto;display:block}\n.rail3DHost{overflow:hidden;background:#223a48;min-height:220px}.rail3DHost canvas{width:100%;max-height:720px}.rail3DNotice{padding:24px;color:#c9dadd}.railVisual{overflow-x:auto;scrollbar-color:#b6a580 #233941}\n.railGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:12px 0}\n.railCard{background:#172a2e;border:1px solid #526b6e;border-radius:10px;padding:11px;display:flex;flex-direction:column;gap:7px}\n.railCard b{font-size:14px}.railCard small{color:#adc3c4;line-height:1.4}.railCard .railBtn{margin-top:auto}\n.railActions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}\n.railSelect{max-width:100%;padding:10px;background:#15282e;border:1px solid #79918e;color:#fff4db;border-radius:8px}\n.railCatalog{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;max-height:450px;overflow:auto}\n.railCatalogItem{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid #3c6062;border-radius:9px;background:#192e35}\n.railCatalogItem small{color:#acbfbd}.railCatalogItem .railBtn{margin-top:auto}\n.railFoot{max-width:1280px;margin:18px auto;color:#849da0;font-size:12px}\n@media(max-width:600px){.railwayScreen{padding:10px}.railHeader{position:sticky;top:0;background:#101b20;z-index:3;padding:6px}.railStats{grid-template-columns:repeat(2,minmax(0,1fr))}.railTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.railTabs .railBtn{min-width:0;font-size:12px;padding:8px 4px}.railGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.railCard{padding:8px}.railCard .railBtn{font-size:12px;padding:7px 4px}}";
 }
 function open(){
  sync();css();createSign();
@@ -304,9 +325,10 @@ function open(){
  screen=screenNode;screen.id='railwayScreen';screen.hidden=false;
  render();window.scrollTo(0,0);
 }
-function close(){if(screen)screen.hidden=true;showWorld();window.scrollTo(0,0)}
+function close(){disposeRail3D();if(screen)screen.hidden=true;showWorld();window.scrollTo(0,0)}
 function render(){
  if(!screen||screen.hidden)return;
+ disposeRail3D();
  const s=state();screen.replaceChildren();
  const header=h('header',screen,undefined,'railHeader');
  const heading=h('div',header);h('h2',heading,'🚂 Железнодорожная империя');h('small',heading,'Отдельная idle-экономика · тестовая версия');
@@ -328,7 +350,7 @@ function overview(root,s){
  const image=h('div',root,undefined,'railScene');image.innerHTML=stationDrawing(s);
  let q=section(root,'Поезд на станции');
  const t=owned(s,selected)||s.trains[0];selected=t.uid;
- const visual=h('div',q,undefined,'railVisual');visual.innerHTML=trainDrawing(t);
+ railVisual(q,t,s.stationLevel);
  h('h3',q,model(t));
  const status=p(q,'Локомотив №'+t.model+' · '+(t.status==='running'?'В пути, осталось '+time(t.eta-now()):'В депо')+' · износ '+Math.round(t.wear||0)+'%');status.classList.add('railTicker');status.dataset.train=t.uid;status.dataset.kind='overview';
  b(q,'Открыть и прокачать поезд',()=>{activeTab='fleet';render()});
@@ -343,7 +365,7 @@ function fleet(root,s){
  s.trains.forEach(t=>{let o=h('option',select,'№'+t.model+' · '+model(t));o.value=String(t.uid);o.selected=selected===t.uid});
  select.addEventListener('change',()=>{selected=Number(select.value);render()});
  const t=owned(s,selected)||s.trains[0];selected=t.uid;
- const v=h('div',picker,undefined,'railVisual');v.innerHTML=trainDrawing(t);
+ railVisual(picker,t,s.stationLevel);
  p(picker,'Модель: '+model(t)+' · уровень модернизации '+Math.max(...Object.values(t.upgrades||{}))+'/20 · Вагонов '+equippedCount(t)+'/'+maxWagons(t)+' · Тяга '+Math.round(maxWeight(t))+' · Вес состава '+consistWeight(t));
  p(picker,'Состояние: '+Math.round(100-(t.wear||0))+'% · Рейсов: '+(t.completed||0));
  const control=h('div',picker,undefined,'railActions');
