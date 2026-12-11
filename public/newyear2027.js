@@ -1,17 +1,31 @@
 (function(){
 'use strict';
-const start=Date.parse('2026-12-11T00:00:00+04:00'), end=Date.parse('2027-01-11T00:00:00+04:00');
- const holidayNow=()=>window.tankFarmEventNow?.()??Date.now();
-const active=()=>holidayNow()>=start&&holidayNow()<end;
+// Every December 11 — January 10 in UTC+4. The season is named for January's year.
+const holidayNow=()=>window.tankFarmEventNow?.()??Date.now();
+const localClock=()=>new Date(holidayNow()+4*3600000);
+const seasonYear=()=>{const t=localClock();return t.getUTCMonth()===11?t.getUTCFullYear():t.getUTCFullYear()-1};
+const eventYear=()=>seasonYear()+1;
+const start=()=>Date.parse(seasonYear()+'-12-11T00:00:00+04:00');
+const end=()=>Date.parse(eventYear()+'-01-11T00:00:00+04:00');
+const active=()=>holidayNow()>=start()&&holidayNow()<end();
 const $id=id=>document.getElementById(id);
 const h=(tag,value,parent,cls)=>{const e=document.createElement(tag);if(value!==undefined)e.textContent=String(value);if(parent)parent.append(e);if(cls)e.className=cls;return e};
 const click=(parent,label,fn)=>{const b=h('button',label,parent);b.type='button';b.onclick=fn;return b};
 let playerNickname='',eventTab='tasks',seenSnowState=null;
+const initialSeason=()=>({level:1,stages:{},productTotals:{},completed:false,medal:false});
 const storage=()=>{
- farm.newYear2027??={level:1,stages:{},productTotals:{},completed:false,medal:false};
- return farm.newYear2027;
+ farm.newYearSeasons??={};
+ const y=String(seasonYear());
+ // Preserve progress from the original December 2026 / January 2027 event.
+ if(y==='2026'&&farm.newYear2027&&!farm.newYearSeasons[y])farm.newYearSeasons[y]=farm.newYear2027;
+ return farm.newYearSeasons[y]??=(initialSeason());
 };
-function earningMultiplier(){return storage().medal?1.01:1}
+const medalYears=()=>{
+ const years=Object.entries(farm.newYearSeasons||{}).filter(([,v])=>v?.medal).map(([y])=>Number(y)+1);
+ if(farm.newYear2027?.medal&&!years.includes(2027))years.push(2027);
+ return years.sort((a,b)=>a-b);
+};
+function earningMultiplier(){return medalYears().length?1.01:1}
 function totalCrops(){return Object.entries(farm.harvested||{}).filter(([k])=>crops.includes(k)).reduce((n,[k,v])=>n+Number(v||0),0)}
 function sourceValue(task){
  if(task.kind==='crop')return task.name==='*'?totalCrops():Number(farm.harvested?.[task.name]||0);
@@ -175,7 +189,7 @@ function previewFinishStage(){
 }
 function previewResetEvent(){
  if(!holidayPreviewAllowed())return false;
- farm.newYear2027={level:1,stages:{},productTotals:{},completed:false,medal:false};
+ farm.newYearSeasons??={};farm.newYearSeasons[String(seasonYear())]=initialSeason();
  eventTab='tasks';save();renderFarm();treeOnMap();
  return true;
 }
@@ -214,7 +228,7 @@ function ornamentSvg(level,complete){
 }
 function showTaskSection(container){
  const event=storage();
- if(event.completed){h('h3','🏆 Все 20 уровней пройдены!',container);h('p','Получены медаль «Новый год 2027» и постоянный бонус +1% к заработку монет.',container);return}
+ if(event.completed){h('h3','🏆 Все 20 уровней пройдены!',container);h('p','Получены медаль «Новый год '+eventYear()+'» и постоянный бонус +1% к заработку монет.',container);return}
  const st=stageState(),levelNumber=event.level;
  h('p','Уровень '+levelNumber+' из 20. Выполняй доступные тебе задания и получай украшения.',container);
  if(holidayPreviewAllowed()){
@@ -276,7 +290,7 @@ const holidayDictionary=new Set(holidayWords);
 function wordPuzzle(n){
  const tier=n<=4?0:n<=8?1:n<=13?2:3;
  const size=[7,9,10,12][tier],minLen=[3,5,6,7][tier],maxLen=[5,7,9,12][tier];
- const random=seeded(n*311+2027),alphabet='АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЫЭЮЯ';
+ const random=seeded(n*311+eventYear()),alphabet='АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЫЭЮЯ';
  const candidates=[...new Set(holidayWords)].filter(w=>w.length>=minLen&&w.length<=maxLen);
  const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
  // Embed five guaranteed legitimate words, not just random letters.
@@ -468,7 +482,7 @@ function pairsGame(container){
  renderSavedRound();
 }
 function mathGame(container){
- const n=storage().level,random=seeded(n*2027+123);
+ const n=storage().level,random=seeded(n*eventYear()+123);
  const a=5+n*3+Math.floor(random()*n*2),b=5+n*2+Math.floor(random()*n);
  const useMultiply=n>=16,answer=useMultiply?a*b:a+b;
  h('h3','Снежный шифр',container);h('p','Реши праздничный пример, чтобы получить украшение.',container);
@@ -478,7 +492,7 @@ function mathGame(container){
  click(container,'Проверить',()=>{if(Number(field.value)===answer&&field.value.trim())rewardGame('math');else notice.textContent='Пока неверно, попробуй ещё раз!'});
 }
 function holidayTimeLeft(){
- const ms=Math.max(0,end-holidayNow()),seconds=Math.floor(ms/1000);
+ const ms=Math.max(0,end()-holidayNow()),seconds=Math.floor(ms/1000);
  const days=Math.floor(seconds/86400),hours=Math.floor((seconds%86400)/3600);
  const minutes=Math.floor((seconds%3600)/60),secs=seconds%60;
  const pad=x=>String(x).padStart(2,'0');
@@ -492,7 +506,7 @@ function updateHolidayCountdown(){
 function eventPanel(parent){
  const a=h('section',undefined,parent,'nyEvent');
  const event=storage(),shown=event.completed?20:event.level;
- h('h2','🎄 Новогодний ивент · 2027',a);
+ h('h2','🎄 Новогодний ивент · '+eventYear(),a);
  const top=h('div',undefined,a,'nyEventTop');
  const art=h('div',undefined,top,'nyTreePreview');art.innerHTML=ornamentSvg(shown,event.completed);
  const info=h('div',undefined,top);
@@ -501,7 +515,7 @@ function eventPanel(parent){
  const clock=h('strong',holidayTimeLeft(),timer);clock.id='nyHolidayCountdown';
  h('h3',event.completed?'✨ Ёлка наряжена!':'Уровень ёлки '+shown+' / 20',info);
  h('p','Украшения добавляются по мере выполнения заданий. На 20-м уровне появятся звезда и подарки.',info);
- if(event.completed)h('p','🏅 Медаль «Новый год 2027» • постоянный бонус +1% монет',info);
+ if(event.completed)h('p','🏅 Медаль «Новый год '+eventYear()+'» • постоянный бонус +1% монет',info);
  const tabs=h('div',undefined,a,'nyTabs');
  for(const [id,title] of [['tasks','Задания'],['word','Филворды'],['simon','Последовательность'],['pairs','Пары'],['math','Снежный шифр']]){
   const stage=stageState();
@@ -530,10 +544,10 @@ function profilePanel(parent){
   tabs.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));
   if(tab==='medals'){
    h('h3','🏅 Медали и достижения',achievements);
-   if(storage().medal){
+   for(const year of medalYears()){
     const medal=h('div',undefined,achievements,'nyMedal');
     medal.innerHTML='<svg viewBox="0 0 90 90" width="70" height="70" role="img" aria-label="Медаль с новогодней ёлкой"><circle cx="45" cy="45" r="39" fill="#c89f38" stroke="#ffe2a1" stroke-width="6"/><path d="M45 12L27 43H35L19 64H71L55 43H63Z" fill="#286a43"/><rect x="41" y="64" width="8" height="12" fill="#865338"/><path d="M45 14l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1Z" fill="#ffe26b"/></svg>';
-    h('b','Новый год 2027 — ёлка с золотой звездой',medal);
+    h('b','Новый год '+year+' — ёлка с золотой звездой',medal);
    }
    h('p','Боёв сыграно: '+Math.floor(farm.totals?.battles||0),achievements);
    h('p','Урожая собрано: '+totalCrops(),achievements);
@@ -541,9 +555,9 @@ function profilePanel(parent){
     h('p','Рыбак поймал: '+Math.floor(farm.fishermanCaught||0)+' рыб',achievements);
   }else{
    h('h3','✨ Постоянные бонусы',achievements);
-   if(storage().medal){
-    h('div','🎄 Новый год 2027 — бонус к зарабатываемым монетам +1%',achievements,'nyMedal');
-    h('p','Действует с '+new Date(storage().bonusAt||holidayNow()).toLocaleString('ru-RU')+' на всей территории усадьбы.',achievements);
+   if(medalYears().length){
+    h('div','🎄 Новогодняя медаль ('+medalYears().join(', ')+') — постоянный бонус +1% монет',achievements,'nyMedal');
+    h('p','Бонус сохраняется при повторных ивентах, не суммируется ежегодно.',achievements);
    }
   }
  }
@@ -638,7 +652,7 @@ const previousRenderFarm=renderFarm;renderFarm=function(){
   click(navigation,'← На карту усадьбы',()=>{farmPage='Поле';showWorld()});
   if(farmPage==='Новогодний ивент'){
    if(active())eventPanel(root);
-   else h('p','Новогодний ивент завершился 10 января 2027 года. Медаль и бонус остаются у получивших их игроков.',root);
+   else h('p','Новогодний ивент проходит ежегодно с 11 декабря по 10 января. Медали и бонусы сохраняются.',root);
   }else profilePanel(root);
   return;
  }
