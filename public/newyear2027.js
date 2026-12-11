@@ -234,8 +234,9 @@ function profilePanel(parent){
 }
 function openPage(page){
  farmPage=page;
+ const world=$id('world');if(world)world.hidden=true;
  tab(true);
- renderFarm();
+ window.scrollTo(0,0);
 }
 function seasonOverlay(){
  const winter=active();
