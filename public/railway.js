@@ -52,8 +52,8 @@ function showRail3D(container,t,stationLevel){
  load.then(module=>{
   if(request!==rail3DRequest||!container.isConnected||!screen||screen.hidden)return;
   try{rail3DInstance=module.mount(container,t,{stationLevel})}
-  catch(err){console.warn('3D scene could not start',err);loading.textContent='3D недоступно на этом устройстве. Используй 2D-вид.'}
- }).catch(err=>{console.warn('3D module unavailable',err);if(loading.isConnected)loading.textContent='3D не загрузилось. Выберите 2D-вид.'});
+  catch(err){console.warn('3D scene could not start',err);container.innerHTML=trainDrawing(t);container.insertAdjacentHTML('beforeend','<p class="rail3DNotice">3D недоступно на этом устройстве — включён запасной 2D-вид.</p>')}
+ }).catch(err=>{console.warn('3D module unavailable',err);if(loading.isConnected){container.innerHTML=trainDrawing(t);container.insertAdjacentHTML('beforeend','<p class="rail3DNotice">3D не загрузилось — включён запасной 2D-вид.</p>')}});
 }
 let railRenderMode='3d';
 function railVisual(root,t,stationLevel){
