@@ -393,22 +393,78 @@ function simonGame(container){
  setup();
 }
 function pairsGame(container){
- const n=storage().level,count=Math.min(10,3+Math.floor(n/3)),items=['🎁','❄️','🎀','🔔','⭐','🧤','🦌','⛄','🍬','🎄'].slice(0,count);
- const deck=[...items,...items].map((emoji,i)=>({emoji,id:i,sort:seeded(n*177+i*71)()})).sort((a,b)=>a.sort-b.sort);
- let opened=[],matched=new Set(),locked=false;
- h('h3','Найди пары • '+count+' пар',container);h('p','Открывай по две карточки и находи одинаковые картинки.',container);
+ const n=storage().level,stage=stageState();
+ stage.pairsRound=Math.max(0,Math.min(3,Math.floor(Number(stage.pairsRound)||0)));
+ const symbols=['🎁','❄️','🎀','🔔','⭐','🧤','🦌','⛄','🍬','🎄','🧣','🛷','🎅','🕯️','🍪','🧦'];
+ const title=h('h3','Пары подарков • 3 раунда',container);
+ const details=h('p','',container);
+ const progress=h('p','',container);
  const board=h('div',undefined,container,'nyPairs');
- deck.forEach((it,i)=>{
-  const b=click(board,'?',()=>{
-   if(locked||opened.includes(i)||matched.has(i))return;
-   b.textContent=it.emoji;opened.push(i);
-   if(opened.length===2){
-    let [a,z]=opened;
-    if(deck[a].emoji===deck[z].emoji){matched.add(a);matched.add(z);opened=[];if(matched.size===deck.length)rewardGame('pairs')}
-    else{locked=true;setTimeout(()=>{for(const pos of [a,z]){const e=board.children[pos];if(e&&e.isConnected)e.textContent='?'}opened=[];locked=false},850)}
-   }
-  });b.className='nyPair';
- });
+ const notice=h('p','',container);
+ const next=click(container,'➡ Следующий раунд',()=>{if(!roundFinished||stage.pairsRound>=3)return;renderRound()});
+ next.hidden=true;
+ let opened=[],matched=new Set(),locked=false,roundFinished=false;
+ function pairCount(round){
+  // Both the Christmas tree level and the current round increase difficulty.
+  return Math.min(symbols.length,Math.max(3,3+Math.floor(n/3)+round*2));
+ }
+ function renderRound(){
+  const round=stage.pairsRound;
+  if(round>=3){rewardGame('pairs');return}
+  const count=pairCount(round),rnd=seeded(n*177+round*997+71);
+  const items=symbols.slice(0,count);
+  const deck=[...items,...items].map((emoji,i)=>({emoji,id:i}));
+  // A reproducible Fisher-Yates shuffle, rather than sorting on a random comparator.
+  for(let i=deck.length-1;i>0;i--){
+   const j=Math.floor(rnd()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]];
+  }
+  opened=[];matched=new Set();locked=false;roundFinished=false;next.hidden=true;
+  details.textContent='Раунд '+(round+1)+' / 3 • '+count+' пар. Найди одинаковые подарки.';
+  progress.textContent='Найдено пар: 0 / '+count;
+  notice.textContent='';
+  board.replaceChildren();
+  board.style.gridTemplateColumns='repeat('+Math.min(6,Math.max(4,Math.ceil(Math.sqrt(deck.length))))+',minmax(0,1fr))';
+  deck.forEach((card,i)=>{
+   const b=click(board,'?',()=>{
+    if(locked||opened.includes(i)||matched.has(i)||roundFinished)return;
+    b.textContent=card.emoji;opened.push(i);
+    if(opened.length!==2)return;
+    const [a,z]=opened;
+    if(deck[a].emoji===deck[z].emoji){
+     matched.add(a);matched.add(z);
+     board.children[a].disabled=true;board.children[z].disabled=true;
+     opened=[];
+     progress.textContent='Найдено пар: '+(matched.size/2)+' / '+count;
+     if(matched.size===deck.length){
+      roundFinished=true;
+      if(round===2){
+       stage.pairsRound=3;save();notice.textContent='🎉 Все три раунда пройдены!';
+       rewardGame('pairs');
+      }else{
+       stage.pairsRound=round+1;save();
+       notice.textContent='✓ Раунд '+(round+1)+' / 3 пройден! Следующий раунд сложнее.';
+       next.hidden=false;
+      }
+     }
+    }else{
+     locked=true;
+     setTimeout(()=>{
+      if(board.children[a]?.isConnected)board.children[a].textContent='?';
+      if(board.children[z]?.isConnected)board.children[z].textContent='?';
+      opened=[];locked=false;
+     },850);
+    }
+   });
+   b.className='nyPair';
+  });
+ }
+ // Existing round progress survives page changes and reloads.
+ // A completed round advances to the following one without replaying it.
+ // The next button only redraws the newly unlocked round.
+ function renderSavedRound(){
+  renderRound();
+ }
+ renderSavedRound();
 }
 function mathGame(container){
  const n=storage().level,random=seeded(n*2027+123);
