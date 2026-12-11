@@ -437,6 +437,16 @@ function updateLive(){
  screen.querySelectorAll('.railTicker').forEach(e=>{let t=owned(s,Number(e.dataset.train));if(!t)return;e.textContent=e.dataset.kind==='dispatch'?'🛤 В пути: '+time(t.eta-now()):'Локомотив №'+t.model+' · '+(t.status==='running'?'В пути, осталось '+time(t.eta-now()):'В депо')+' · износ '+Math.round(t.wear||0)+'%'})
 }
 css();createSign();
-window.tankFarmRailway={open,close,render};
+window.tankFarmRailway={open,close,render,
+ devGetCredits(){return state().credits},
+ devSetCredits(value){
+  if(!window.__TANKFARM_DEV_ALLOWED__||location.hostname!=='tankfarm-staging.cvote3.workers.dev'||!devSnapshot)throw Error('Сначала включите песочницу разработчика');
+  const amount=Math.floor(Number(value));
+  if(!Number.isSafeInteger(amount)||amount<0||amount>1000000000000)throw Error('ЖК: укажите число от 0 до 1 000 000 000 000');
+  state().credits=amount;
+  render(); // Only changes the staging sandbox copy, never saves to cloud.
+  return state().credits;
+ }
+};
 setInterval(()=>{createSign();updateLive()},1000);
 })();
