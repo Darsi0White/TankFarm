@@ -145,10 +145,53 @@ function changeAuto(uid){act(s=>{const t=owned(s,uid);if(!t||!s.workers.dispatch
 function collect(){act(s=>{if(s.stored<1)return false;s.credits+=Math.floor(s.stored);s.stored=0;return true})}
 function time(ms){if(ms<=0)return 'Готово';let secs=Math.ceil(ms/1000),days=Math.floor(secs/86400),hours=Math.floor((secs%86400)/3600),mins=Math.floor((secs%3600)/60);return (days?days+' д. ':'')+(hours?hours+' ч. ':'')+mins+' мин. '+String(secs%60).padStart(2,'0')+' сек.'}
 function stationDrawing(s){
- const roofColor=['#947d5b','#9e8275','#8d9d9c','#657d8d'][Math.min(3,Math.floor((s.stationLevel-1)/8))];
- let rails='';
- for(let i=0;i<Math.min(5,1+Math.floor(s.platforms/4));i++)rails+='<g transform="translate(0 '+(i*46)+')"><path d="M25 242H975" stroke="#262c2b" stroke-width="16"/><path d="M25 261H975" stroke="#30373a" stroke-width="16"/>'+Array.from({length:34},(_,j)=>'<path d="M'+(j*31)+' 238v28" stroke="#a58663" stroke-width="8"/>').join('')+'</g>';
- return '<svg viewBox="0 0 1000 480" role="img" aria-label="Железнодорожная станция"><defs><linearGradient id="railSky" x2="0" y2="1"><stop stop-color="#779cae"/><stop offset="1" stop-color="#c5ced1"/></linearGradient></defs><rect width="1000" height="480" fill="url(#railSky)"/><path d="M0 260L1000 250V480H0Z" fill="#6b785e"/><g transform="translate(65 73)"><path d="M0 93L155 0 340 93 340 242H0Z" fill="'+roofColor+'" stroke="#38433f" stroke-width="9"/><path d="M0 93L155 0 340 93Z" fill="#424f55"/><rect x="33" y="126" width="72" height="73" fill="#b9c9b8"/><rect x="136" y="123" width="70" height="115" fill="#3c4847"/><rect x="233" y="126" width="70" height="73" fill="#b9c9b8"/><text x="169" y="115" text-anchor="middle" fill="#eef5e5" font-size="24">СТАНЦИЯ '+s.stationLevel+'</text></g><g>'+rails+'</g><g transform="translate(550 60)"><rect width="310" height="140" rx="8" fill="#6b7770" stroke="#343a36" stroke-width="8"/><path d="M-20 1L110 -55 336 1Z" fill="#35414b"/><rect x="30" y="34" width="60" height="42" fill="#aec6c6"/><rect x="115" y="34" width="60" height="42" fill="#aec6c6"/><rect x="200" y="34" width="60" height="42" fill="#aec6c6"/><text x="155" y="110" text-anchor="middle" fill="#f3e7c9" font-size="24">ДЕПО</text></g>'+ (s.electric?'<path d="M0 200H1000M90 90V310M600 90V310" stroke="#323e43" stroke-width="4"/>':'')+'</svg>'
+ const tier=Math.min(4,Math.floor((s.stationLevel-1)/7)),electric=s.electric>0,platforms=Math.min(5,Math.max(1,1+Math.floor((s.platforms-1)/4)));
+ const roof=['#654d48','#70534b','#4a5964','#496678','#344a60'][tier];
+ const wall=['#d3b99a','#d2ba9f','#c6bdad','#adbfc2','#a5bdc9'][tier];
+ const platform=Array.from({length:platforms},(_,i)=>{
+  const y=290+i*35;
+  return '<g><path d="M-20 '+(y+24)+'H1020" stroke="#38454b" stroke-width="16"/><path d="M-20 '+(y+40)+'H1020" stroke="#38454b" stroke-width="16"/>'+
+   Array.from({length:39},(_,j)=>'<path d="M'+j*27+' '+(y+22)+'v20" stroke="#94785f" stroke-width="7"/>').join('')+
+   '<path d="M0 '+(y+30)+'H1000" stroke="#a9b5b5" stroke-width="2" opacity=".8"/></g>';
+ }).join('');
+ const lamps=Array.from({length:5},(_,i)=>{
+  const x=75+i*205;
+  return '<g transform="translate('+x+' 0)"><path d="M0 271V207" stroke="#27383e" stroke-width="5"/><path d="M-11 207H11L7 195H-7Z" fill="#43505a"/><circle cx="0" cy="209" r="5" fill="#fff2b0" class="railLampCore"/><ellipse cx="0" cy="209" rx="19" ry="25" fill="#ffe7a0" class="railLampGlow"/></g>';
+ }).join('');
+ const wire=electric?'<g stroke="#4c5c61" stroke-width="3" fill="none"><path d="M100 210V85M500 210V85M900 210V85M0 96Q260 116 500 96T1000 96" stroke-width="2"/><path d="M100 100V83H500V100M500 100V83H900V100" stroke-width="4"/></g>':'';
+ const steam=Array.from({length:6},(_,i)=>'<ellipse class="railSmoke" cx="'+(225-i*10)+'" cy="'+(250-i*9)+'" rx="'+(9+i*2)+'" ry="'+(7+i*2)+'" fill="#e1eef0" opacity=".55" style="animation-delay:-'+(i*.72)+'s"/>').join('');
+ const windows=Array.from({length:4},(_,i)=>'<rect x="'+(35+i*65)+'" y="106" width="38" height="52" rx="4" fill="url(#railGlass)" stroke="#695b52" stroke-width="5"/><path d="M'+(54+i*65)+' 106v52" stroke="#e1d6be" stroke-width="3"/>').join('');
+ const wheels=Array.from({length:6},(_,i)=>'<g class="railWheel" style="transform-origin:'+(196+i*59)+'px 303px"><circle cx="'+(196+i*59)+'" cy="303" r="14" fill="#263138" stroke="#b6a488" stroke-width="5"/><path d="M'+(196+i*59)+' 289v28M'+(182+i*59)+' 303h28" stroke="#c4b8aa" stroke-width="3"/></g>').join('');
+ return '<svg viewBox="0 0 1000 480" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Анимированная железнодорожная станция: поезда, пар, фонари и платформы">'+
+ '<defs><linearGradient id="railSky" x2="0" y2="1"><stop stop-color="#416684"/><stop offset=".65" stop-color="#92a9ac"/><stop offset="1" stop-color="#f1cbb0"/></linearGradient>'+
+ '<linearGradient id="railGround" x2="0" y2="1"><stop stop-color="#73917c"/><stop offset="1" stop-color="#384e51"/></linearGradient>'+
+ '<linearGradient id="railGlass" x2="0" y2="1"><stop stop-color="#9cd0d6"/><stop offset="1" stop-color="#415c72"/></linearGradient>'+
+ '<linearGradient id="railMetal" x2="0" y2="1"><stop stop-color="#d5dde0"/><stop offset=".4" stop-color="#677e89"/><stop offset="1" stop-color="#2b3d49"/></linearGradient>'+
+ '<radialGradient id="railSun"><stop stop-color="#fff5c3" stop-opacity=".85"/><stop offset="1" stop-color="#ffe4a0" stop-opacity="0"/></radialGradient>'+
+ '<filter id="railShadow"><feDropShadow dx="3" dy="6" stdDeviation="7" flood-color="#152a32" flood-opacity=".5"/></filter>'+
+ '<style>.railCloudA{animation:railCloud 55s linear infinite}.railCloudB{animation:railCloud 80s linear infinite reverse}.railPassing{animation:railPassing 24s linear infinite}.railWagonMove{animation:railPassing 24s linear infinite}.railWheel{animation:railSpin 1s linear infinite}.railSmoke{animation:railSteam 5s ease-out infinite}.railLampGlow{animation:railGlow 3s ease-in-out infinite;transform-origin:center;opacity:.5}.railFlag{animation:railFlag 2.4s ease-in-out infinite;transform-origin:left center}.railSignal{animation:railGlow 2s infinite alternate}@keyframes railCloud{from{transform:translateX(-220px)}to{transform:translateX(1100px)}}@keyframes railPassing{0%,8%{transform:translateX(-820px)}43%,57%{transform:translateX(210px)}90%,100%{transform:translateX(1150px)}}@keyframes railSpin{to{transform:rotate(360deg)}}@keyframes railSteam{0%{opacity:0;transform:translate(0,0) scale(.5)}22%{opacity:.55}100%{opacity:0;transform:translate(-45px,-95px) scale(2.2)}}@keyframes railGlow{50%{opacity:.95}}@keyframes railFlag{50%{transform:scaleX(.87) skewY(4deg)}}</style></defs>'+
+ '<rect width="1000" height="480" fill="url(#railSky)"/><circle cx="820" cy="98" r="120" fill="url(#railSun)"/><circle cx="820" cy="98" r="27" fill="#ffe6aa" opacity=".85"/>'+
+ '<g fill="#e1e9e9" opacity=".36" class="railCloudA"><ellipse cx="130" cy="75" rx="86" ry="19"/><ellipse cx="180" cy="65" rx="56" ry="26"/><ellipse cx="82" cy="65" rx="46" ry="24"/></g>'+
+ '<g fill="#f3e5d7" opacity=".29" class="railCloudB"><ellipse cx="480" cy="114" rx="70" ry="20"/><ellipse cx="445" cy="102" rx="37" ry="26"/></g>'+
+ '<path d="M0 207Q120 139 260 195T530 186T1000 170V312H0Z" fill="#748a80" opacity=".75"/><path d="M0 241Q175 182 345 224T700 209T1000 205V338H0Z" fill="#516e67"/>'+
+ '<path d="M0 271Q500 247 1000 271V480H0Z" fill="url(#railGround)"/>'+
+ Array.from({length:20},(_,i)=>'<path d="M'+(i*59)+' 251l8 -44 8 44m-18 -14h36" fill="#435e53" opacity=".7" stroke="#435e53" stroke-width="4"/>').join('')+
+ '<g filter="url(#railShadow)" transform="translate(40 79)"><path d="M0 100L150 12 360 100V210H0Z" fill="'+wall+'" stroke="#61534d" stroke-width="5"/><path d="M-22 101L152 -2 381 101 360 119 151 34 8 120Z" fill="'+roof+'" stroke="#35454a" stroke-width="8"/><path d="M0 118H360" stroke="#f4e3bf" stroke-width="8"/>'+
+ '<rect x="24" y="145" width="64" height="54" rx="5" fill="url(#railGlass)" stroke="#665b52" stroke-width="6"/><rect x="117" y="123" width="80" height="87" rx="5" fill="#53646b" stroke="#62564e" stroke-width="7"/><path d="M157 128V209" stroke="#b4b8ac" stroke-width="3"/><rect x="228" y="145" width="64" height="54" rx="5" fill="url(#railGlass)" stroke="#665b52" stroke-width="6"/><rect x="301" y="145" width="40" height="54" rx="4" fill="url(#railGlass)" stroke="#665b52" stroke-width="5"/>'+
+ '<rect x="99" y="93" width="163" height="29" rx="6" fill="#2b444c" stroke="#d6b87f" stroke-width="3"/><text x="180" y="114" text-anchor="middle" fill="#ffe6ae" font-weight="bold" font-size="17">СТАНЦИЯ · '+s.stationLevel+'</text>'+
+ '<path d="M314 66V-6" stroke="#414c50" stroke-width="5"/><path class="railFlag" d="M317 -6L368 5L317 20Z" fill="#e5b16b"/></g>'+
+ '<g filter="url(#railShadow)" transform="translate(585 107)"><rect width="328" height="150" rx="7" fill="#738a90" stroke="#33444c" stroke-width="7"/><path d="M-18 2L97 -48 350 2Z" fill="#334c58" stroke="#a7b2ae" stroke-width="6"/>'+
+ windows+'<rect x="16" y="178" width="296" height="28" rx="5" fill="#303e42"/><text x="164" y="197" text-anchor="middle" fill="#ffe6af" font-weight="bold" font-size="19">ДЕПО</text></g>'+
+ '<path d="M-20 276H1020" stroke="#cebda0" stroke-width="22"/><path d="M-20 264H1020" stroke="#f0d7b6" stroke-width="5"/>'+lamps+wire+platform+
+ '<g class="railPassing" filter="url(#railShadow)"><g transform="translate(0 6)"><path d="M190 297L151 300 138 275 161 265H181V228H245V255H262V274H553V293Z" fill="#385a65" stroke="#c2b59b" stroke-width="5"/>'+
+ '<rect x="185" y="230" width="81" height="43" rx="8" fill="url(#railMetal)"/><rect x="200" y="209" width="23" height="27" fill="#46535b"/><rect x="261" y="233" width="60" height="40" fill="#435e66"/><rect x="275" y="240" width="31" height="18" fill="#a2c6d2"/>'+
+ '<path d="M327 252H544V289H327Z" fill="#8d5943" stroke="#d1ac78" stroke-width="4"/><path d="M355 252V289M409 252V289M463 252V289" stroke="#e0b27e" stroke-width="4"/>'+
+ wheels+steam+'<circle cx="162" cy="269" r="7" fill="#fff8b6"/><circle cx="162" cy="269" r="18" fill="#ffeab0" opacity=".18"/></g></g>'+
+ '<path d="M0 431H1000" stroke="#a8ad97" stroke-width="4" opacity=".5"/>'+
+ '<g transform="translate(62 401)"><path d="M0 55V0" stroke="#424a47" stroke-width="7"/><rect x="-18" y="-17" width="40" height="28" rx="5" fill="#273c3c"/><circle class="railSignal" cx="2" cy="-3" r="8" fill="#86f0af"/></g>'+
+ '<g fill="#d2bd96"><rect x="650" y="392" width="91" height="43" rx="4"/><rect x="660" y="381" width="91" height="12" rx="2"/><rect x="775" y="406" width="70" height="27" rx="3"/></g>'+
+ '<g stroke="#b6a089" stroke-width="4"><path d="M690 392v43M812 407v26"/></g>'+
+ '<text x="970" y="458" text-anchor="end" fill="#f4e9d4" font-size="14" opacity=".8">TANK FARM · RAILWAY</text></svg>';
 }
 function trainDrawing(t){
  const color=modelColor(t),type=family(t),up=stat(t,'cosmetics'),level=stat(t,'engine'),wheelCount=type==='steam'?5:type==='speed'?4:6;
