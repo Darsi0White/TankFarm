@@ -468,6 +468,24 @@ function eventPanel(parent){
  else showTaskSection(box);
  if(eventTab!=='tasks')click(a,'← К заданиям',()=>{eventTab='tasks';renderFarm()});
 }
+const NY_MEDAL_SVG="<svg viewBox=\"0 0 96 112\" width=\"72\" height=\"84\" aria-hidden=\"true\"><defs><linearGradient id=\"nyMedalGold\" x2=\"1\" y2=\"1\"><stop stop-color=\"#fff5c3\"/><stop offset=\".43\" stop-color=\"#e6ab41\"/><stop offset=\"1\" stop-color=\"#895025\"/></linearGradient></defs><path d=\"M27 6h18l3 25-16 12z\" fill=\"#b53237\" stroke=\"#f8d7a2\" stroke-width=\"2\"/><path d=\"M51 6h18l-5 37-16-12z\" fill=\"#3869a8\" stroke=\"#f8d7a2\" stroke-width=\"2\"/><circle cx=\"48\" cy=\"68\" r=\"37\" fill=\"url(#nyMedalGold)\" stroke=\"#ffedb5\" stroke-width=\"4\"/><circle cx=\"48\" cy=\"68\" r=\"29\" fill=\"#314c45\" stroke=\"#f5d992\" stroke-width=\"3\"/><path d=\"M48 44 31 68h9L27 84h42L56 68h9Z\" fill=\"#60b47b\" stroke=\"#e0eebc\" stroke-width=\"2\"/><path d=\"M48 42l4.3 8.6 9.5 1.4-6.9 6.7 1.6 9.3-8.5-4.5-8.5 4.5 1.6-9.3-6.9-6.7 9.5-1.4Z\" fill=\"#ffdb6b\"/><rect x=\"44\" y=\"83\" width=\"8\" height=\"8\" fill=\"#a27e4d\"/></svg>";
+const LOVE_MEDAL_SVG="<svg viewBox=\"0 0 96 112\" width=\"72\" height=\"84\" aria-hidden=\"true\"><defs><linearGradient id=\"loveMedalPink\" x2=\"1\" y2=\"1\"><stop stop-color=\"#fff6d8\"/><stop offset=\".48\" stop-color=\"#f8acd6\"/><stop offset=\"1\" stop-color=\"#ae477e\"/></linearGradient></defs><path d=\"M26 6h20l2 34-18 3Z\" fill=\"#ce476f\" stroke=\"#f9ddb8\" stroke-width=\"2\"/><path d=\"M50 6h20l-4 37-18-3Z\" fill=\"#8745a6\" stroke=\"#f9ddb8\" stroke-width=\"2\"/><circle cx=\"48\" cy=\"68\" r=\"37\" fill=\"url(#loveMedalPink)\" stroke=\"#ffe8b6\" stroke-width=\"4\"/><circle cx=\"48\" cy=\"68\" r=\"29\" fill=\"#7e3464\" stroke=\"#ffcae5\" stroke-width=\"3\"/><path d=\"M48 90C23 73 18 61 28 53c7-6 15-3 20 4 5-7 13-10 20-4 10 8 5 20-20 37Z\" fill=\"#ffb5d1\" stroke=\"#fff0f8\" stroke-width=\"2.5\"/><path d=\"m22 91 51-45\" stroke=\"#f9e3af\" stroke-width=\"3\"/><path d=\"m22 91 4-11 6 6Z\" fill=\"#f3e7d0\"/><path d=\"M73 46l-10 2 6 8Z\" fill=\"#fce7bc\"/></svg>";
+function awardBadge(grid,kind,year,title,condition,reward){
+ const b=h('button',undefined,grid,'nyAwardBadge');
+ b.type='button';b.setAttribute('aria-label',title+'. '+condition+'. '+reward);
+ b.setAttribute('aria-expanded','false');
+ b.innerHTML=(kind==='winter'?NY_MEDAL_SVG:LOVE_MEDAL_SVG)+'<span class="nyAwardYear">'+year+'</span>';
+ const info=h('span',undefined,b,'nyAwardTooltip');
+ h('strong',title,info);h('span',condition,info);h('em',reward,info);
+ b.addEventListener('click',e=>{
+  e.stopPropagation();
+  const expanded=b.getAttribute('aria-expanded')==='true';
+  grid.querySelectorAll('.nyAwardBadge').forEach(x=>x.setAttribute('aria-expanded','false'));
+  b.setAttribute('aria-expanded',expanded?'false':'true');
+ });
+ return b;
+}
+
 function profilePanel(parent){
  const p=h('section',undefined,parent,'nyProfile');
  h('h2','👤 Профиль игрока',p);h('h3',playerNickname||farm.nick||'Игрок Tank Farm',p);
@@ -480,17 +498,19 @@ function profilePanel(parent){
   tabs.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));
   if(tab==='medals'){
    h('h3','🏅 Медали и достижения',achievements);
-   for(const year of medalYears()){
-    const medal=h('div',undefined,achievements,'nyMedal');
-    medal.innerHTML='<svg viewBox="0 0 90 90" width="70" height="70" role="img" aria-label="Медаль с новогодней ёлкой"><circle cx="45" cy="45" r="39" fill="#c89f38" stroke="#ffe2a1" stroke-width="6"/><path d="M45 12L27 43H35L19 64H71L55 43H63Z" fill="#286a43"/><rect x="41" y="64" width="8" height="12" fill="#865338"/><path d="M45 14l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1Z" fill="#ffe26b"/></svg>';
-    h('b','Новый год '+year+' — ёлка с золотой звездой',medal);
-   }
+   h('p','Наведите на награду, чтобы узнать условия получения. На телефоне нажмите на медаль.',achievements).className='nyAwardHint';
+   const medalsGrid=h('div',undefined,achievements,'nyAwardGrid');
+   for(const year of medalYears())
+    awardBadge(medalsGrid,'winter',year,'Новый год '+year,
+     'Пройти все 20 уровней новогоднего ивента: украсить ёлку и выполнить задания с 11 декабря по 10 января.',
+     'Награда: медаль и постоянный бонус +1% к монетам (не суммируется ежегодно).');
    const valentines=Object.entries(farm.valentineYears||{}).filter(([,v])=>v?.medal).map(([year])=>Number(year));
    if(farm.valentine2027?.medal&&!valentines.includes(2027))valentines.push(2027);
-   for(const year of valentines.sort((a,b)=>a-b)){
-    const badge=h('div',undefined,achievements,'nyMedal');
-    h('b','💗 День всех влюблённых '+year+' — стрелок Купидона',badge);
-   }
+   for(const year of valentines.sort((a,b)=>a-b))
+    awardBadge(medalsGrid,'love',year,'День всех влюблённых '+year,
+     'Пройти 50 уровней Купидона, попадая по сердечкам во время события 14 февраля.',
+     'Награда: медаль «Стрелок Купидона» и +1 процентный пункт к шансу победы в колодце (не суммируется ежегодно).');
+   if(!medalsGrid.children.length)h('p','Пока нет полученных медалей. Они появятся после праздничных событий.',medalsGrid);
    h('p','Боёв сыграно: '+Math.floor(farm.totals?.battles||0),achievements);
    h('p','Урожая собрано: '+totalCrops(),achievements);
    if(zoneOpen('Рыбак'))
@@ -585,7 +605,7 @@ const css=h('style',undefined,document.head);css.textContent=`
 .nySimon{display:grid;grid-template-columns:repeat(2,minmax(65px,100px));gap:10px;margin:12px 0}
 .nySimon button{font-size:35px;height:80px;opacity:.6;transition:opacity .15s,transform .15s}.nySimon button.lit{opacity:1;background:#8ba444;transform:scale(1.08)}
 .nyPairs{display:grid;grid-template-columns:repeat(4,minmax(45px,75px));gap:8px}
-.nyPairs button{min-height:62px;font-size:28px}.nyMedal{padding:12px;border:1px solid #dcba68;background:#493b24;border-radius:10px}
+.nyAwardHint{color:#b4c6bc;font-size:13px;margin:6px 0 12px}.nyAwardGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(95px,1fr));gap:15px;align-items:start;padding:14px 12px 28px;border:1px solid #536a62;border-radius:12px;background:linear-gradient(140deg,#1d2b2c,#263f3e)}.nyAwardBadge{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-height:122px;padding:8px 4px;color:#edebd2;border:1px solid transparent!important;background:transparent!important;border-radius:8px;cursor:pointer;transition:background .16s,filter .16s}.nyAwardBadge:hover,.nyAwardBadge:focus-visible,.nyAwardBadge[aria-expanded="true"]{filter:brightness(1.15);border-color:#c3ab73!important;background:#51605266!important}.nyAwardBadge svg{width:72px;height:84px;filter:drop-shadow(0 3px 4px #0008)}.nyAwardYear{font:700 12px system-ui;color:#eee0bf}.nyAwardTooltip{display:none;position:absolute;z-index:200;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);width:min(310px,calc(100vw - 45px));padding:12px 14px;border:1px solid #d5b478;border-radius:9px;box-shadow:0 10px 24px #000d;background:#182525;color:#f8eed8;text-align:left;white-space:normal;pointer-events:none;font:13px/1.45 system-ui}.nyAwardTooltip strong,.nyAwardTooltip span,.nyAwardTooltip em{display:block;margin:0 0 6px}.nyAwardTooltip strong{color:#ffe09f;font-size:15px}.nyAwardTooltip em{color:#b1e6bd;font-style:normal}.nyAwardBadge:hover .nyAwardTooltip,.nyAwardBadge:focus-visible .nyAwardTooltip,.nyAwardBadge[aria-expanded="true"] .nyAwardTooltip{display:block}.nyAwardBadge:nth-child(-n+2) .nyAwardTooltip{bottom:auto;top:calc(100% + 7px)}@media(max-width:600px){.nyAwardGrid{grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:8px;padding:8px 7px 18px}.nyAwardBadge{min-height:112px}.nyAwardTooltip{z-index:300}} .nyPairs button{min-height:62px;font-size:28px}.nyMedal{padding:12px;border:1px solid #dcba68;background:#493b24;border-radius:10px}
 #nyEventTree:hover,#nyEventTree:focus{filter:brightness(1.2)}
 `;
 const previousShowWorld=showWorld;showWorld=function(){previousShowWorld();seasonOverlay();treeOnMap()};
