@@ -94,7 +94,9 @@ function lovePage(root){
    const x=8+(i*71+Math.floor(i/cols)*31)%Math.max(9,arena.clientWidth-size-16);
    const y=12+(i*57+Math.floor(i/cols)*43)%Math.max(9,arena.clientHeight-size-24);
    box.style.width=size+'px';box.style.height=size+'px';box.style.left=x+'px';box.style.top=y+'px';
-   hazards.push({x,y,size});
+   const hazardSpeed=lvl>=41?115:lvl>=30?65:27;
+   const direction=Math.random()*Math.PI*2;
+   hazards.push({box,x,y,size,vx:Math.cos(direction)*hazardSpeed,vy:Math.sin(direction)*hazardSpeed,turn:performance.now()+1200+Math.random()*1900});
    box.title='Запретная клетка — уровень начнётся заново';
    box.onclick=e=>{e.stopPropagation();if(!playing)return;begin()};
   }
@@ -152,6 +154,20 @@ function lovePage(root){
    if(Date.now()>=deadline){stop();stats.textContent='Время закончилось. Повтори уровень.';button.disabled=false;button.textContent='↻ Повторить';return}
    const frame=performance.now(),dt=Math.min(.09,(frame-lastFrame)/1000);lastFrame=frame;
    const maxX=Math.max(0,arena.clientWidth-cellSize-4),maxY=Math.max(0,arena.clientHeight-cellSize-4);
+   for(const h of hazards){
+    const limitX=Math.max(0,arena.clientWidth-h.size-4);
+    const limitY=Math.max(0,arena.clientHeight-h.size-4);
+    if(frame>h.turn){
+     const angle=Math.random()*Math.PI*2;
+     const speed=lvl>=41?115:lvl>=30?65:27;
+     h.vx=Math.cos(angle)*speed;h.vy=Math.sin(angle)*speed;
+     h.turn=frame+900+Math.random()*1700;
+    }
+    h.x+=h.vx*dt;h.y+=h.vy*dt;
+    if(h.x<0||h.x>limitX){h.vx*=-1;h.x=Math.max(0,Math.min(limitX,h.x))}
+    if(h.y<0||h.y>limitY){h.vy*=-1;h.y=Math.max(0,Math.min(limitY,h.y))}
+    h.box.style.left=h.x+'px';h.box.style.top=h.y+'px';
+   }
    for(const a of moving){
     if(frame>a.turn){const angle=Math.random()*Math.PI*2,speed=(20+lvl*5.2)*(.8+Math.random()*.75);a.vx=Math.cos(angle)*speed;a.vy=Math.sin(angle)*speed;a.turn=frame+Math.max(140,920-lvl*13)*(.55+Math.random()*.75)}
     let nx=a.x+a.vx*dt,ny=a.y+a.vy*dt;
