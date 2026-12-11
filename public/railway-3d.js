@@ -49,9 +49,9 @@ function locomotive(group,t,wheels,smoke){
  box(loco,0,1.52,0,10.6,.48,2.25,dark);
  box(loco,0,1.83,0,10.2,.16,2.1,steel);
  if(type==='steam'){
-  const barrel=cyl(loco,-.75,3.05,0,.92,6.65,paint,28,'x');
+  const barrel=cyl(loco,-.75,3.05,0,.92,6.65,paint,36,'x');
   barrel.rotation.z=Math.PI/2;
-  for(let x=-3.8;x<2.1;x+=1.24){cyl(loco,x,3.05,0,.945,.09,gold,28,'x')}
+  for(let x=-3.15;x<1.6;x+=1.6){const band=cyl(loco,x,3.05,0,.944,.045,steel,28,'x');band.rotation.z=Math.PI/2}
   box(loco,3.65,3,0,2.5,2.5,2.3,paint);
   box(loco,3.67,4.35,0,2.95,.18,2.6,dark);
   for(let z of [-1.17,1.17])box(loco,3.42,3.34,z,1.04,.94,.06,glass);
