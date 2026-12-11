@@ -19,37 +19,64 @@ function sourceValue(task){
 }
 function options(){
  const l=level();
- const available=crops.filter((name,i)=>cropInfo(i).unlock<=l);
+ // The developer sandbox unlocks exclusive species for inspection; it must not
+ // make them eligible as seasonal assignments for a low-level player.
+ const available=crops.filter((name,i)=>{
+  if(exCrop.has(i))return !!farm.travelUnlocks?.[name]&&!!farm.seeds?.['c'+i];
+  return cropInfo(i).unlock<=l;
+ });
  const opts=available.map(name=>({kind:'crop',name,label:'Собрать: '+name}));
- if(l>=50&&(farm.trees||[]).some(Boolean)){
-  opts.push(...trees.filter((name,i)=>treeInfo(i).unlock<=l&&(farm.trees||[]).some(t=>t&&t.i===i))
-   .map(name=>({kind:'tree',name,label:'Собрать плоды: '+name})));
+ if(l>=50&&(farm.trees||[]).some(Boolean)&&zoneOpen('Сад')){
+  const grown=(farm.trees||[]).filter(Boolean).map(t=>t.i);
+  opts.push(...trees.filter((name,i)=>grown.includes(i)&&(
+   exTree.has(i)?!!farm.travelUnlocks?.[name]:treeInfo(i).unlock<=l
+  )).map(name=>({kind:'tree',name,label:'Собрать плоды: '+name})));
  }
- if(l>=30&&((farm.animals||[]).length||(farm.livestockUnits||[]).length)){
-  const products=new Set([...(farm.animals||[]),...(farm.livestockUnits||[])].map(v=>animals[v.i]?.[1]).filter(Boolean));
+ if(l>=30&&zoneOpen('Животные')&&((farm.animals||[]).length||(farm.livestockUnits||[]).length)){
+  const products=new Set([...(farm.animals||[]),...(farm.livestockUnits||[])].filter(v=>
+   !exAnimal.has(v.i)||!!farm.travelUnlocks?.[animals[v.i][0]]
+  ).map(v=>animals[v.i]?.[1]).filter(Boolean));
   for(const name of products)opts.push({kind:'product',name,label:'Получить продукцию: '+name});
  }
- if(l>=200&&Object.values(farm.build||{}).some(Boolean)){
+ if(l>=200&&zoneOpen('Производство')&&Object.values(farm.build||{}).some(Boolean)){
   const built=factories.filter(([name])=>farm.build[name]).map(([,input,out])=>out);
   for(const name of built)opts.push({kind:'product',name,label:'Изготовить: '+name});
  }
- return opts;
+ // Wheat must always be available to a level-1 player, even without seeds in stock.
+ return opts.length?opts:[{kind:'crop',name:'Пшеница',label:'Собрать: Пшеница'}];
+}
+function questSelection(n){
+ const opts=options();
+ const wheat=opts.find(o=>o.kind==='crop'&&o.name==='Пшеница')||opts[0];
+ const carrot=opts.find(o=>o.kind==='crop'&&o.name==='Морковь');
+ const first=n===1?wheat:opts[(n*3)%opts.length];
+ const second=n===1?(carrot||{kind:'crop',name:'*',label:'Собрать любые открытые культуры'}):
+  opts.find((o,i)=>i>=(n*7+1)%opts.length&&(o.kind!==first.kind||o.name!==first.name))||
+  opts.find(o=>o.kind!==first.kind||o.name!==first.name)||
+  {kind:'crop',name:'*',label:'Собрать любые открытые культуры'};
+ return [first,second];
+}
+function makeQuest(o,n,i){
+ return {kind:o.kind,name:o.name,label:o.label,goal:n===1?(o.name==='*'?100:100):
+ Math.round((70+n*35)*(o.kind==='product'?.65:1))+(i*10),base:sourceValue(o),claimed:false};
 }
 function makeStage(n){
- const opts=options(),wheat=opts.find(o=>o.kind==='crop'&&o.name==='Пшеница')||opts[0],carrot=opts.find(o=>o.kind==='crop'&&o.name==='Морковь');
- const first=opts[(n*3)%opts.length]||wheat;
- const second=opts.find((o,i)=>i>=(n*7+1)%opts.length&&(o.kind!==first.kind||o.name!==first.name))||
- opts.find(o=>o.kind!==first.kind||o.name!==first.name)||
- {kind:'crop',name:'*',label:'Собрать любые культуры'};
- const chosen=n===1?[wheat,carrot||{kind:'crop',name:'*',label:'Собрать любые культуры'}]:[first,second];
- // Level 1 remains friendly to new players; later requirements rise gradually.
- const tasks=chosen.map((o,i)=>({kind:o.kind,name:o.name,label:o.label,goal:n===1?(o.name==='*'?200:100):Math.round((70+n*35)*(o.kind==='product'?.65:1))+(i*10),base:sourceValue(o),claimed:false}));
- const games=n===1?[]:n<5?['word','simon']:n<8?['word','pairs']:n<12?['simon','math']:n<16?['pairs','math']:['word','simon','pairs','math'];
+ const tasks=questSelection(n).map((o,i)=>makeQuest(o,n,i));
+ const games=n===1?[]:n<5?['word','simon']:n<8?['word','pairs','simon']:n<12?['simon','math','word']:n<16?['pairs','math','word','simon']:['word','simon','pairs','math'];
  return {tasks,games,done:{},started:Date.now()};
 }
 function stageState(){
  const event=storage(),n=Math.max(1,Math.min(20,event.level||1));
- return event.stages[n]??=(makeStage(n));
+ const stage=event.stages[n]??=(makeStage(n));
+ // Existing saved levels may contain inaccessible exclusive crops from the old
+ // sandbox-unlock bug. Repair unclaimed assignments without resetting the event.
+ const allowed=options(),available=new Set(allowed.map(o=>o.kind+':'+o.name));
+ const selection=questSelection(n);
+ stage.tasks.forEach((task,i)=>{
+  if(task.claimed||task.name==='*'||available.has(task.kind+':'+task.name))return;
+  stage.tasks[i]=makeQuest(selection[i],n,i);
+ });
+ return stage;
 }
 function currentProgress(t){return Math.max(0,sourceValue(t)-t.base)}
 function isStageFinished(st){return st.tasks.every(t=>t.claimed)&&st.games.every(g=>st.done[g])}
