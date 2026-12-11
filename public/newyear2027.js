@@ -76,9 +76,50 @@ function stageState(){
   if(task.claimed||task.name==='*'||available.has(task.kind+':'+task.name))return;
   stage.tasks[i]=makeQuest(selection[i],n,i);
  });
+ if(!stage.sequentialV2){
+  // Existing event progress remains, but every still-locked task starts
+  // counting only once its preceding decoration is obtained.
+  stage.sequentialV2=true;
+  let foundOpen=false;
+  for(const step of ornamentSteps(stage)){
+   if(ornamentDone(stage,step))continue;
+   if(step.kind==='task'){
+    const task=stage.tasks[step.index];
+    task.activated=!foundOpen;
+    if(!foundOpen)task.base=sourceValue(task);
+   }
+   foundOpen=true;
+  }
+ }
+ activateNextOrnament(stage);
  return stage;
 }
-function currentProgress(t){return Math.max(0,sourceValue(t)-t.base)}
+// The decorating chain is strictly ordered: first ball, second ball, then
+// the mini-games (ribbon and all later ornaments) in their listed order.
+function ornamentSteps(st){
+ return [...st.tasks.map((_,i)=>({kind:'task',index:i})),...st.games.map(game=>({kind:'game',game}))];
+}
+function ornamentDone(st,step){
+ return step.kind==='task'?!!st.tasks[step.index]?.claimed:!!st.done[step.game];
+}
+function activeOrnament(st){
+ return ornamentSteps(st).find(step=>!ornamentDone(st,step))||null;
+}
+function ornamentUnlocked(st,kind,key){
+ const step=activeOrnament(st);
+ return !!step&&step.kind===kind&&(kind==='task'?step.index===key:step.game===key);
+}
+function activateNextOrnament(st){
+ const next=activeOrnament(st);
+ if(next?.kind==='task'){
+  const task=st.tasks[next.index];
+  // Begin counting only now; harvesting while a task was locked does not count.
+  if(!task.activated){
+   task.base=sourceValue(task);task.activated=true;
+  }
+ }
+}
+function currentProgress(t){return t.activated?Math.max(0,sourceValue(t)-t.base):0}
 function isStageFinished(st){return st.tasks.every(t=>t.claimed)&&st.games.every(g=>st.done[g])}
 function finalize(){
  const event=storage(),n=event.level,st=stageState();
@@ -88,13 +129,15 @@ function finalize(){
  save();
 }
 function rewardTask(t){
- if(!active()||storage().completed||t.claimed||currentProgress(t)<t.goal)return;
- t.claimed=true;finalize();save();renderFarm();
+ const st=stageState(),index=st.tasks.indexOf(t);
+ if(!active()||storage().completed||t.claimed||!ornamentUnlocked(st,'task',index)||currentProgress(t)<t.goal)return;
+ t.claimed=true;activateNextOrnament(st);finalize();save();renderFarm();treeOnMap();
 }
 function rewardGame(type){
  if(!active()||storage().completed)return;
- const st=stageState();if(!st.games.includes(type)||st.done[type])return;
- st.done[type]=true;finalize();save();renderFarm();
+ const st=stageState();
+ if(!ornamentUnlocked(st,'game',type)||st.done[type])return;
+ st.done[type]=true;activateNextOrnament(st);finalize();save();renderFarm();treeOnMap();
 }
 // Staging-only holiday preview tools. Require the existing unsaved developer sandbox.
 function holidayPreviewAllowed(){
@@ -104,24 +147,28 @@ function holidayPreviewAllowed(){
 function previewCompleteTask(index){
  if(!holidayPreviewAllowed()||!active()||storage().completed)return false;
  const task=stageState().tasks[index];
- if(!task||task.claimed)return false;
- task.claimed=true;
+ if(!task||task.claimed||!ornamentUnlocked(stageState(),'task',index))return false;
+ task.claimed=true;activateNextOrnament(stageState());
  finalize();eventTab='tasks';save();renderFarm();treeOnMap();
  return true;
 }
 function previewCompleteGame(kind){
  if(!holidayPreviewAllowed()||!active()||storage().completed)return false;
  const stage=stageState();
- if(!stage.games.includes(kind)||stage.done[kind])return false;
- stage.done[kind]=true;
+ if(!ornamentUnlocked(stage,'game',kind)||stage.done[kind])return false;
+ stage.done[kind]=true;activateNextOrnament(stage);
  finalize();eventTab='tasks';save();renderFarm();treeOnMap();
  return true;
 }
 function previewFinishStage(){
  if(!holidayPreviewAllowed()||!active()||storage().completed)return false;
  const stage=stageState();
- stage.tasks.forEach(task=>task.claimed=true);
- stage.games.forEach(kind=>{stage.done[kind]=true});
+ // Test-only shortcut still walks the same ordered steps to preserve progress.
+ for(const step of ornamentSteps(stage)){
+  if(step.kind==='task'){stage.tasks[step.index].claimed=true;}
+  else stage.done[step.game]=true;
+  activateNextOrnament(stage);
+ }
  finalize();eventTab='tasks';save();renderFarm();treeOnMap();
  return true;
 }
@@ -177,15 +224,15 @@ function showTaskSection(container){
  }
  st.tasks.forEach((t,i)=>{
   const card=h('article',undefined,container,'nyQuest');
-  const current=Math.min(t.goal,currentProgress(t));
+  const unlocked=ornamentUnlocked(st,'task',i),current=Math.min(t.goal,currentProgress(t));
   h('b',(i===0?'🔴 Шарик':'🔵 Шарик')+' — '+t.label,card);
-  h('p',current+' / '+t.goal,card);
+  h('p',t.claimed?'✓ Украшение получено':unlocked?current+' / '+t.goal:'🔒 Откроется после предыдущего украшения',card);
   const bar=h('progress',undefined,card);bar.max=t.goal;bar.value=current;
   const b=click(card,t.claimed?'✓ Украшение получено':'Получить украшение',()=>rewardTask(t));
-  b.disabled=t.claimed||current<t.goal;
+  b.disabled=!unlocked||t.claimed||current<t.goal;
   if(holidayPreviewAllowed()&&!t.claimed){
    const test=click(card,'🛠 Выполнить задание (тест)',()=>previewCompleteTask(i));
-   test.className='nyPreviewButton';
+   test.className='nyPreviewButton';test.disabled=!unlocked;
   }
  });
  if(!st.games.length)h('p','На втором уровне ёлки откроются мини-игры: филворды и запоминание последовательности.',container);
@@ -193,12 +240,15 @@ function showTaskSection(container){
   const names={word:'🔠 Филворды — новогоднее слово',simon:'🎀 Лента — запомни последовательность',pairs:'🎁 Найди пары подарков',math:'❄️ Снежный шифр'};
   const card=h('article',undefined,container,'nyQuest');
   h('b',names[game],card);
+  const unlocked=ornamentUnlocked(st,'game',game);
   if(st.done[game])h('p','✓ Мини-игра пройдена, украшение получено',card);
   else {
-   click(card,'Играть',()=>{eventTab=game;renderFarm()});
+   if(!unlocked)h('p','🔒 Откроется после предыдущего украшения',card);
+   const play=click(card,'Играть',()=>{if(!ornamentUnlocked(stageState(),'game',game))return;eventTab=game;renderFarm()});
+   play.disabled=!unlocked;
    if(holidayPreviewAllowed()){
     const test=click(card,'🛠 Пройти мини-игру (тест)',()=>previewCompleteGame(game));
-    test.className='nyPreviewButton';
+    test.className='nyPreviewButton';test.disabled=!unlocked;
    }
   }
  }
@@ -382,14 +432,17 @@ function eventPanel(parent){
  if(event.completed)h('p','🏅 Медаль «Новый год 2027» • постоянный бонус +1% монет',info);
  const tabs=h('div',undefined,a,'nyTabs');
  for(const [id,title] of [['tasks','Задания'],['word','Филворды'],['simon','Последовательность'],['pairs','Пары'],['math','Снежный шифр']]){
-  if(id!=='tasks'&&!stageState().games.includes(id))continue;
-  const b=click(tabs,title,()=>{eventTab=id;renderFarm()});if(eventTab===id)b.classList.add('active');
+  const stage=stageState();
+  if(id!=='tasks'&&!stage.games.includes(id))continue;
+  const unlocked=id==='tasks'||!!stage.done[id]||ornamentUnlocked(stage,'game',id);
+  const b=click(tabs,(unlocked?'':'🔒 ')+title,()=>{if(!unlocked)return;eventTab=id;renderFarm()});
+  b.disabled=!unlocked;if(eventTab===id)b.classList.add('active');
  }
  const box=h('div',undefined,a);
- if(eventTab==='word'&&stageState().games.includes('word')&&!event.completed&&!stageState().done.word)wordGame(box);
- else if(eventTab==='simon'&&stageState().games.includes('simon')&&!event.completed&&!stageState().done.simon)simonGame(box);
- else if(eventTab==='pairs'&&stageState().games.includes('pairs')&&!event.completed&&!stageState().done.pairs)pairsGame(box);
- else if(eventTab==='math'&&stageState().games.includes('math')&&!event.completed&&!stageState().done.math)mathGame(box);
+ if(eventTab==='word'&&ornamentUnlocked(stageState(),'game','word')&&!event.completed)wordGame(box);
+ else if(eventTab==='simon'&&ornamentUnlocked(stageState(),'game','simon')&&!event.completed)simonGame(box);
+ else if(eventTab==='pairs'&&ornamentUnlocked(stageState(),'game','pairs')&&!event.completed)pairsGame(box);
+ else if(eventTab==='math'&&ornamentUnlocked(stageState(),'game','math')&&!event.completed)mathGame(box);
  else showTaskSection(box);
  if(eventTab!=='tasks')click(a,'← К заданиям',()=>{eventTab='tasks';renderFarm()});
 }
