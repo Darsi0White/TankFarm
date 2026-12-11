@@ -1,13 +1,23 @@
 (function(){
 'use strict';
-if(!window.__TANKFARM_DEV_ALLOWED__||location.hostname!=='tankfarm-staging.cvote3.workers.dev')return;
-const NY_END=Date.parse('2027-01-11T00:00:00+04:00'),NY_START=Date.parse('2026-12-11T00:00:00+04:00'),LOVE_START=Date.parse('2027-02-14T00:01:00+04:00'),LOVE_END=Date.parse('2027-02-15T00:00:00+04:00');
+const stagingDev=!!window.__TANKFARM_DEV_ALLOWED__&&location.hostname==='tankfarm-staging.cvote3.workers.dev';
+const eventYear=()=>new Date(now()+4*3600000).getUTCFullYear();
+const holidaySeasonYear=()=>{const t=new Date(now()+4*3600000);return t.getUTCMonth()===11?t.getUTCFullYear():t.getUTCFullYear()-1};
+const NY_START=()=>Date.parse(holidaySeasonYear()+'-12-11T00:00:00+04:00');
+const NY_END=()=>Date.parse((holidaySeasonYear()+1)+'-01-11T00:00:00+04:00');
+const LOVE_START=()=>Date.parse(eventYear()+'-02-14T00:01:00+04:00');
+const LOVE_END=()=>Date.parse(eventYear()+'-02-15T00:00:00+04:00');
 let offset=null,mode='',timer=null,playing=false;
 window.tankFarmEventNow=()=>Date.now()+(offset||0);
 const now=()=>window.tankFarmEventNow(),id=x=>document.getElementById(x);
 const elem=(tag,p,t,cl)=>{const a=document.createElement(tag);if(t!==undefined)a.textContent=t;if(cl)a.className=cl;if(p)p.append(a);return a};
-const season=()=>now()>=LOVE_START&&now()<LOVE_END?'love':now()>=NY_START&&now()<NY_END?'winter':'green';
-const state=()=>farm.valentine2027??=( {level:1,medal:false,extraMisses:0} );
+const season=()=>now()>=LOVE_START()&&now()<LOVE_END()?'love':now()>=NY_START()&&now()<NY_END()?'winter':'green';
+const state=()=>{
+ farm.valentineYears??={};
+ const key=String(eventYear());
+ if(key==='2027'&&farm.valentine2027&&!farm.valentineYears[key])farm.valentineYears[key]=farm.valentine2027;
+ return farm.valentineYears[key]??={level:1,medal:false,extraMisses:0};
+};
 const css=elem('style',document.head);
 css.textContent=[
 'body.tfValentine{background:#ffedf3;color:#563547}',
@@ -37,7 +47,7 @@ css.textContent=[
 const eventStatus=()=>({now:now(),mode:season(),simulated:offset!==null,
   date:new Date(now()).toLocaleString('ru-RU',{timeZone:'Europe/Samara'}),
   inputDate:new Date(now()+4*3600000).toISOString().slice(0,16)});
-window.tankFarmSeasonalDev={
+if(stagingDev)window.tankFarmSeasonalDev={
  status:eventStatus,
  setDate(value){
   if(typeof value!=='string'||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$/.test(value))return false;
@@ -68,7 +78,7 @@ function lovePage(root){
  const s=state(),p=elem('div',root,undefined,'tfLovePanel');
  elem('h2',p,'💘 День всех влюблённых');
  const back=elem('button',p,'← На карту');back.onclick=()=>{stop();farmPage='Поле';showWorld()};
- elem('p',p,'14 февраля 2027, с 00:01 до 23:59 включительно (UTC+4)');
+ elem('p',p,'14 февраля '+eventYear()+' года, с 00:01 до 23:59 включительно (UTC+4)');
  if(s.medal){elem('p',p,'💗 День всех влюблённых — медаль получена! +1 процентный пункт удачи в колодце.','tfLoveMedal');return}
  if(season()!=='love'){elem('p',p,'Ивент завершён. Оформление снова зелёное.');return}
  elem('p',p,'🏹 Попади по движущимся сердечкам. Всего 50 уровней, каждый сложнее предыдущего.');
@@ -213,7 +223,7 @@ const oldSwitch=switchEstateMap;switchEstateMap=function(side){oldSwitch(side);r
 function refresh(force){
  const s=season();
  // Preview status is displayed inside the developer panel, not as a floating window.
- if(force||mode!==s){mode=s;if(s==='love'){document.body.classList.add('tfValentine');hearts();cupid()}else cleanup();window.tankFarmRefreshHoliday?.();if(farmPage==='День всех влюблённых'&&s!=='love'){stop();renderFarm()}}
+ if(force||mode!==s+':'+eventYear()){mode=s+':'+eventYear();if(s==='love'){document.body.classList.add('tfValentine');hearts();cupid()}else cleanup();window.tankFarmRefreshHoliday?.();if(farmPage==='День всех влюблённых'){stop();renderFarm()}}
  if(s==='love'){document.body.classList.add('tfValentine');cupid()}
 }
 refresh(true);setInterval(()=>refresh(false),1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh(true)});
