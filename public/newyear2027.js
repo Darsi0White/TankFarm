@@ -40,7 +40,7 @@ function makeStage(n){
  const chosen=n===1?[wheat,carrot||{kind:'crop',name:'*',label:'Собрать любые культуры'}]:
  [opts[(n*3)%opts.length]||wheat,opts[(n*7+1)%opts.length]||wheat];
  // Level 1 remains friendly to new players; later requirements rise gradually.
- const tasks=chosen.map((o,i)=>({kind:o.kind,name:o.name,label:o.label,goal:n===1?100:Math.round((70+n*35)*(o.kind==='product'?.65:1))+(i*10),base:sourceValue(o),claimed:false}));
+ const tasks=chosen.map((o,i)=>({kind:o.kind,name:o.name,label:o.label,goal:n===1?(o.name==='*'?200:100):Math.round((70+n*35)*(o.kind==='product'?.65:1))+(i*10),base:sourceValue(o),claimed:false}));
  const games=n===1?[]:n<5?['word','simon']:n<8?['word','pairs']:n<12?['simon','math']:n<16?['pairs','math']:['word','simon','pairs','math'];
  return {tasks,games,done:{},started:Date.now()};
 }
@@ -66,8 +66,9 @@ function rewardGame(type){
  const st=stageState();if(!st.games.includes(type)||st.done[type])return;
  st.done[type]=true;finalize();save();renderFarm();
 }
+function ornamentCount(){return Object.values(storage().stages||{}).reduce((n,st)=>n+(st.tasks||[]).filter(t=>t.claimed).length+Object.values(st.done||{}).filter(Boolean).length,0)}
 function ornamentSvg(level,complete){
- const count=complete?20:Math.max(1,level);
+ const count=complete?40:Math.ceil(ornamentCount()*40/88);
  let out='<ellipse cx="145" cy="277" rx="118" ry="15" fill="#223f39" opacity=".8"/><path d="M142 245V284" stroke="#805139" stroke-width="18"/>';
  for(let i=0;i<5;i++){
   const y=30+i*46,half=38+i*16;
@@ -75,7 +76,7 @@ function ornamentSvg(level,complete){
  }
  out+='<path d="M84 160Q140 182 199 160" stroke="#ffd368" stroke-width="5" fill="none" opacity="'+(count>=4?1:0)+'"/>';
  out+='<path d="M60 212Q145 232 224 206" stroke="#d9514d" stroke-width="6" fill="none" opacity="'+(count>=9?1:0)+'"/>';
- for(let i=0;i<Math.min(40,count*2);i++){
+ for(let i=0;i<Math.min(40,count);i++){
   const row=i%5,y=76+row*34,spread=24+row*14, x=142+Math.sin(i*2.7)*spread;
   out+='<circle cx="'+x.toFixed(1)+'" cy="'+(y+(i%3)*3)+'" r="'+(4+(i%3))+'" fill="'+['#f5c644','#da4d4d','#8fd7ef','#e5b9ef'][i%4]+'" stroke="#fff4cc" stroke-width="1"/>';
  }
@@ -238,10 +239,10 @@ function openPage(page){
 }
 function seasonOverlay(){
  const winter=active();
- if(seenSnowState===winter&&$id('nySnowLayer'))return;
+ // Re-apply map snow if a territory SVG has been rebuilt.
  seenSnowState=winter;document.body.classList.toggle('nyWinter',winter);
  let snowfall=$id('nySnowfall');
- if(!winter){snowfall?.remove();const ground=$id('nyGroundLayer');ground?.remove();return}
+ if(!winter){snowfall?.remove();$id('nyGroundLayer')?.remove();$id('nyGroundLayerSecondary')?.remove();return}
  if(!snowfall){
   snowfall=h('div',undefined,document.body,'nySnowfall');snowfall.id='nySnowfall';snowfall.setAttribute('aria-hidden','true');
   for(let i=0;i<22;i++){
@@ -249,6 +250,13 @@ function seasonOverlay(){
    flake.style.left=(i*41%100)+'%';flake.style.animationDelay=(-(i*0.83)%13)+'s';
    flake.style.animationDuration=(7+i%7)+'s';flake.style.fontSize=(10+i%13)+'px';
   }
+ }
+ const secondary=$id('estateExpansionSvg');
+ if(secondary&&!$id('nyGroundLayerSecondary')){
+  const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.id='nyGroundLayerSecondary';g.style.pointerEvents='none';
+  g.innerHTML='<rect width="1300" height="680" fill="#eaf4fb" opacity=".69"/><path d="M0 560Q320 538 650 558T1300 528V680H0Z" fill="#fff" opacity=".25"/>';
+  const before=secondary.querySelector('[data-expansion-page]');
+  if(before)secondary.insertBefore(g,before);else secondary.append(g);
  }
  const map=$id('estateMap');
  if(map&&!$id('nyGroundLayer')){
@@ -295,6 +303,7 @@ const css=h('style',undefined,document.head);css.textContent=`
 #nyEventTree:hover,#nyEventTree:focus{filter:brightness(1.2)}
 `;
 const previousShowWorld=showWorld;showWorld=function(){previousShowWorld();seasonOverlay();treeOnMap()};
+const previousSwitchEstateMap=switchEstateMap;switchEstateMap=function(side){previousSwitchEstateMap(side);seasonOverlay();treeOnMap()};
 const previousRenderFarm=renderFarm;renderFarm=function(){previousRenderFarm();
  if(active()&&farmPage==='Новогодний ивент')eventPanel($id('farm'));
  if(farmPage==='Профиль')profilePanel($id('farm'));
