@@ -10,9 +10,6 @@ const season=()=>now()>=LOVE_START&&now()<LOVE_END?'love':now()>=NY_START&&now()
 const state=()=>farm.valentine2027??=( {level:1,medal:false,extraMisses:0} );
 const css=elem('style',document.head);
 css.textContent=[
-'#tfEventDevClock{position:fixed;right:12px;bottom:72px;z-index:2147483640;padding:12px;max-width:320px;width:calc(100vw - 24px);background:#253226;border:2px solid #d5ab59;border-radius:12px;color:#fff4df;box-shadow:0 6px 24px #000b;font:13px system-ui}',
-'#tfEventDevClock input{width:100%;margin:8px 0;color:#fff;color-scheme:dark;background:#263527}',
-'#tfEventDevClock button{margin:2px;min-height:38px;font-size:12px}',
 'body.tfValentine{background:#ffedf3;color:#563547}',
 'body.tfValentine #estateHUD{background:#f9dbe6;color:#633f52;border-color:#e4a8c1}',
 'body.tfValentine section,body.tfValentine article{background:#ffe5ef;color:#573047;border-color:#edb3cb}',
@@ -36,14 +33,20 @@ css.textContent=[
 '.tfLoveHazard:focus-visible{outline:3px solid #82244c}',
 '.tfLoveArena .tfLoveTarget{color:#e74b8f!important}'
 ].join('\n');
-const panel=elem('aside',document.body,undefined);panel.id='tfEventDevClock';
-elem('b',panel,'🧪 Календарь проверки событий');
-elem('p',panel,'Только тестовая версия • UTC+4');
-const input=elem('input',panel);input.type='datetime-local';input.value='2027-02-14T12:00';
-const apply=elem('button',panel,'Проверить дату');
-apply.onclick=()=>{const t=Date.parse(input.value+':00+04:00');if(Number.isFinite(t)){offset=t-Date.now();refresh(true)}};
-const reset=elem('button',panel,'Реальное время');reset.onclick=()=>{offset=null;refresh(true)};
-const view=elem('p',panel,'');
+// Developer date controls are now exposed to the unified staging developer panel.
+const eventStatus=()=>({now:now(),mode:season(),simulated:offset!==null,
+  date:new Date(now()).toLocaleString('ru-RU',{timeZone:'Europe/Samara'}),
+  inputDate:new Date(now()+4*3600000).toISOString().slice(0,16)});
+window.tankFarmSeasonalDev={
+ status:eventStatus,
+ setDate(value){
+  if(typeof value!=='string'||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$/.test(value))return false;
+  const t=Date.parse(value+':00+04:00');
+  if(!Number.isFinite(t))return false;
+  offset=t-Date.now();refresh(true);return true;
+ },
+ resetDate(){offset=null;refresh(true)}
+};
 function stop(){if(timer)clearInterval(timer);timer=null;playing=false}
 function cleanup(){document.body.classList.remove('tfValentine');id('tfHearts')?.remove();id('tfCupid')?.remove();id('tfLoveGround')?.remove()}
 function hearts(){if(id('tfHearts'))return;let p=elem('div',document.body);p.id='tfHearts';p.setAttribute('aria-hidden','true');for(let i=0;i<24;i++){let h=elem('span',p,i%4?'♥':'💗');h.style.left=i*43%99+'%';h.style.fontSize=13+i%15+'px';h.style.animationDuration=7+i%8+'s';h.style.animationDelay=-i*.7+'s'}}
@@ -209,7 +212,7 @@ const oldWorld=showWorld;showWorld=function(){stop();oldWorld();refresh(true)};
 const oldSwitch=switchEstateMap;switchEstateMap=function(side){oldSwitch(side);refresh(true)};
 function refresh(force){
  const s=season();
- view.textContent='Дата: '+new Date(now()).toLocaleString('ru-RU',{timeZone:'Europe/Samara'})+' • '+(s==='winter'?'🎄 '+format(NY_END-now()):s==='love'?'💗 '+format(LOVE_END-now()):'🌱 обычный вид');
+ // Preview status is displayed inside the developer panel, not as a floating window.
  if(force||mode!==s){mode=s;if(s==='love'){document.body.classList.add('tfValentine');hearts();cupid()}else cleanup();window.tankFarmRefreshHoliday?.();if(farmPage==='День всех влюблённых'&&s!=='love'){stop();renderFarm()}}
  if(s==='love'){document.body.classList.add('tfValentine');cupid()}
 }
