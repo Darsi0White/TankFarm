@@ -69,6 +69,52 @@ function rewardGame(type){
  const st=stageState();if(!st.games.includes(type)||st.done[type])return;
  st.done[type]=true;finalize();save();renderFarm();
 }
+// Staging-only holiday preview tools. Require the existing unsaved developer sandbox.
+function holidayPreviewAllowed(){
+ return window.__TANKFARM_DEV_ALLOWED__===true&&
+  location.hostname==='tankfarm-staging.cvote3.workers.dev'&&!!devSnapshot;
+}
+function previewCompleteTask(index){
+ if(!holidayPreviewAllowed()||!active()||storage().completed)return false;
+ const task=stageState().tasks[index];
+ if(!task||task.claimed)return false;
+ task.claimed=true;
+ finalize();eventTab='tasks';save();renderFarm();treeOnMap();
+ return true;
+}
+function previewCompleteGame(kind){
+ if(!holidayPreviewAllowed()||!active()||storage().completed)return false;
+ const stage=stageState();
+ if(!stage.games.includes(kind)||stage.done[kind])return false;
+ stage.done[kind]=true;
+ finalize();eventTab='tasks';save();renderFarm();treeOnMap();
+ return true;
+}
+function previewFinishStage(){
+ if(!holidayPreviewAllowed()||!active()||storage().completed)return false;
+ const stage=stageState();
+ stage.tasks.forEach(task=>task.claimed=true);
+ stage.games.forEach(kind=>{stage.done[kind]=true});
+ finalize();eventTab='tasks';save();renderFarm();treeOnMap();
+ return true;
+}
+function previewResetEvent(){
+ if(!holidayPreviewAllowed())return false;
+ farm.newYear2027={level:1,stages:{},productTotals:{},completed:false,medal:false};
+ eventTab='tasks';save();renderFarm();treeOnMap();
+ return true;
+}
+if(window.__TANKFARM_DEV_ALLOWED__===true&&
+ location.hostname==='tankfarm-staging.cvote3.workers.dev'){
+ window.tankFarmHolidayPreview={
+  completeTask:previewCompleteTask,
+  completeGame:previewCompleteGame,
+  completeLevel:previewFinishStage,
+  reset:previewResetEvent,
+  status:()=>({level:storage().level,completed:!!storage().completed,
+   medal:!!storage().medal,sandbox:holidayPreviewAllowed()})
+ };
+}
 function ornamentCount(){return Object.values(storage().stages||{}).reduce((n,st)=>n+(st.tasks||[]).filter(t=>t.claimed).length+Object.values(st.done||{}).filter(Boolean).length,0)}
 function ornamentSvg(level,complete){
  const count=complete?40:Math.ceil(ornamentCount()*40/88);
@@ -96,6 +142,12 @@ function showTaskSection(container){
  if(event.completed){h('h3','🏆 Все 20 уровней пройдены!',container);h('p','Получены медаль «Новый год 2027» и постоянный бонус +1% к заработку монет.',container);return}
  const st=stageState(),levelNumber=event.level;
  h('p','Уровень '+levelNumber+' из 20. Выполняй доступные тебе задания и получай украшения.',container);
+ if(holidayPreviewAllowed()){
+  const wrap=h('div',undefined,container,'nyPreviewActions');
+  h('p','🛠 Песочница: тестовые задания не расходуют ресурсы и не сохраняются в аккаунте.',wrap);
+  const next=click(wrap,'✅ Выполнить все задания и перейти к следующему уровню',()=>previewFinishStage());
+  next.className='nyPreviewButton';
+ }
  st.tasks.forEach((t,i)=>{
   const card=h('article',undefined,container,'nyQuest');
   const current=Math.min(t.goal,currentProgress(t));
@@ -104,6 +156,10 @@ function showTaskSection(container){
   const bar=h('progress',undefined,card);bar.max=t.goal;bar.value=current;
   const b=click(card,t.claimed?'✓ Украшение получено':'Получить украшение',()=>rewardTask(t));
   b.disabled=t.claimed||current<t.goal;
+  if(holidayPreviewAllowed()&&!t.claimed){
+   const test=click(card,'🛠 Выполнить задание (тест)',()=>previewCompleteTask(i));
+   test.className='nyPreviewButton';
+  }
  });
  if(!st.games.length)h('p','На втором уровне ёлки откроются мини-игры: филворды и запоминание последовательности.',container);
  for(const game of st.games){
@@ -111,7 +167,13 @@ function showTaskSection(container){
   const card=h('article',undefined,container,'nyQuest');
   h('b',names[game],card);
   if(st.done[game])h('p','✓ Мини-игра пройдена, украшение получено',card);
-  else click(card,'Играть',()=>{eventTab=game;renderFarm()});
+  else {
+   click(card,'Играть',()=>{eventTab=game;renderFarm()});
+   if(holidayPreviewAllowed()){
+    const test=click(card,'🛠 Пройти мини-игру (тест)',()=>previewCompleteGame(game));
+    test.className='nyPreviewButton';
+   }
+  }
  }
 }
 function seeded(seed){let n=seed|0;return ()=>{n=(n*1664525+1013904223)|0;return (n>>>0)/4294967296}}
@@ -306,7 +368,7 @@ const css=h('style',undefined,document.head);css.textContent=`
 .nyWinter #estateMap .mapzone{filter:saturate(.6)}
 .nyWinter #estateExpansionSvg>rect:first-of-type{fill:#e9f4f9}
 .nyWinter #estateExpansionSvg{filter:saturate(.65) brightness(1.13)}
-.nyPageNavigation{padding:6px 0 12px}.nyPageNavigation button{border:1px solid #8da78f;background:#304536;border-radius:8px;padding:10px 14px}.nyEvent,.nyProfile{padding:15px;margin-top:12px;background:#1c3025;border:1px solid #6f9576;border-radius:12px}
+.nyPageNavigation{padding:6px 0 12px}.nyPageNavigation button{border:1px solid #8da78f;background:#304536;border-radius:8px;padding:10px 14px}.nyPreviewActions{border:1px dashed #e2ba6e;border-radius:10px;padding:12px;margin:12px 0;background:#3c3020}.nyPreviewActions p{margin:0 0 9px}.nyPreviewButton{margin:6px 6px 3px 0;background:#855c24!important;border:1px solid #e8b665!important;color:#fff4d8!important}.nyEvent,.nyProfile{padding:15px;margin-top:12px;background:#1c3025;border:1px solid #6f9576;border-radius:12px}
 .nyEventTop{display:flex;flex-wrap:wrap;gap:12px}.nyTreePreview{width:min(300px,100%);flex:none}.nyTreePreview svg{width:100%;height:auto}.nyEventTop>div:last-child{flex:1;min-width:180px}
 .nyQuest{padding:12px;border:1px solid #6b8867;border-radius:10px;margin:10px 0;background:#243829}
 .nyQuest progress{display:block;width:100%;margin:7px 0}.nyQuest p{margin:8px 0}
