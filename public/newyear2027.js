@@ -20,7 +20,7 @@ function sourceValue(task){
 function options(){
  const l=level();
  const available=crops.filter((name,i)=>cropInfo(i).unlock<=l);
- const opts=available.map(name=>({kind:'crop',name,label:'Собрать '+name.toLowerCase()}));
+ const opts=available.map(name=>({kind:'crop',name,label:'Собрать: '+name}));
  if(l>=50&&(farm.trees||[]).some(Boolean)){
   opts.push(...trees.filter((name,i)=>treeInfo(i).unlock<=l&&(farm.trees||[]).some(t=>t&&t.i===i))
    .map(name=>({kind:'tree',name,label:'Собрать плоды: '+name})));
@@ -37,8 +37,11 @@ function options(){
 }
 function makeStage(n){
  const opts=options(),wheat=opts.find(o=>o.kind==='crop'&&o.name==='Пшеница')||opts[0],carrot=opts.find(o=>o.kind==='crop'&&o.name==='Морковь');
- const chosen=n===1?[wheat,carrot||{kind:'crop',name:'*',label:'Собрать любые культуры'}]:
- [opts[(n*3)%opts.length]||wheat,opts[(n*7+1)%opts.length]||wheat];
+ const first=opts[(n*3)%opts.length]||wheat;
+ const second=opts.find((o,i)=>i>=(n*7+1)%opts.length&&(o.kind!==first.kind||o.name!==first.name))||
+ opts.find(o=>o.kind!==first.kind||o.name!==first.name)||
+ {kind:'crop',name:'*',label:'Собрать любые культуры'};
+ const chosen=n===1?[wheat,carrot||{kind:'crop',name:'*',label:'Собрать любые культуры'}]:[first,second];
  // Level 1 remains friendly to new players; later requirements rise gradually.
  const tasks=chosen.map((o,i)=>({kind:o.kind,name:o.name,label:o.label,goal:n===1?(o.name==='*'?200:100):Math.round((70+n*35)*(o.kind==='product'?.65:1))+(i*10),base:sourceValue(o),claimed:false}));
  const games=n===1?[]:n<5?['word','simon']:n<8?['word','pairs']:n<12?['simon','math']:n<16?['pairs','math']:['word','simon','pairs','math'];
@@ -69,12 +72,13 @@ function rewardGame(type){
 function ornamentCount(){return Object.values(storage().stages||{}).reduce((n,st)=>n+(st.tasks||[]).filter(t=>t.claimed).length+Object.values(st.done||{}).filter(Boolean).length,0)}
 function ornamentSvg(level,complete){
  const count=complete?40:Math.ceil(ornamentCount()*40/88);
+ const ribbonEarned=complete||Object.values(storage().stages||{}).some(st=>st.done?.simon);
  let out='<ellipse cx="145" cy="277" rx="118" ry="15" fill="#223f39" opacity=".8"/><path d="M142 245V284" stroke="#805139" stroke-width="18"/>';
  for(let i=0;i<5;i++){
   const y=30+i*46,half=38+i*16;
   out+='<path d="M142 '+y+' L'+(142-half)+' '+(y+66)+' Q142 '+(y+50)+' '+(142+half)+' '+(y+66)+'Z" fill="'+['#2a6545','#2f794d','#277044','#3c8a55','#235d42'][i]+'" stroke="#144b39" stroke-width="3"/>';
  }
- out+='<path d="M84 160Q140 182 199 160" stroke="#ffd368" stroke-width="5" fill="none" opacity="'+(count>=4?1:0)+'"/>';
+ out+='<path d="M84 160Q140 182 199 160" stroke="#ffd368" stroke-width="5" fill="none" opacity="'+(ribbonEarned?1:0)+'"/>';
  out+='<path d="M60 212Q145 232 224 206" stroke="#d9514d" stroke-width="6" fill="none" opacity="'+(count>=9?1:0)+'"/>';
  for(let i=0;i<Math.min(40,count);i++){
   const row=i%5,y=76+row*34,spread=24+row*14, x=142+Math.sin(i*2.7)*spread;
@@ -216,9 +220,16 @@ function profilePanel(parent){
   tabs.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));
   if(tab==='medals'){
    h('h3','🏅 Медали и достижения',achievements);
-   if(storage().medal){h('div','🎄 🏅 Новый год 2027 — ёлка с золотой звездой',achievements,'nyMedal')}
+   if(storage().medal){
+    const medal=h('div',undefined,achievements,'nyMedal');
+    medal.innerHTML='<svg viewBox="0 0 90 90" width="70" height="70" role="img" aria-label="Медаль с новогодней ёлкой"><circle cx="45" cy="45" r="39" fill="#c89f38" stroke="#ffe2a1" stroke-width="6"/><path d="M45 12L27 43H35L19 64H71L55 43H63Z" fill="#286a43"/><rect x="41" y="64" width="8" height="12" fill="#865338"/><path d="M45 14l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1Z" fill="#ffe26b"/></svg>';
+    h('b','Новый год 2027 — ёлка с золотой звездой',medal);
+   }
    else h('p','🎄 Новый год 2027 — медаль за завершение 20 уровней новогодней ёлки (ещё не получена).',achievements);
-   h('p','Достижения в боях: '+(farm.totals?.medals||0),achievements);
+   h('p','Боёв сыграно: '+Math.floor(farm.totals?.battles||0),achievements);
+   h('p','Боевых медалей: '+Math.floor(farm.totals?.medals||0),achievements);
+   h('p','Урожая собрано: '+totalCrops(),achievements);
+   h('p','Рыбак поймал: '+Math.floor(farm.fishermanCaught||0)+' рыб',achievements);
   }else{
    h('h3','✨ Постоянные бонусы',achievements);
    if(storage().medal){
@@ -306,7 +317,10 @@ const css=h('style',undefined,document.head);css.textContent=`
 const previousShowWorld=showWorld;showWorld=function(){previousShowWorld();seasonOverlay();treeOnMap()};
 const previousSwitchEstateMap=switchEstateMap;switchEstateMap=function(side){previousSwitchEstateMap(side);seasonOverlay();treeOnMap()};
 const previousRenderFarm=renderFarm;renderFarm=function(){previousRenderFarm();
- if(active()&&farmPage==='Новогодний ивент')eventPanel($id('farm'));
+ if(farmPage==='Новогодний ивент'){
+  if(active())eventPanel($id('farm'));
+  else h('p','Новогодний ивент завершился 10 января 2027 года. Медаль и бонус остаются у получивших их игроков.',$id('farm'));
+ }
  if(farmPage==='Профиль')profilePanel($id('farm'));
 };
 const previousHUD=updateHUD;updateHUD=function(){previousHUD();const display=$id('hudLevel');if(display)display.textContent=(playerNickname||farm.nick||'Игрок')+' • уровень '+level()};
