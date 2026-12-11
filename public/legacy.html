@@ -68,6 +68,79 @@ $('replays').onchange=async e=>{await importReplays(e.target.files);target=null;
 /* Additional per-battle source: locally exported result records.
    This does not claim that public Lesta API provides per-battle credits. An
    installed in-game exporter must explicitly write these files. */
+
+/* Translate WotStat's actual battle-result event to TankFarm's normalized record.
+   Do not guess missing credits, consumable costs, XP, damage or identity. */
+function normalizeWotstatResult(raw,filename){
+ const payload=raw?.kind==='wotstat-data-provider-event'?raw.value:raw;
+ const candidates=[];
+ function visit(x,depth){
+  if(depth>4||!x||typeof x!=='object')return;
+  candidates.push(x);
+  if(Array.isArray(x)){for(const child of x.slice(0,4))visit(child,depth+1);return}
+  for(const key of ['result','battleResult','data','value','statistics','results','battle','common','personal','player','details','vehicle','economics','credits'])if(x[key]&&typeof x[key]==='object')visit(x[key],depth+1);
+ }
+ visit(payload,0);
+ const pick=(obj,keys)=>{
+  if(!obj||typeof obj!=='object')return undefined;
+  for(const key of keys)if(obj[key]!==undefined&&obj[key]!==null)return obj[key];
+ };
+ const from=(keys)=>{for(const obj of candidates){const v=pick(obj,keys);if(v!==undefined&&typeof v!=='object')return v}};
+ const integer=v=>{
+  if(typeof v!=='number'&&typeof v!=='string')return null;
+  if(typeof v==='string'&&!/^-?\d+$/.test(v.trim()))return null;
+  const n=Number(v);return Number.isSafeInteger(n)?n:null;
+ };
+ const owner=String(from(['playerName','playerNickname','nickName','nickname','playerNick'])||'').trim();
+ const nickname=String(boundTankNickname||'').trim();
+ if(!nickname)throw Error('Сначала закрепите никнейм в TankFarm');
+ // Player identity from WotStat connection is checked by the bridge if the event omits it.
+ if(owner&&owner.toLowerCase()!==nickname.toLowerCase())throw Error('Никнейм результата не совпадает с закреплённым');
+ const vehicle=String(from(['playerVehicle','vehicleName','vehicleKey','vehicleType','vehicleDescriptor'])||'').trim();
+ const dateTime=String(from(['dateTime','battleDateTime','battleTime','startTime'])||'').trim();
+ const replayFile=String(from(['replayFile','replayFilename','replayName'])||'').trim();
+ const arenaId=String(from(['arenaUniqueID','arenaUniqueId','arenaID','arenaId','battleId'])||'').trim();
+ const xp=integer(from(['xp','baseXP','baseXp','earnedXP','earnedXp']));
+ const damage=integer(from(['damageDealt','damage','damageDone','damageCaused']));
+ let net=integer(from(['net','netCredits','netSilver','creditsNet','creditsAfterExpenses']));
+ if(net===null){
+  const gross=integer(from(['credits','earnedCredits','creditsEarned']));
+  // Cost fields must all be present; zero is a valid explicit cost.
+  const repair=integer(from(['repairCost','autoRepairCost']));
+  const ammoRaw=from(['ammoCost','ammunitionCost','autoLoadCost']);
+  const ammo=integer(Array.isArray(ammoRaw)?ammoRaw[0]:ammoRaw);
+  const consumablesRaw=from(['consumablesCost','equipmentCost','autoEquipCost']);
+  const consumables=integer(Array.isArray(consumablesRaw)?consumablesRaw[0]:consumablesRaw);
+  const boosterRaw=from(['boostersCost','autoEquipBoostersCost']);
+  const boosters=boosterRaw===undefined?0:integer(Array.isArray(boosterRaw)?boosterRaw[0]:boosterRaw);
+  if([gross,repair,ammo,consumables,boosters].every(Number.isSafeInteger))net=gross-repair-ammo-consumables-boosters;
+ }
+ const missing=[];
+ if(!/^[a-z0-9_-]{3,110}$/i.test(vehicle))missing.push('код танка');
+ if(!dateTime)missing.push('дата/время боя');
+ if(!arenaId&&!replayFile)missing.push('идентификатор боя или имя реплея');
+ if(net===null)missing.push('чистое серебро/расходы');
+ if(xp===null||xp<0)missing.push('боевой опыт');
+ if(damage===null||damage<0)missing.push('нанесённый урон');
+ if(missing.length)throw Error('WotStat: не удалось определить '+missing.join(', ')+'. Нужен диагностический JSON одного боя.');
+ if(Math.abs(net)>1e8||xp>1e7||damage>1e7)throw Error('Результат WotStat содержит показатели вне допустимого диапазона');
+ const date=replayBattleDate(dateTime,replayFile);
+ if(!date)throw Error('Не распознана дата боя WotStat');
+ // Prefer replay's identity if available so replay and WotStat share one deduplication key.
+ const identity=replayFile&&/\.mtreplay$/i.test(replayFile)?vehicle+'|'+dateTime+'|'+replayFile:
+  'wotstat:'+nickname.toLowerCase()+':'+arenaId;
+ return {ownerName:nickname,vehicle,battleDate:date,net,xp,damage,id:identity,map:String(from(['mapDisplayName','mapName'])||''),
+  medals:[],source:'wotstat',sourceFile:filename||'WotStat Data Provider',arenaId};
+}
+function acceptWotstatResult(payload){
+ if(devSnapshot)throw Error('Выйди из песочницы разработчика, чтобы записать настоящий бой');
+ const r=normalizeWotstatResult(payload,'WotStat Data Provider');
+ if(r.battleDate<replaySince)return {status:'old'};
+ if(!storeExternalBattleResult(r))return {status:'duplicate'};
+ save();render();if(!$('farm').hidden)renderFarm();
+ return {status:'added',vehicle:r.vehicle,net:r.net,xp:r.xp,damage:r.damage};
+}
+window.tankFarmReceiveWotstatResult=acceptWotstatResult;
 function parseExternalBattleResult(entry,filename){
  if(!entry||typeof entry!=='object'||Array.isArray(entry))throw Error('Неверная запись итогов');
  if(entry.format!=='tankfarm-battle-result-v1')throw Error('Неизвестный формат. Требуется tankfarm-battle-result-v1');
@@ -113,7 +186,7 @@ async function importBattleResultFiles(files,automatic=false){
    const entries=Array.isArray(raw)?raw:raw?.results&&Array.isArray(raw.results)?raw.results:[raw];
    if(entries.length>200)throw Error('Слишком много записей в одном файле');
    for(const entry of entries){
-    const r=parseExternalBattleResult(entry,file.name);
+    const r=entry?.kind==='wotstat-data-provider-event'?normalizeWotstatResult(entry,file.name):parseExternalBattleResult(entry,file.name);
     if(r.battleDate<replaySince){duplicates++;continue}
     if(storeExternalBattleResult(r))added++;else duplicates++;
    }
