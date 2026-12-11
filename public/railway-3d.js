@@ -94,13 +94,48 @@ function locomotive(group,t,wheels,smoke){
   }
   makeWheels(loco,0,6,.49,wheels);
  }
- // Continuous decorative upgrades & per-model 3D geometry variations.
+ // Five unmistakable cosmetic generations, with a visible addition at EVERY level.
+ // 1-4: workshop trim; 5-8: engineered body kit; 9-12: upgraded roof,
+ // 13-16: luxury chrome and lighting; 17-20: prestige armoured/exhibition finish.
+ const phase=Math.floor((upgrade-1)/4),paintStage=[
+  material('#705a40',.22,.7),material('#8b957f',.4,.48),
+  material('#b1c7d0',.7,.3),material('#d4aa62',.72,.23),
+  material('#e5d6bb',.85,.14)
+ ][phase];
+ for(let side of [-1,1]){
+  const z=side*1.38;
+  // A different physical piece is added at each individual upgrade.
+  for(let n=2;n<=upgrade;n++){
+   const ix=(n-2)%5,row=Math.floor((n-2)/5);
+   const accent= n>=17?gold:n>=13?paintStage:n>=9?steel:n>=5?paintStage:wood;
+   const bx=-3.9+ix*1.78;
+   if(row===0){
+    box(loco,bx,2.1,z,.9,.16,.12,accent);
+    box(loco,bx,2.36,z,.48,.21,.15,dark);
+   }else if(row===1){
+    box(loco,bx,3.8,z,.85,.25,.23,accent);
+    box(loco,bx,3.99,z,.47,.13,.29,steel);
+   }else if(row===2){
+    box(loco,bx,4.36,side*.9,.92,.19,.3,accent);
+    box(loco,bx,4.65,side*.9,.08,.51,.08,steel);
+   }else{
+    box(loco,bx,3.03,z,.93,.35,.19,accent);
+    sphere(loco,bx,3.03,z+side*.13,.17,material(n>=17?'#ffe9a5':'#c6ebf7',.18,.2));
+   }
+  }
+  if(upgrade>=5){box(loco,0,1.92,z,8.6,.18,.2,steel);box(loco,0,2.18,z,7.3,.085,.24,gold)}
+  if(upgrade>=9){box(loco,0,4.68,side*.95,7.5,.3,.22,paintStage);for(let x of [-3,-1,1,3])box(loco,x,4.89,side*.95,.18,.14,.3,dark)}
+  if(upgrade>=13){box(loco,0,2.52,z,9.2,.15,.13,gold);for(let x of [-3.6,3.6])sphere(loco,x,2.85,z+side*.1,.26,material('#fff3bc',.1,.2))}
+  if(upgrade>=17){box(loco,0,4.98,side*.86,7.8,.12,.19,gold);box(loco,-4.45,2.78,z,.35,1.17,.23,paintStage)}
+ }
+ if(upgrade>=5){box(loco,-4.85,1.9,0,.3,.65,2.7,steel)}
+ if(upgrade>=9){box(loco,2.6,5.02,0,3.4,.25,1.9,dark);for(let i=0;i<4;i++)box(loco,1.4+i*.8,5.22,0,.25,.21,1.3,steel)}
+ if(upgrade>=13){for(let z of [-1,1])sphere(loco,-5.0,3.12,z,.23,material('#fff0ad',.1,.15))}
+ if(upgrade>=17){box(loco,-5.12,2.02,0,.4,.7,2.7,gold);box(loco,3.7,5.23,0,1.65,.23,1.3,gold)}
  for(let i=0;i<variant;i++){
   const x=-2.9+i*.7;
-  box(loco,x,2.07,-1.25,.25,.13,.08,gold);
+  box(loco,x,1.99,-1.31,.25,.15,.12,paintStage);
  }
- if(upgrade>=5)box(loco,0,2.1,1.27,5,.08,.08,gold);
- if(upgrade>=10)box(loco,0,2.1,-1.27,5,.08,.08,gold);
  sphere(loco,-5.35,2.85,0,.26,material('#fff3c4',.1,.2));
  const beam=new THREE.PointLight('#ffe3a2',type==='steam'?8:4,13);beam.position.set(-5.4,2.85,0);loco.add(beam);
  loco.scale.set(size,size,size);
@@ -108,14 +143,92 @@ function locomotive(group,t,wheels,smoke){
 }
 function wagon(parent,w,index,wheels){
  const body=new THREE.Group();parent.add(body);
- const x=8.5+index*5.45;body.position.x=x;
- let colors=['#8c6750','#587986','#788761','#a39b85','#806779','#78958a'];
- const paint=material(colors[index%colors.length],.38,.55);
- box(body,0,1.25,0,4.8,.4,2,dark);
- box(body,0,2.5,0,4.35,2.0,2.25,paint);
- box(body,0,3.55,0,4.5,.18,2.32,steel);
- for(let side of [-1.13,1.13])for(let i=0;i<4;i++)box(body,-1.5+i,2.5,side,.12,1.4,.05,dark);
- box(body,-2.57,1.2,0,.5,.13,.35,steel);
+ body.position.x=8.5+index*5.45;
+ const id=w?.id||'box',lv=Math.max(1,Math.min(20,Math.floor(Number(w?.level)||1))),tier=Math.floor((lv-1)/4);
+ const colors={box:'#b17d4d',open:'#76878d',tank:'#b5b2a1',grain:'#ddbd72',flat:'#71856a',
+  container:'#6e9aaf',cold:'#e6e5d7',wood:'#ad8355',animal:'#b17c6c',mail:'#ba6666',
+  pass:'#628d9e',platz:'#789e6a',coupe:'#a58ab4',lux:'#c9ac70',restaurant:'#b36868'};
+ const paint=material(colors[id]||'#888888',.3+tier*.11,Math.max(.18,.63-tier*.08));
+ const trim=[wood,steel,material('#8fc6bd',.65,.32),gold,material('#ffe0a6',.82,.16)][tier];
+ box(body,0,1.28,0,4.82,.32,2.12,dark);
+ box(body,0,1.51,0,4.7,.14,2.15,steel);
+ // A different silhouette and cargo structure for every wagon class.
+ if(id==='box'||id==='mail'||id==='cold'){
+  box(body,0,2.55,0,4.34,2,2.28,paint);
+  box(body,0,3.68,0,4.5,.16,2.48,trim);
+  for(let z of [-1.17,1.17]){
+   for(let x=-1.55;x<2;x+=.78)box(body,x,2.5,z,.08,1.66,.08,id==='cold'?steel:dark);
+   if(id==='mail'){box(body,-.45,2.72,z,.78,.6,.1,glass);box(body,.8,2.72,z,.78,.6,.1,glass)}
+   if(id==='cold'){box(body,0,2.95,z,3.3,.14,.13,material('#bed5e2',.2,.5))}
+  }
+  if(id==='cold'){box(body,1.45,3.96,0,1.2,.42,1.8,steel);box(body,1.9,3.75,0,.35,.5,1.9,dark)}
+ }else if(id==='open'){
+  box(body,0,2.1,0,4.32,.93,2.28,paint);
+  for(let x=-2.1;x<=2.1;x+=.7)for(let z of [-1.2,1.2])box(body,x,2.54,z,.14,.95,.15,trim);
+  for(let i=0;i<6;i++)sphere(body,-1.65+i*.62,2.55,0,.45,material('#484f53',.03,.96));
+ }else if(id==='tank'){
+  const barrel=cyl(body,0,2.72,0,1.05,4.2,paint,26,'x');barrel.rotation.z=Math.PI/2;
+  for(let x of [-1.6,-.6,.6,1.6]){let ring=cyl(body,x,2.72,0,1.09,.12,trim,26,'x');ring.rotation.z=Math.PI/2}
+  box(body,0,3.85,0,1.1,.23,.7,dark);box(body,0,4.09,0,.65,.16,.65,steel);
+  for(let x of [-1.2,1.2])box(body,x,1.95,0,.15,.72,2.2,steel);
+ }else if(id==='grain'){
+  box(body,0,2.62,0,4.3,2.05,2.08,paint);
+  for(let i=0;i<3;i++){const hopper=cyl(body,-1.35+i*1.35,1.47,0,.55,.92,paint,4);hopper.rotation.z=Math.PI/4}
+  box(body,0,3.77,0,4.5,.13,2.15,trim);
+  for(let x of [-1.6,0,1.6])box(body,x,3.93,0,.61,.17,1.7,dark);
+ }else if(id==='flat'||id==='container'||id==='wood'){
+  box(body,0,1.94,0,4.42,.26,2.16,paint);
+  for(let x of [-2,2])box(body,x,2.1,0,.16,.21,2.2,trim);
+  if(id==='flat'){
+   const machine=box(body,-.35,2.68,0,2.4,1.1,1.32,material('#778578',.4,.52));
+   for(let x of [-1.4,.8])cyl(body,x,2.09,0,.39,1.35,dark,12,'z');
+   box(body,1.28,2.32,0,.55,.58,1.2,gold);
+  }
+  if(id==='container'){
+   for(let i=0;i<2;i++){
+    const x=-1.05+i*2.15;
+    box(body,x,2.95,0,2.06,1.85,2.03,material(i?'#a05a48':'#567f95',.48,.53));
+    for(let j=0;j<7;j++)for(let z of [-1.04,1.04])box(body,x-.84+j*.28,2.94,z,.065,1.68,.06,steel);
+   }
+  }
+  if(id==='wood'){
+   for(let x of [-1.95,1.95])for(let z of [-1.03,1.03])box(body,x,2.82,z,.15,1.48,.17,steel);
+   for(let i=0;i<5;i++){const timber=cyl(body,0,2.35+i*.3,(i%2?-.4:.4),.26,4.1,wood,12,'x');timber.rotation.z=Math.PI/2}
+  }
+ }else if(id==='animal'){
+  box(body,0,2.52,0,4.4,1.92,2.26,paint);box(body,0,3.59,0,4.47,.15,2.34,trim);
+  for(let z of [-1.19,1.19])for(let x=-1.86;x<2;x+=.31)box(body,x,2.55,z,.12,1.67,.08,dark);
+  for(let i=0;i<3;i++)sphere(body,-1.1+i,2.14,0,.38,material('#bda58c',.06,.92));
+ }else if(['pass','platz','coupe','lux','restaurant'].includes(id)){
+  box(body,0,2.62,0,4.48,2.18,2.34,paint);
+  box(body,0,3.79,0,4.52,.23,2.38,id==='lux'?gold:trim);
+  const number=id==='restaurant'?3:id==='lux'?3:id==='coupe'?4:id==='platz'?6:7;
+  for(let z of [-1.21,1.21])for(let i=0;i<number;i++){
+   const x=-1.79+i*(3.58/Math.max(1,number-1));
+   box(body,x,2.91,z,.37,id==='lux'?.78:.54,.07,glass);
+   box(body,x,3.28,z,.48,.08,.085,trim);
+  }
+  for(let z of [-1.23,1.23]){
+   if(id==='restaurant'){box(body,0,2.1,z,2.7,.2,.08,gold);for(let i=0;i<3;i++)box(body,-1.05+i,2.37,z,.28,.26,.1,material('#f6d4a0',.1,.2))}
+   if(id==='lux'){for(let x of [-1.2,1.2])box(body,x,2.18,z,.7,.15,.1,gold)}
+   if(id==='platz')for(let x of [-1.5,-.5,.5,1.5])box(body,x,2.15,z,.17,.28,.1,dark);
+  }
+ }
+ // Locomotive and wagon upgrades must be visible from the side.
+ // Each level adds at least one separate physical trim element.
+ for(let n=2;n<=lv;n++){
+  const section=(n-2)%9,band=Math.floor((n-2)/9);
+  for(let side of [-1,1]){
+   const z=side*1.26+(band*.03);
+   const accent=n>=17?gold:n>=13?trim:n>=9?steel:n>=5?trim:wood;
+   box(body,-1.95+section*.46,2.04+band*.78,z,.24,.14+.03*band,.12,accent);
+  }
+ }
+ if(lv>=5)for(let z of [-1.3,1.3])box(body,0,1.84,z,4.56,.16,.14,steel);
+ if(lv>=9){box(body,0,4.07,0,4.4,.2,.25,trim);for(let x of [-1.5,0,1.5])sphere(body,x,4.16,0,.13,gold)}
+ if(lv>=13)for(let z of [-1.35,1.35]){box(body,0,2.19,z,4.2,.18,.15,gold);sphere(body,-2.16,2.1,z,.16,material('#ffebb2',.07,.2))}
+ if(lv>=17){for(let z of [-1.38,1.38])box(body,0,3.2,z,4.4,.1,.09,gold);box(body,0,4.4,0,2.8,.17,.65,trim)}
+ box(body,-2.55,1.26,0,.65,.2,.4,steel);
  makeWheels(body,0,2,.48,wheels);
  return body;
 }
