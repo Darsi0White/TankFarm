@@ -48,7 +48,7 @@ function disposeRail3D(){rail3DRequest++;try{rail3DInstance?.dispose()}catch(e){
 function showRail3D(container,t,stationLevel){
  const request=++rail3DRequest;
  const loading=h('p',container,'Загружается 3D-сцена…','rail3DNotice');
- const load=rail3DImport??=(import('/railway-3d.js?v=20261211-3d1'));
+ const load=rail3DImport??=(import('/railway-3d.js?v=20261211-wagons2'));
  load.then(module=>{
   if(request!==rail3DRequest||!container.isConnected||!screen||screen.hidden)return;
   try{rail3DInstance=module.mount(container,t,{stationLevel})}
