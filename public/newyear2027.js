@@ -165,9 +165,24 @@ function ornamentSvg(level,complete){
  }
  out+='<path d="M84 160Q140 182 199 160" stroke="#ffd368" stroke-width="5" fill="none" opacity="'+(ribbonEarned?1:0)+'"/>';
  out+='<path d="M60 212Q145 232 224 206" stroke="#d9514d" stroke-width="6" fill="none" opacity="'+(count>=9?1:0)+'"/>';
+ // 40 fixed, non-overlapping ornament sockets arranged evenly across five tiers.
+ // Slots are filled center-out and round-robin so early levels decorate the whole tree.
+ const socketRows=[
+  {y:76,half:27,slots:4},
+  {y:110,half:41,slots:6},
+  {y:144,half:55,slots:8},
+  {y:178,half:70,slots:10},
+  {y:212,half:86,slots:12}
+ ];
+ const rows=socketRows.map(row=>Array.from({length:row.slots},(_,i)=>({
+   x:142-row.half+(2*row.half)*(i+.5)/row.slots,
+   y:row.y+(i%2===0?-2:2)
+ })).sort((a,b)=>Math.abs(a.x-142)-Math.abs(b.x-142)));
+ const sockets=[];
+ for(let col=0;col<12;col++)for(const row of rows)if(row[col])sockets.push(row[col]);
  for(let i=0;i<Math.min(40,count);i++){
-  const row=i%5,y=76+row*34,spread=24+row*14, x=142+Math.sin(i*2.7)*spread;
-  out+='<circle cx="'+x.toFixed(1)+'" cy="'+(y+(i%3)*3)+'" r="'+(4+(i%3))+'" fill="'+['#f5c644','#da4d4d','#8fd7ef','#e5b9ef'][i%4]+'" stroke="#fff4cc" stroke-width="1"/>';
+  const {x,y}=sockets[i];
+  out+='<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="4.6" fill="'+['#f5c644','#da4d4d','#8fd7ef','#e5b9ef'][i%4]+'" stroke="#fff4cc" stroke-width="1"/>';
  }
  if(complete){
   out+='<path d="M142 13L150 31L170 33L155 47L159 66L142 57L125 66L129 47L114 33L134 31Z" fill="#ffe36e" stroke="#fff8b6" stroke-width="3"/>';
@@ -450,7 +465,7 @@ function eventPanel(parent){
  h('span','⏳ До конца новогоднего ивента: ',timer);
  const clock=h('strong',holidayTimeLeft(),timer);clock.id='nyHolidayCountdown';
  h('h3',event.completed?'✨ Ёлка наряжена!':'Уровень ёлки '+shown+' / 20',info);
- h('p','Украшения добавляются по мере выполнения заданий. На 20-м уровне появятся звезда и подарки.',info);
+
  if(event.completed)h('p','🏅 Медаль «Новый год '+eventYear()+'» • постоянный бонус +1% монет',info);
  const tabs=h('div',undefined,a,'nyTabs');
  for(const [id,title] of [['tasks','Задания'],['word','Филворды'],['simon','Последовательность'],['pairs','Пары'],['math','Снежный шифр']]){
@@ -510,7 +525,7 @@ function profilePanel(parent){
     awardBadge(medalsGrid,'love',year,'День всех влюблённых '+year,
      'Пройти 50 уровней Купидона, попадая по сердечкам во время события 14 февраля.',
      'Награда: медаль «Стрелок Купидона» и +1 процентный пункт к шансу победы в колодце (не суммируется ежегодно).');
-   if(!medalsGrid.children.length)h('p','Пока нет полученных медалей. Они появятся после праздничных событий.',medalsGrid);
+
    h('p','Боёв сыграно: '+Math.floor(farm.totals?.battles||0),achievements);
    h('p','Урожая собрано: '+totalCrops(),achievements);
    if(zoneOpen('Рыбак'))
