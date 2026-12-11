@@ -463,7 +463,6 @@ function profilePanel(parent){
     medal.innerHTML='<svg viewBox="0 0 90 90" width="70" height="70" role="img" aria-label="Медаль с новогодней ёлкой"><circle cx="45" cy="45" r="39" fill="#c89f38" stroke="#ffe2a1" stroke-width="6"/><path d="M45 12L27 43H35L19 64H71L55 43H63Z" fill="#286a43"/><rect x="41" y="64" width="8" height="12" fill="#865338"/><path d="M45 14l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1Z" fill="#ffe26b"/></svg>';
     h('b','Новый год 2027 — ёлка с золотой звездой',medal);
    }
-   else h('p','🎄 Новый год 2027 — медаль за завершение 20 уровней новогодней ёлки (ещё не получена).',achievements);
    h('p','Боёв сыграно: '+Math.floor(farm.totals?.battles||0),achievements);
    h('p','Урожая собрано: '+totalCrops(),achievements);
    if(zoneOpen('Рыбак'))
@@ -473,7 +472,7 @@ function profilePanel(parent){
    if(storage().medal){
     h('div','🎄 Новый год 2027 — бонус к зарабатываемым монетам +1%',achievements,'nyMedal');
     h('p','Действует с '+new Date(storage().bonusAt||Date.now()).toLocaleString('ru-RU')+' на всей территории усадьбы.',achievements);
-   }else h('p','Пока нет постоянных бонусов. Пройди новогодний ивент и получи +1% к заработку монет.',achievements);
+   }
   }
  }
  for(const [id,label] of [['medals','🏅 Медали'],['bonuses','✨ Бонусы']]){
