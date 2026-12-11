@@ -465,9 +465,9 @@ function profilePanel(parent){
    }
    else h('p','🎄 Новый год 2027 — медаль за завершение 20 уровней новогодней ёлки (ещё не получена).',achievements);
    h('p','Боёв сыграно: '+Math.floor(farm.totals?.battles||0),achievements);
-   h('p','Боевых медалей: '+Math.floor(farm.totals?.medals||0),achievements);
    h('p','Урожая собрано: '+totalCrops(),achievements);
-   h('p','Рыбак поймал: '+Math.floor(farm.fishermanCaught||0)+' рыб',achievements);
+   if(zoneOpen('Рыбак'))
+    h('p','Рыбак поймал: '+Math.floor(farm.fishermanCaught||0)+' рыб',achievements);
   }else{
    h('h3','✨ Постоянные бонусы',achievements);
    if(storage().medal){
