@@ -285,13 +285,13 @@ function treeOnMap(){
   tree=document.createElementNS('http://www.w3.org/2000/svg','g');
   tree.id='nyEventTree';tree.setAttribute('role','button');tree.setAttribute('tabindex','0');
   tree.setAttribute('aria-label','Новогодний ивент — открыть ёлку');
-  tree.style.cursor='pointer';tree.setAttribute('transform','translate(1070 172) scale(.67)');
+  tree.style.cursor='pointer';tree.style.pointerEvents='all';tree.setAttribute('transform','translate(1004 445) scale(.68)');
   const open=()=>openPage('Новогодний ивент');
   tree.addEventListener('click',open);
   tree.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}});
   map.append(tree);
  }
- tree.innerHTML='<rect x="-10" y="-10" width="310" height="340" rx="12" fill="#fff" fill-opacity=".003"/>'+ornamentSvg(storage().completed?20:storage().level,storage().completed)+'<rect x="20" y="270" width="250" height="46" rx="10" fill="#263e30" stroke="#f4d78a" stroke-width="4"/><text x="145" y="300" font-size="21" font-weight="bold" text-anchor="middle" fill="#fff0b8">🎄 Новый год 2027</text>';
+ tree.innerHTML='<rect x="-12" y="-12" width="314" height="315" rx="12" fill="#fff" fill-opacity=".003"/>'+ornamentSvg(storage().completed?20:storage().level,storage().completed);
 }
 const css=h('style',undefined,document.head);css.textContent=`
 .nySnowfall{position:fixed;inset:0;pointer-events:none;z-index:110;overflow:hidden}
