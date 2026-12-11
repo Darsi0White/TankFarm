@@ -79,13 +79,15 @@ function normalizeWotstatResult(raw,filename){
   candidates.push(x);
   if(Array.isArray(x)){for(const child of x.slice(0,4))visit(child,depth+1);return}
   for(const key of ['result','battleResult','data','value','statistics','results','battle','common','personal','player','details','vehicle','economics','credits'])if(x[key]&&typeof x[key]==='object')visit(x[key],depth+1);
+  // Client battle results commonly store personal stats under an account-id key.
+  if(x.personal&&typeof x.personal==='object')for(const v of Object.values(x.personal).slice(0,12))if(v&&typeof v==='object')visit(v,depth+1);
  }
  visit(payload,0);
  const pick=(obj,keys)=>{
   if(!obj||typeof obj!=='object')return undefined;
   for(const key of keys)if(obj[key]!==undefined&&obj[key]!==null)return obj[key];
  };
- const from=(keys)=>{for(const obj of candidates){const v=pick(obj,keys);if(v!==undefined&&typeof v!=='object')return v}};
+ const from=(keys)=>{for(const obj of candidates){const v=pick(obj,keys);if(v!==undefined&&v!==null)return v}};
  const integer=v=>{
   if(typeof v!=='number'&&typeof v!=='string')return null;
   if(typeof v==='string'&&!/^-?\d+$/.test(v.trim()))return null;
@@ -124,7 +126,9 @@ function normalizeWotstatResult(raw,filename){
  if(damage===null||damage<0)missing.push('нанесённый урон');
  if(missing.length)throw Error('WotStat: не удалось определить '+missing.join(', ')+'. Нужен диагностический JSON одного боя.');
  if(Math.abs(net)>1e8||xp>1e7||damage>1e7)throw Error('Результат WotStat содержит показатели вне допустимого диапазона');
- const date=replayBattleDate(dateTime,replayFile);
+ let date=replayBattleDate(dateTime,replayFile);
+ if(!date&&/^\d{4}-\d{2}-\d{2}/.test(dateTime))date=dateTime.slice(0,10);
+ if(!date&&/^\d{10}(?:\d{3})?$/.test(dateTime)){const d=new Date(Number(dateTime)*(dateTime.length===10?1000:1));if(!Number.isNaN(d.getTime()))date=d.toISOString().slice(0,10)}
  if(!date)throw Error('Не распознана дата боя WotStat');
  // Prefer replay's identity if available so replay and WotStat share one deduplication key.
  const identity=replayFile&&/\.mtreplay$/i.test(replayFile)?vehicle+'|'+dateTime+'|'+replayFile:
