@@ -204,47 +204,143 @@ function showTaskSection(container){
  }
 }
 function seeded(seed){let n=seed|0;return ()=>{n=(n*1664525+1013904223)|0;return (n>>>0)/4294967296}}
+// An offline set of valid Russian words for the five-word free-search puzzle.
+// No target words are displayed to players; this word bank validates discoveries.
+const holidayWords=[
+ 'СНЕГ','ЗИМА','ЁЛКА','МОРOЗ','МОРОЗ','ШАР','ШАРИК','ЛЁД','ЛЕД','САНИ','ЛЫЖИ','СНЕГИРЬ','ИНЕЙ','ШУБА','ШАПКА',
+ 'КАТОК','КОНЬКИ','МЕТЕЛЬ','ВЬЮГА','ЗВЕЗДА','ПОДАРОК','БАНТ','ЛЕНТА','ОГНИ','ЕЛЬ','СОСНА','ШИШКА','ИГОЛКА',
+ 'СНЕЖОК','СНЕЖКИ','СУГРОБ','МОРКОВЬ','СНЕГОВИК','СНЕЖИНКА','ХЛОПУШКА','ХЛОПУШКИ','ГИРЛЯНДА','ФОНАРЬ',
+ 'ФОНАРИК','ВАРЕЖКА','ВАРЕЖКИ','РУКАВИЦА','РУКАВИЦЫ','ПРАЗДНИК','КАНИКУЛЫ','ИГРУШКА','ИГРУШКИ','ПЕЧЕНЬЕ',
+ 'КОНФЕТА','КОНФЕТЫ','МАНДАРИН','МАНДАРИНЫ','АПЕЛЬСИН','ЧАСЫ','ПОЛНОЧЬ','САЛЮТ','ФЕЙЕРВЕРК','ХОРОВОД',
+ 'ПУРГА','ПОЗЁМКА','ПОЗЕМКА','ЗАМОРОЗКИ','ЗАВИРУХА','СНЕГОПАД','ЛЕДЯНКА','СНЕГОХОД','КАРНАВАЛ',
+ 'ВОЛШЕБСТВО','ВОЛШЕБНИК','НОВОГОДНИЙ','РОЖДЕСТВО','ДЕДМОРОЗ','СНЕГУРОЧКА','ОБЛЕДЕНЕНИЕ','СОСУЛЬКА',
+ 'СОСУЛЬКИ','СНЕГОУБОРКА','МАНДАРИНКА','УПАКОВКА','СЮРПРИЗ','КОЛОКОЛЬЧИК','КОЛОКОЛЬЧИКИ','ИСКОРКА',
+ 'БЛЁСТКИ','БЛЕСТКИ','СЕРПАНТИН','МИШУРА','СВЕРКАНИЕ','ЗИМОВКА','МОРОЗЕЦ','ЗИМУШКА','СНЕЖНЫЙ',
+ 'КАТАНИЕ','САНКИ','ПОЛОЗЬЯ','КОЛОКОЛ','СТУЖА','ХОЛОД','СНЕГИ','ПЛЕД','КАМИН','ОЧАГ','СВЕЧА','СВЕЧИ',
+ 'ТРЕСК','ДУШЕГРЕЙКА','ПАЛЬТО','ПУХОВИК','УШАНКА','ПЕРЧАТКИ','НОСКИ','СНЕГОКАТ','МЕШОК','УЗОР','УЗОРЫ',
+ 'ПИСЬМО','ОТКРЫТКА','ПОЖЕЛАНИЕ','СЧАСТЬЕ','УЛЫБКА','УЛЫБКИ','ВОЛШЕБНЫЙ','ПОДАРКИ',
+ 'ДОМ','ДОМ ИК','КРАСОТА','ГОСТИ','ПЕСНЯ','МУЗЫКА','ТАНЕЦ','ТАНЦЫ','КРУЖЕВО','КРУЖЕВА'
+].filter(w=>/^[А-ЯЁ]{3,}$/.test(w));
+const holidayDictionary=new Set(holidayWords);
+function wordPuzzle(n){
+ const tier=n<=4?0:n<=8?1:n<=13?2:3;
+ const size=[7,9,10,12][tier],minLen=[3,5,6,7][tier],maxLen=[5,7,9,12][tier];
+ const random=seeded(n*311+2027),alphabet='АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЫЭЮЯ';
+ const candidates=[...new Set(holidayWords)].filter(w=>w.length>=minLen&&w.length<=maxLen);
+ const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+ // Embed five guaranteed legitimate words, not just random letters.
+ for(let attempt=0;attempt<80;attempt++){
+  const cells=Array(size*size).fill(null),placed=[],used=new Set();
+  for(let k=0;k<5;k++){
+   let candidatesShuffled=candidates.map((w,i)=>({w,r:random()+i/100000})).sort((a,b)=>a.r-b.r).map(x=>x.w),inserted=false;
+   for(const word of candidatesShuffled){
+    if(used.has(word))continue;
+    for(let trial=0;trial<100;trial++){
+     const [dx,dy]=dirs[Math.floor(random()*dirs.length)];
+     const x=Math.floor(random()*size),y=Math.floor(random()*size);
+     const lastX=x+dx*(word.length-1),lastY=y+dy*(word.length-1);
+     if(lastX<0||lastX>=size||lastY<0||lastY>=size)continue;
+     let ok=true;const positions=[];
+     for(let i=0;i<word.length;i++){
+      const index=(y+dy*i)*size+x+dx*i;
+      if(cells[index]!==null&&cells[index]!==word[i]){ok=false;break}
+      positions.push(index);
+     }
+     if(!ok)continue;
+     positions.forEach((idx,i)=>cells[idx]=word[i]);
+     placed.push(word);used.add(word);inserted=true;break;
+    }
+    if(inserted)break;
+   }
+   if(!inserted)break;
+  }
+  if(placed.length===5)return {size,placed,cells:cells.map(v=>v??alphabet[Math.floor(random()*alphabet.length)])};
+ }
+ // Fixed fallback: five horizontal words, preserving a playable puzzle.
+ const pool=candidates.slice(0,5),cells=Array.from({length:size*size},()=>alphabet[Math.floor(random()*alphabet.length)]);
+ pool.forEach((word,y)=>word.split('').forEach((letter,x)=>cells[y*size+x]=letter));
+ return {size,placed:pool,cells};
+}
 function wordGame(container){
- const st=stageState(),n=storage().level;
- const words=['СНЕГ','ЁЛКА','МОРОЗ','ШАРИК','ЗИМА','ПОДАРОК','ГИРЛЯНДА','СНЕГОВИК','СНЕЖИНКА','ХЛОПУШКА'];
- const word=words[Math.min(words.length-1,Math.floor((n-2)/2))],size=Math.max(5,Math.min(9,word.length+1)),random=seeded(n*311+2027);
- const alphabet='АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЫЭЮЯ';
- const cells=Array.from({length:size*size},()=>alphabet[Math.floor(random()*alphabet.length)]);
- const vertical=n%2===0;
- const row=Math.floor(random()*(vertical?size-word.length+1:size));
- const col=Math.floor(random()*(vertical?size:size-word.length+1));
- word.split('').forEach((ch,i)=>{cells[(row+(vertical?i:0))*size+col+(vertical?0:i)]=ch});
- h('h3','Филворды • '+word,container);h('p','Найди слово, нажимая соседние буквы по порядку. Ошибка сбрасывает попытку.',container);
+ const n=storage().level,puzzle=wordPuzzle(n),{size,cells}=puzzle;
+ h('h3','Филворды • '+n+' уровень ёлки',container);
+ h('p','Найди любые 5 существующих слов на поле. Выбирай соседние буквы по горизонтали, вертикали или диагонали. Список слов скрыт.',container);
+ const progress=h('b','Найдено слов: 0 / 5',container);
  const grid=h('div',undefined,container,'nyWordGrid');grid.style.gridTemplateColumns='repeat('+size+',1fr)';
- let progress='',last=-1;const output=h('p','Выбрано: —',container);
+ const display=h('p','Выбрано: —',container),notice=h('p','',container);
+ let selected=[],found=new Set(),tiles=[];
+ function drawSelection(){
+  display.textContent='Выбрано: '+(selected.map(i=>cells[i]).join('')||'—');
+  tiles.forEach((b,i)=>b.classList.toggle('selected',selected.includes(i)));
+ }
+ function reset(){selected=[];drawSelection()}
  cells.forEach((letter,index)=>{
   const b=click(grid,letter,()=>{
-   const adjacent=last<0||((Math.abs(Math.floor(index/size)-Math.floor(last/size))+Math.abs(index%size-last%size))===1);
-   if(!adjacent||letter!==word[progress.length]){progress='';last=-1;grid.querySelectorAll('button').forEach(x=>x.classList.remove('selected'));output.textContent='Неверная буква. Начни заново.';return}
-   progress+=letter;last=index;b.classList.add('selected');output.textContent='Выбрано: '+progress;
-   if(progress===word)rewardGame('word');
-  });b.className='nyLetter';
+   if(selected.includes(index))return;
+   if(selected.length){
+    const last=selected[selected.length-1],dx=Math.abs(index%size-last%size),dy=Math.abs(Math.floor(index/size)-Math.floor(last/size));
+    if(dx>1||dy>1){notice.textContent='Выбирай только соседние буквы.';return}
+   }
+   selected.push(index);notice.textContent='';drawSelection();
+  });
+  b.className='nyLetter';tiles.push(b);
  });
- click(container,'Начать заново',()=>{eventTab='word';renderFarm()});
+ click(container,'✓ Проверить слово',()=>{
+  const word=selected.map(i=>cells[i]).join('');
+  if(!holidayDictionary.has(word)){
+   notice.textContent='Такого слова нет в словаре игры. Попробуй другое.';reset();return;
+  }
+  if(found.has(word)){notice.textContent='Это слово уже найдено. Найди другое.';reset();return}
+  found.add(word);progress.textContent='Найдено слов: '+found.size+' / 5';
+  notice.textContent='✓ Слово принято!';reset();
+  if(found.size>=5)rewardGame('word');
+ });
+ click(container,'← Убрать букву',()=>{selected.pop();drawSelection()});
+ click(container,'Сбросить выбор',reset);
 }
 function simonGame(container){
- const n=storage().level,length=Math.min(14,3+Math.floor(n/2)),r=seeded(700+n*31);
- const seq=Array.from({length},()=>Math.floor(r()*4));
- h('h3','Запомни последовательность',container);h('p','Повтори последовательность из '+length+' цветов. Нажми «Показать», затем воспроизведи.',container);
- const colors=['🔴','🔵','🟢','🟡'],board=h('div',undefined,container,'nySimon'),status=h('p','Нажми «Показать».',container);
- let ready=false,index=0,busy=false;
+ const n=storage().level,stage=stageState(),colors=['🔴','🔵','🟢','🟡'];
+ stage.simonRound=Math.max(0,Math.min(3,Number(stage.simonRound)||0));
+ let round=stage.simonRound,seq=[],position=0,ready=false,busy=false;
+ const status=h('p','',container);
+ h('h3','Последовательность • 3 раунда',container);
+ const board=h('div',undefined,container,'nySimon');
  const buttons=colors.map((c,i)=>click(board,c,()=>{
   if(!ready||busy)return;
-  if(seq[index]!==i){ready=false;index=0;status.textContent='Ошибка! Посмотри последовательность ещё раз.';return}
-  index++;status.textContent='Верно: '+index+' / '+length;
-  if(index===length){ready=false;rewardGame('simon')}
+  if(seq[position]!==i){ready=false;position=0;status.textContent='Ошибка! Посмотри последовательность ещё раз.';return}
+  position++;status.textContent='Раунд '+(round+1)+'/3 • верно '+position+'/'+seq.length;
+  if(position===seq.length){
+   ready=false;round++;stage.simonRound=round;save();
+   if(round===3){rewardGame('simon');return}
+   status.textContent='✓ Раунд '+round+'/3 пройден. Следующий раунд длиннее!';
+  }
  }));
- click(container,'👀 Показать последовательность',()=>{
-  if(busy)return;busy=true;ready=false;index=0;status.textContent='Запоминай...';
+ function setup(){
+  const length=Math.min(18,3+Math.floor(n/3)+round*2),random=seeded(700+n*31+round*919);
+  seq=Array.from({length},()=>Math.floor(random()*4));
+  position=0;ready=false;
+  status.textContent='Раунд '+(round+1)+'/3 • '+length+' цветов. Нажми «Показать».';
+ }
+ const show=click(container,'👀 Показать последовательность',()=>{
+  if(busy||round>=3)return;
+  busy=true;ready=false;position=0;
   buttons.forEach(b=>b.disabled=true);
-  seq.forEach((v,i)=>setTimeout(()=>{if(!buttons[v].isConnected)return;buttons.forEach(b=>b.classList.remove('lit'));buttons[v].classList.add('lit');setTimeout(()=>buttons[v].classList.remove('lit'),450)},500+i*700));
-  setTimeout(()=>{busy=false;ready=true;buttons.forEach(b=>b.disabled=false);status.textContent='Твоя очередь!'},750+seq.length*700);
+  status.textContent='Раунд '+(round+1)+'/3 • запоминай...';
+  seq.forEach((v,i)=>setTimeout(()=>{
+   if(!buttons[v].isConnected)return;
+   buttons.forEach(b=>b.classList.remove('lit'));
+   buttons[v].classList.add('lit');
+   setTimeout(()=>buttons[v].classList.remove('lit'),400);
+  },450+i*650));
+  setTimeout(()=>{
+   busy=false;ready=true;buttons.forEach(b=>b.disabled=false);
+   status.textContent='Раунд '+(round+1)+'/3 • твоя очередь!';
+  },700+seq.length*650);
  });
+ // Rebuild a new deterministic, longer sequence at each completed round.
+ const originalListener=buttons.map(b=>b.onclick);
+ buttons.forEach((b,i)=>{const previous=b.onclick;b.onclick=()=>{const before=round;previous();if(round!==before&&round<3)setup()}});
+ setup();
 }
 function pairsGame(container){
  const n=storage().level,count=Math.min(10,3+Math.floor(n/3)),items=['🎁','❄️','🎀','🔔','⭐','🧤','🦌','⛄','🍬','🎄'].slice(0,count);
