@@ -119,6 +119,23 @@ function draw(){
  button(rw,'📩 Выдать письмо с опытом',()=>{fakeReward(amount.value);refresh()});
  button(line(panel),'🎯 Создать тестовый бой: серебро + опыт + урон',()=>{fakeTankBattle();refresh()});
  button(line(panel),'🧹 Очистить тестовый прогресс и начать сначала',()=>{ensureActive();data=[];farm={coins:3000,xp:0,house:1,plots:[null,null],stock:{},mail:[],paid:{},jobs:[],build:{},decor:[],trees:[],lastAid:0,nick:boundTankNickname};devAllBuildings=false;refresh()});
+ headline('🎄 Новогодний ивент 2027');
+ const holiday=window.tankFarmHolidayPreview;
+ if(holiday){
+  const progress=holiday.status();
+  node(panel,'p','Ёлка: '+progress.level+' / 20'+(progress.completed?' • 🏅 Медаль получена':'')).className='devmuted';
+  button(line(panel),'✅ Выполнить текущий уровень ёлки',()=>{
+   ensureActive();
+   if(!holiday.completeLevel())throw Error('Этот уровень уже завершён или новогодний ивент не активен');
+   refresh();
+  },!progress.completed);
+  button(line(panel),'🔄 Начать новогодний ивент заново',()=>{
+   ensureActive();
+   if(!confirm('Сбросить ёлку с 1 уровня только в тестовой песочнице?'))return;
+   holiday.reset();refresh();
+  });
+  node(panel,'p','Открой ёлку на карте: внутри есть отдельные кнопки выполнения каждого задания и мини-игры. Все изменения пропадут после выхода из песочницы.').className='devmuted';
+ }else node(panel,'p','Сначала открой игровую страницу с новогодним ивентом.').className='devmuted';
  headline('Выход');
  button(line(panel),'⛔ Выйти без сохранения и вернуть исходное',()=>restore()).className='devexit';
  node(panel,'p','Режим разработчика существует только на staging. Любые изменения автоматически отменяются после выхода или обновления страницы.').className='devmuted';
