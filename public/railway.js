@@ -189,6 +189,8 @@ function trainDrawing(t){
 }
 function createSign(){
  const map=$('estateMap');if(!map)return;
+ // Gate the entrance by Estate level, including when a developer preview changes level.
+ if(level()<700){map.querySelector('#estateRailwaySign')?.remove();return}
  if(map.querySelector('#estateRailwaySign'))return;
  const ns='http://www.w3.org/2000/svg',sign=document.createElementNS(ns,'g');
  sign.id='estateRailwaySign';sign.setAttribute('transform','translate(1005 308) scale(.58)');sign.setAttribute('role','button');sign.setAttribute('tabindex','0');sign.setAttribute('aria-label','Перейти на железнодорожную станцию');
@@ -320,5 +322,5 @@ function updateLive(){
 }
 css();createSign();
 window.tankFarmRailway={open,close,render};
-setInterval(()=>{if($('estateMap')&&!$('estateRailwaySign'))createSign();updateLive()},1000);
+setInterval(()=>{createSign();updateLive()},1000);
 })();
