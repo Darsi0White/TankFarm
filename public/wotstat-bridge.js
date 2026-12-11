@@ -24,7 +24,14 @@ function connect(){
   if(msg.type==='trigger'&&msg.path==='battle.onBattleResult'){
    lastResult={receivedAt:new Date().toISOString(),kind:'wotstat-data-provider-event',value:msg.value};
    document.getElementById('tfDpSave').disabled=false;
-   status('📊 Получены итоги боя! Нажми «Скачать последние итоги JSON», чтобы проверить формат для автоматического зачёта.');
+   try{
+    if(typeof window.tankFarmReceiveWotstatResult!=='function')throw Error('Модуль импорта TankFarm ещё не загрузился');
+    const outcome=window.tankFarmReceiveWotstatResult(lastResult);
+    if(outcome.status==='added')status('✅ Бой автоматически записан! Серебро: '+outcome.net+', опыт: '+outcome.xp+', урон: '+outcome.damage+'.');
+    else if(outcome.status==='duplicate')status('✅ Этот бой уже был учтён. Повторных начислений нет.');
+    else status('ℹ️ Получен старый бой — он не учитывается по выбранной дате.');
+   }catch(e){status('⚠️ Результат получен, но автоматический зачёт пока невозможен: '+e.message+' Нажми «Скачать последние итоги JSON» для диагностики.')}
+
   }
  };
  socket.onerror=()=>{status('Не удалось подключиться. Проверь, что игра запущена и мод установлен в папку версии 1.47.0.0.')};
