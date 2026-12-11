@@ -1,7 +1,8 @@
 (function(){
 'use strict';
 const start=Date.parse('2026-12-11T00:00:00+04:00'), end=Date.parse('2027-01-11T00:00:00+04:00');
-const active=()=>Date.now()>=start&&Date.now()<end;
+ const holidayNow=()=>window.tankFarmEventNow?.()??Date.now();
+const active=()=>holidayNow()>=start&&holidayNow()<end;
 const $id=id=>document.getElementById(id);
 const h=(tag,value,parent,cls)=>{const e=document.createElement(tag);if(value!==undefined)e.textContent=String(value);if(parent)parent.append(e);if(cls)e.className=cls;return e};
 const click=(parent,label,fn)=>{const b=h('button',label,parent);b.type='button';b.onclick=fn;return b};
@@ -63,7 +64,7 @@ function makeQuest(o,n,i){
 function makeStage(n){
  const tasks=questSelection(n).map((o,i)=>makeQuest(o,n,i));
  const games=n===1?[]:n<5?['word','simon']:n<8?['word','pairs','simon']:n<12?['simon','math','word']:n<16?['pairs','math','word','simon']:['word','simon','pairs','math'];
- return {tasks,games,done:{},started:Date.now()};
+ return {tasks,games,done:{},started:holidayNow()};
 }
 function stageState(){
  const event=storage(),n=Math.max(1,Math.min(20,event.level||1));
@@ -124,7 +125,7 @@ function isStageFinished(st){return st.tasks.every(t=>t.claimed)&&st.games.every
 function finalize(){
  const event=storage(),n=event.level,st=stageState();
  if(event.completed||!isStageFinished(st))return;
- if(n>=20){event.completed=true;event.medal=true;event.bonusAt=Date.now();event.completedAt=Date.now();}
+ if(n>=20){event.completed=true;event.medal=true;event.bonusAt=holidayNow();event.completedAt=holidayNow();}
  else event.level=n+1;
  save();
 }
@@ -477,7 +478,7 @@ function mathGame(container){
  click(container,'Проверить',()=>{if(Number(field.value)===answer&&field.value.trim())rewardGame('math');else notice.textContent='Пока неверно, попробуй ещё раз!'});
 }
 function holidayTimeLeft(){
- const ms=Math.max(0,end-Date.now()),seconds=Math.floor(ms/1000);
+ const ms=Math.max(0,end-holidayNow()),seconds=Math.floor(ms/1000);
  const days=Math.floor(seconds/86400),hours=Math.floor((seconds%86400)/3600);
  const minutes=Math.floor((seconds%3600)/60),secs=seconds%60;
  const pad=x=>String(x).padStart(2,'0');
@@ -486,7 +487,7 @@ function holidayTimeLeft(){
 function updateHolidayCountdown(){
  const timer=$id('nyHolidayCountdown');
  if(!timer)return;
- timer.textContent=Date.now()<end?holidayTimeLeft():'Ивент завершён';
+ timer.textContent=holidayNow()<end?holidayTimeLeft():'Ивент завершён';
 }
 function eventPanel(parent){
  const a=h('section',undefined,parent,'nyEvent');
@@ -542,7 +543,7 @@ function profilePanel(parent){
    h('h3','✨ Постоянные бонусы',achievements);
    if(storage().medal){
     h('div','🎄 Новый год 2027 — бонус к зарабатываемым монетам +1%',achievements,'nyMedal');
-    h('p','Действует с '+new Date(storage().bonusAt||Date.now()).toLocaleString('ru-RU')+' на всей территории усадьбы.',achievements);
+    h('p','Действует с '+new Date(storage().bonusAt||holidayNow()).toLocaleString('ru-RU')+' на всей территории усадьбы.',achievements);
    }
   }
  }
@@ -656,6 +657,6 @@ const levelButton=$id('hudLevel')?.closest('div');if(levelButton){
 }
 fetch('/api/me',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(d=>{playerNickname=d?.user?.nickname||'';updateHUD()}).catch(()=>{});
 function repaint(){seasonOverlay();treeOnMap()}
-repaint();updateHUD();setInterval(repaint,60000);setInterval(updateHolidayCountdown,1000);
+window.tankFarmRefreshHoliday=repaint;repaint();updateHUD();setInterval(repaint,60000);setInterval(updateHolidayCountdown,1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){repaint();updateHUD()}});
 })();
