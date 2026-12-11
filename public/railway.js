@@ -234,7 +234,7 @@ function overview(root,s){
  const t=owned(s,selected)||s.trains[0];selected=t.uid;
  const visual=h('div',q,undefined,'railVisual');visual.innerHTML=trainDrawing(t);
  h('h3',q,model(t));
- p(q,'Локомотив №'+t.model+' · '+(t.status==='running'?'В пути, осталось '+time(t.eta-now()):'В депо')+' · износ '+Math.round(t.wear||0)+'%');
+ const status=p(q,'Локомотив №'+t.model+' · '+(t.status==='running'?'В пути, осталось '+time(t.eta-now()):'В депо')+' · износ '+Math.round(t.wear||0)+'%');status.classList.add('railTicker');status.dataset.train=t.uid;status.dataset.kind='overview';
  b(q,'Открыть и прокачать поезд',()=>{activeTab='fleet';render()});
  if(s.stored>0)b(q,'💳 Собрать доход '+money(s.stored),collect);
  const info=section(root,'Как зарабатывать');
@@ -255,7 +255,7 @@ function fleet(root,s){
  const rr=h('select',control,undefined,'railSelect');
  unlockedRoutes.forEach(i=>{let o=h('option',rr,ROUTES[i][0]+' · '+time(ROUTES[i][1]*60000));o.value=String(i);o.selected=t.route===i});
  rr.addEventListener('change',()=>setRoute(t.uid,Number(rr.value)));
- b(control,t.status==='running'?'🛤 В пути: '+time(t.eta-now()):'🚦 Отправить в рейс',()=>dispatch(t.uid),t.status==='running'||running(s)>=maxActive(s)||s.workers.driver<=running(s)||t.wear>=95||s.stored>=totalCapacity(s));
+ const dispatchButton=b(control,t.status==='running'?'🛤 В пути: '+time(t.eta-now()):'🚦 Отправить в рейс',()=>dispatch(t.uid),t.status==='running'||running(s)>=maxActive(s)||s.workers.driver<=running(s)||t.wear>=95||s.stored>=totalCapacity(s));if(t.status==='running'){dispatchButton.classList.add('railTicker');dispatchButton.dataset.train=t.uid;dispatchButton.dataset.kind='dispatch'}
  b(control,'Автоотправка: '+(t.auto?'ВКЛ':'ВЫКЛ'),()=>changeAuto(t.uid),!s.workers.dispatcher);
  if(t.wear>0)b(control,'🔧 Ремонт ('+money(Math.round((15+t.model*3)*t.wear/10/(1+s.repair*.1)))+')',()=>repairTrain(t.uid),t.status==='running');
  const parts=section(root,'Прокачка узлов локомотива');
@@ -316,7 +316,7 @@ function updateLive(){
  sync();
  const changed=old!==s.trains.map(t=>t.status).join(':')+'|'+s.stored;
  if(changed){persist();render();return}
- screen.querySelectorAll('.railTicker').forEach(e=>{let t=owned(s,Number(e.dataset.train));if(t)e.textContent=time(t.eta-now())})
+ screen.querySelectorAll('.railTicker').forEach(e=>{let t=owned(s,Number(e.dataset.train));if(!t)return;e.textContent=e.dataset.kind==='dispatch'?'🛤 В пути: '+time(t.eta-now()):'Локомотив №'+t.model+' · '+(t.status==='running'?'В пути, осталось '+time(t.eta-now()):'В депо')+' · износ '+Math.round(t.wear||0)+'%'})
 }
 css();createSign();
 window.tankFarmRailway={open,close,render};
