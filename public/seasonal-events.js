@@ -61,7 +61,7 @@ if(stagingDev)window.tankFarmSeasonalDev={
   return {active:season()==='love',level:Math.max(1,Math.min(50,Math.floor(Number(s.level)||1))),medal:!!s.medal};
  },
  skipCupidLevel(){
-  if(!stagingDev||!window.devSnapshot||season()!=='love')return false;
+  if(!stagingDev||!devSnapshot||season()!=='love')return false;
   const s=state();
   if(s.medal)return false;
   const current=Math.max(1,Math.min(50,Math.floor(Number(s.level)||1)));
