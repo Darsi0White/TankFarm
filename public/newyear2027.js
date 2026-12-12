@@ -156,7 +156,7 @@ function rewardGame(type){
 }
 function ornamentCount(){return Object.values(storage().stages||{}).reduce((n,st)=>n+(st.tasks||[]).filter(t=>t.claimed).length+Object.values(st.done||{}).filter(Boolean).length,0)}
 function ornamentSvg(level,complete){
- const count=complete?40:Math.ceil(ornamentCount()*40/88);
+ const count=complete?40:Math.min(40,Math.max(Math.max(1,Math.floor(Number(level)||1)),Math.ceil(ornamentCount()*40/88)));
  const ribbonEarned=complete||Object.values(storage().stages||{}).some(st=>st.done?.simon);
  let out='<ellipse cx="145" cy="277" rx="118" ry="15" fill="#223f39" opacity=".8"/><path d="M142 245V284" stroke="#805139" stroke-width="18"/>';
  for(let i=0;i<5;i++){
