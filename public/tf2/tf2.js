@@ -143,7 +143,7 @@ function miniBuilding(z){
   boxIso(x-.1,y-.1,4,3.8,5,'#986d46','#765036','#725038');
   for(let i=0;i<12;i++)cropPlot(x+(i%4)*.95,y+Math.floor(i/4)*1.1,sampleFarm().plots[i],i)
  }else if(kind==='pond'||kind==='fisher'){
-  for(let a=0;a<4;a++)for(let b=0;b<3;b++)rectIso(x+a,y+b,0,1,'#64abb6','#3c8d98');
+  for(let a=0;a<4;a++)for(let b=0;b<3;b++)rectIso(x+a,y+b,1,1,'#64abb6','#3c8d98');
   if(kind==='fisher'){boxIso(x+1,y+2,1.5,1.1,17,'#b59a6b');textAt(x+2,y+2.4,'РЫБАЛКА','700 10px system-ui')}
  }else if(kind==='animal'){
   boxIso(x,y,3.5,3.3,8,'#92b473','#6a9065','#819b69');
