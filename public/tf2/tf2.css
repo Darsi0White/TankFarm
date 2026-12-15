@@ -1,0 +1,22 @@
+
+#tf2Launch{margin-left:8px;background:linear-gradient(135deg,#3b7863,#235541)!important;border:1px solid #a9d8b5!important;color:#fff!important;font-weight:700;box-shadow:0 0 0 1px #143b2c,0 5px 16px #0e201880}
+#tf2Overlay{position:fixed;inset:0;z-index:2147483600;background:#111e21;color:#f8f2de;display:flex;flex-direction:column;font-family:system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}
+#tf2Overlay[hidden]{display:none}
+#tf2Overlay *{box-sizing:border-box}
+#tf2Top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:9px 15px;z-index:2;background:#182b28;box-shadow:0 3px 14px #0006;border-bottom:1px solid #6c8c75}
+#tf2Brand{font-weight:900;font-size:19px;letter-spacing:.4px;white-space:nowrap;color:#e8c982}
+#tf2Top .tf2Chip{background:#2b4338;border:1px solid #54725e;border-radius:20px;padding:5px 10px;font-size:13px;font-variant-numeric:tabular-nums}
+#tf2Top .tf2Beta{font-size:10px;background:#d9a642;color:#262317;font-weight:900;padding:3px 5px;border-radius:4px;vertical-align:middle}
+#tf2Overlay button{font:600 14px system-ui;color:#f9f2d6;padding:8px 13px;border:1px solid #72977d;border-radius:9px;background:#305643;min-height:36px;cursor:pointer}
+#tf2Overlay button:hover{background:#46745a}
+#tf2Close{background:#70443f!important;border-color:#bc7e70!important}
+#tf2Controls{margin-left:auto;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#tf2Scene{position:relative;flex:1;min-height:100px;overflow:hidden;background:radial-gradient(ellipse at 60% 25%,#d1eac5 0,#a4cfb3 42%,#688e7c 100%);touch-action:none;cursor:grab}
+#tf2Scene.dragging{cursor:grabbing}
+#tf2Canvas{width:100%;height:100%;display:block}
+#tf2Help{pointer-events:none;position:absolute;bottom:15px;left:15px;background:#142b29d9;color:#f3ebd5;border:1px solid #88a18b;border-radius:10px;padding:10px 13px;font-size:12px;max-width:min(390px,calc(100vw - 30px));line-height:1.55}
+#tf2Flag{pointer-events:none;position:absolute;right:15px;top:15px;background:#213e34e8;border:1px solid #b5c89c;color:#f2e8c7;border-radius:12px;padding:10px 14px;font-size:12px;box-shadow:0 4px 16px #0004}
+#tf2Flag strong{display:block;color:#ffdd91;font-size:14px}
+#tf2Bottom{background:#172a27;border-top:1px solid #65816e;padding:9px 14px;display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;font-size:12px;color:#c3d6c1}
+#tf2Error{position:absolute;top:72px;left:50%;transform:translateX(-50%);background:#632d2d;color:white;padding:10px;border-radius:9px;display:none}
+@media(max-width:670px){#tf2Top{padding:7px;gap:6px}#tf2Brand{font-size:15px}#tf2Top .tf2Chip{font-size:11px;padding:4px 6px}#tf2Controls{width:100%;justify-content:center;margin-left:0}#tf2Overlay button{font-size:12px;padding:6px 9px;min-height:32px}#tf2Flag{top:9px;right:7px;padding:7px 8px}#tf2Help{bottom:8px;left:8px;padding:7px 9px}#tf2Bottom{font-size:11px;padding:7px 9px}}
