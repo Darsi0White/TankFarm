@@ -5,8 +5,8 @@
 'use strict';
 if(location.hostname!=='tankfarm-staging.cvote3.workers.dev')return;
 let open=false, raf=0,canvas,ctx,overlay,scene,launch,resizeObserver;
-let view={x:0,y:0,zoom:1},pointer=new Map(),moving=false,lastPosition=null,lastDistance=0,clock=0;
-const WORLD=13,HALF_X=46,HALF_Y=24;
+let view={x:0,y:0,zoom:1,yaw:0},pointer=new Map(),moving=false,lastPosition=null,lastDistance=0,clock=0;
+const WORLD=31,HALF_X=31,HALF_Y=16;
 const cropColors=['#78ba65','#a0c95e','#e7c45e','#ef9c55','#c69b71','#a5d681'];
 const tiles=[],wood=[];
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -18,7 +18,9 @@ function sampleFarm(){
  }catch{return {coins:0,xp:0,house:1,plots:[],zoneCount:1}}
 }
 function format(n){return Math.floor(n).toLocaleString('ru-RU')}
-function iso(x,y,z=0){return {x:(x-y)*HALF_X,y:(x+y)*HALF_Y-z}}
+function rotated(x,y){const a=view.yaw,c=Math.cos(a),s=Math.sin(a),xx=x-WORLD/2,yy=y-WORLD/2;return {x:xx*c-yy*s,y:xx*s+yy*c}}
+function iso(x,y,z=0){const p=rotated(x,y);return {x:(p.x-p.y)*HALF_X,y:(p.x+p.y)*HALF_Y-z}}
+function depth(x,y){const p=rotated(x,y);return p.x+p.y}
 function pPath(points,fill,stroke,lw=1){ctx.beginPath();points.forEach((v,i)=>i?ctx.lineTo(v.x,v.y):ctx.moveTo(v.x,v.y));ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke()}}
 function pLine(points,stroke,lw=1){ctx.beginPath();points.forEach((v,i)=>i?ctx.lineTo(v.x,v.y):ctx.moveTo(v.x,v.y));ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke()}
 function rectIso(x,y,w,h,top=0,color='#8baa63',stroke='#567756'){
@@ -109,44 +111,133 @@ function well(x,y){
  textAt(x+.55,y+1.38,'КОЛОДЕЦ','700 11px system-ui');
 }
 function bush(x,y){ellipseAt(x,y,10,5,'#4e8a4c');ellipseAt(x,y-.05,7,3,'#7dbb60')}
+
+const ZONES=[
+ ['Дом',5,5,'house'],['Поле',3,20,'field'],['Сад',4,13,'garden'],['Животные',9,23,'animal'],
+ ['Акваферма',16,26,'pond'],['Колодец',10,17,'well'],['Производство',17,5,'factory'],
+ ['Шахта',24,5,'mine'],['Рынок',11,9,'market'],['Раскопки',24,12,'dig'],
+ ['Коллекции',20,15,'collection'],['Путешествия',25,20,'travel'],['Трофейная',19,21,'trophy'],
+ ['Обменная',14,17,'exchange'],['Почта',9,3,'mail'],['Задания',14,2,'tasks'],
+ ['garage',2,3,'garage'],['Рыбак',21,27,'fisher'],['Охрана',26,27,'security'],
+ ['Компьютерный центр',27,23,'computer'],['Заречье',28,16,'expansion']
+].map(([name,x,y,kind])=>({name,x,y,kind,label:name==='garage'?'Танки':name}));
+let selectedZone=null,dragged=false,downPosition=null;
+function availableZone(z){
+ try{if(z.kind==='expansion')return typeof expansionOpen==='function'&&expansionOpen();
+  return z.name==='garage'||(typeof zoneOpen==='function'&&zoneOpen(z.name));
+ }catch{return false}
+}
+function hill(x,y,color='#607c63'){
+ boxIso(x,y,2,2,14,color,'#4e674f','#677a60');
+ const a=iso(x-.3,y-.3,14),b=iso(x+1,y+1,60),d=iso(x+2.3,y+2.3,14);
+ pPath([a,b,d],'#88967e','#65735f',2)
+}
+function miniBuilding(z){
+ const x=z.x,y=z.y,kind=z.kind,locked=!availableZone(z);
+ ctx.save();if(locked)ctx.globalAlpha=.48;
+ if(selectedZone===z){ellipseAt(x+1.5,y+1.6,72,29,'#ffe28b77')}
+ const wall=['factory','mine','computer','security'].includes(kind)?'#91a8a2':'#cfb397';
+ const roofColor=['market','trophy'].includes(kind)?'#c09355':['collection','computer'].includes(kind)?'#618e92':'#af6955';
+ if(kind==='garden'){for(let i=0;i<6;i++)tree(x+(i%3)*1.25,y+Math.floor(i/3)*1.25,.75,i)}
+ else if(kind==='field'){
+  boxIso(x-.1,y-.1,4,3.8,5,'#986d46','#765036','#725038');
+  for(let i=0;i<12;i++)cropPlot(x+(i%4)*.95,y+Math.floor(i/4)*1.1,sampleFarm().plots[i],i)
+ }else if(kind==='pond'||kind==='fisher'){
+  for(let a=0;a<4;a++)for(let b=0;b<3;b++)rectIso(x+a,y+b,0,1,'#64abb6','#3c8d98');
+  if(kind==='fisher'){boxIso(x+1,y+2,1.5,1.1,17,'#b59a6b');textAt(x+2,y+2.4,'РЫБАЛКА','700 10px system-ui')}
+ }else if(kind==='animal'){
+  boxIso(x,y,3.5,3.3,8,'#92b473','#6a9065','#819b69');
+  for(let i=0;i<4;i++){const p=iso(x+.75+i%2*1.5,y+.7+Math.floor(i/2)*1.4,8);ctx.fillStyle=i%2?'#f5f0d7':'#ddd6bd';ctx.beginPath();ctx.ellipse(p.x,p.y-7,9,7,0,0,Math.PI*2);ctx.fill()}
+  for(let i=0;i<3;i++)fence(x+i,y+3.5)
+ }else if(kind==='mine'||kind==='dig'){
+  hill(x,y,kind==='mine'?'#777f78':'#9f957f');hill(x+1.4,y+1.2,'#a4a18c');
+  boxIso(x+1,y+2,1.5,.9,14,'#a58b6a');
+ }else if(kind==='expansion'){
+  boxIso(x,y,3,3,11,'#b8b08f');textAt(x+1.5,y+1.6,'➜','700 30px system-ui');
+ }else if(kind==='well'){
+  boxIso(x,y,2.4,2.4,20,'#b8b8a4','#8d978b','#a1b0a1');
+  ellipseAt(x+1.2,y+1.2,21,12,'#27536a');
+  const q=iso(x+1,y+1,57);pPath([{x:q.x-31,y:q.y},{x:q.x,y:q.y-18},{x:q.x+31,y:q.y}],'#a96b4e','#664a37',2)
+ }else if(kind==='factory'){
+  boxIso(x,y,3.7,3.3,62,wall,'#69867b','#819b92');
+  const p=iso(x+3.1,y+.8,86);ctx.fillStyle='#775a4e';ctx.fillRect(p.x-5,p.y-33,11,38);
+  const blade=iso(x+2.2,y+2.1,72);ctx.save();ctx.translate(blade.x,blade.y);ctx.rotate(clock*.24);for(let i=0;i<4;i++){ctx.rotate(Math.PI/2);pPath([{x:-4,y:0},{x:-9,y:-32},{x:9,y:-32},{x:4,y:0}],'#e1cda8','#927b5e',1)}ctx.restore()
+ }else{
+  const w=3.4,d=3.1,h=kind==='house'?65:kind==='computer'?65:kind==='trophy'?60:45;
+  boxIso(x,y,w,d,h,'#dbc7a8',wall,'#af987b');
+  const p1=iso(x-.25,y-.25,h),p2=iso(x+w+.25,y-.25,h),p3=iso(x+w+.25,y+d+.25,h),p4=iso(x-.25,y+d+.25,h),peak=iso(x+w/2,y+d/2,h+30);
+  pPath([p1,p2,peak],roofColor,'#754a3b',1.8);
+  pPath([p2,p3,peak],roofColor,'#754a3b',1.8);
+  pPath([p3,p4,peak],roofColor,'#754a3b',1.8);
+  pPath([p4,p1,peak],roofColor,'#754a3b',1.8);
+  const q=iso(x+2.1,y+3,23);ctx.fillStyle='#8fd0d3';ctx.fillRect(q.x-9,q.y-12,18,17);ctx.strokeStyle='#ffedc8';ctx.lineWidth=2;ctx.strokeRect(q.x-9,q.y-12,18,17);
+  if(kind==='trophy'||kind==='exchange'||kind==='collection'){
+   textAt(x+1.8,y+1.6,kind==='collection'?'📖':kind==='trophy'?'★':'✦','800 20px system-ui','#ffefaa')
+  }
+ }
+ if(locked)textAt(x+1.7,y+1.5,'🔒','800 20px system-ui');
+ textAt(x+1.6,y+3.8,z.label,'800 12px system-ui','#fff3c9');
+ ctx.restore()
+}
 function draw(){
  if(!open)return;
  const w=scene.clientWidth,h=scene.clientHeight;
  const dpr=Math.min(window.devicePixelRatio||1,2);
- if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
-  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
- }
+ if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
  ctx.save();
- const scale=view.zoom*Math.min(w/1070,h/670,1.15);
- ctx.translate(w*.50+view.x,h*.37+view.y);
- ctx.scale(scale,scale);
- ctx.shadowColor='#172e3044';ctx.shadowBlur=15;ctx.shadowOffsetY=6;
- pPath([iso(-.75,-.75,-4),iso(WORLD+.75,-.75,-4),iso(WORLD+.75,WORLD+.75,-4),iso(-.75,WORLD+.75,-4)],'#587450');
- ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+ const scale=view.zoom*Math.min(w/1700,h/900,1.12);
+ ctx.translate(w*.50+view.x,h*.49+view.y);ctx.scale(scale,scale);
+ pPath([iso(-.75,-.75,-4),iso(WORLD+.75,-.75,-4),iso(WORLD+.75,WORLD+.75,-4),iso(-.75,WORLD+.75,-4)],'#5d8a64','#3d7653',2);
  for(let row=0;row<WORLD;row++)for(let col=0;col<WORLD;col++)grassTile(col,row);
- for(let i=1;i<12;i++){
-  for(let j=1;j<12;j++)if((i===7&&j>=2&&j<=10)||(j===7&&i>=2&&i<=10))road(i,j);
- }
- for(let x=9;x<13;x++)for(let y=0;y<4;y++)if((x-10.4)**2+(y-1.6)**2<5.4)water(x,y);
- for(let x=1;x<6;x++)for(let y=9;y<12;y++)cropPlot(x,y,sampleFarm().plots[(y-9)*5+x-1],(y-9)*5+x);
- for(let i=0;i<5;i++){fence(.6+i,8.75,1);fence(.6+i,12.15,1)}
- for(let i=0;i<9;i++)tree(1+(i%3)*1.3,1+Math.floor(i/3)*1.35,.76+(i%3)*.07,i);
- const levelData=sampleFarm();
- house(4.0,2.7,levelData.house);
- well(9.5,7.8);
- for(let i=0;i<19;i++){const x=((i*7+3)%124)/10,y=((i*11+4)%122)/10;if(x>8.6&&y<4.2||x<6&&y>8.3||x>3.7&&x<8&&y>2.3&&y<6.6)continue;bush(x,y)}
- textAt(3.2,12.6,'ПОЛЕ','800 13px system-ui','#fff5dc');
- textAt(2.4,5.5,'САД','800 13px system-ui','#fff5dc');
+ for(let x=1;x<30;x++)for(let y of [11,12])road(x,y);
+ for(let y=2;y<30;y++)for(let x of [12,13])road(x,y);
+ const drawables=[
+  ...ZONES.map(z=>({depth:depth(z.x+1.5,z.y+1.5),draw:()=>miniBuilding(z)})),
+  ...Array.from({length:20},(_,i)=>({depth:depth(1+(i*7)%29,1+(i*13)%28),draw:()=>{
+   const x=1+(i*7)%29,y=1+(i*13)%28;
+   if(ZONES.some(z=>Math.abs(z.x-x)<3&&Math.abs(z.y-y)<3))return;
+   tree(x,y,.6+(i%3)*.07,i)
+  }}))
+ ].sort((a,b)=>a.depth-b.depth);
+ for(const d of drawables)d.draw();
  ctx.restore();
  if(!prefersReduced){clock+=.016;raf=requestAnimationFrame(draw)}
 }
+function zoneScreenPosition(z){
+ const w=scene.clientWidth,h=scene.clientHeight,s=view.zoom*Math.min(w/1700,h/900,1.12);
+ const p=iso(z.x+1.5,z.y+1.5,40);
+ const r=scene.getBoundingClientRect();
+ return {x:r.left+w*.5+view.x+p.x*s,y:r.top+h*.49+view.y+p.y*s}
+}
+function pickZone(e){
+ let best=null,dist=Infinity;
+ for(const z of ZONES){const p=zoneScreenPosition(z),d=Math.hypot(p.x-e.clientX,p.y-e.clientY);if(d<dist){dist=d;best=z}}
+ return dist<Math.max(42,65*view.zoom)?best:null
+}
+function selectZone(z){
+ selectedZone=z;
+ const field=overlay.querySelector('#tf2Selected'),enter=overlay.querySelector('#tf2Enter');
+ field.textContent=z?z.label+(availableZone(z)?'':' 🔒'):'Выберите здание на карте';
+ enter.disabled=!z;enter.textContent=z&&availableZone(z)?'Войти':'Условия открытия';
+ renderOnce()
+}
+function enterSelected(){
+ const z=selectedZone;if(!z)return;
+ if(z.kind==='expansion'){
+  if(availableZone(z)){hide();switchEstateMap(2);showWorld()}
+  else selectZone(z);
+  return
+ }
+ hide();if(typeof enterZone==='function')enterZone(z.name)
+}
+function clientRotate(delta){view.yaw=(view.yaw+delta+2*Math.PI)%(Math.PI*2);renderOnce();const e=overlay.querySelector('#tf2Angle');if(e)e.textContent='⟳ '+Math.round(view.yaw*180/Math.PI)+'°'}
 function renderOnce(){if(prefersReduced&&open)draw()}
 function zoom(f){
  view.zoom=Math.min(3.1,Math.max(.5,view.zoom*f));
  renderOnce()
 }
-function reset(){view={x:0,y:0,zoom:1};renderOnce()}
+function reset(){view={x:0,y:0,zoom:1,yaw:0};renderOnce();clientRotate(0)}
 function hide(){if(!open)return;open=false;overlay.hidden=true;cancelAnimationFrame(raf);raf=0;pointer.clear();moving=false;document.body.style.overflow=overlay.dataset.prevOverflow||''}
 function show(){
  if(open)return;
@@ -159,26 +250,26 @@ function show(){
 }
 function onPointerDown(e){
  if(!open)return;scene.setPointerCapture(e.pointerId);pointer.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(pointer.size===1){lastPosition={x:e.clientX,y:e.clientY};moving=true;scene.classList.add('dragging')}
+ if(pointer.size===1){lastPosition={x:e.clientX,y:e.clientY};downPosition={x:e.clientX,y:e.clientY};dragged=false;moving=true;scene.classList.add('dragging')}
  if(pointer.size===2)lastDistance=distance()
 }
 function distance(){let a=[...pointer.values()];return a.length<2?0:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)}
 function onPointerMove(e){
  if(!pointer.has(e.pointerId))return;pointer.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(pointer.size===1&&lastPosition){view.x+=e.clientX-lastPosition.x;view.y+=e.clientY-lastPosition.y;lastPosition={x:e.clientX,y:e.clientY}}
+ if(pointer.size===1&&lastPosition){const dx=e.clientX-lastPosition.x,dy=e.clientY-lastPosition.y;if(Math.hypot(e.clientX-downPosition.x,e.clientY-downPosition.y)>8)dragged=true;if(e.buttons===2||e.shiftKey){view.x+=dx;view.y+=dy}else{clientRotate(dx*.009);view.y+=dy*.28}lastPosition={x:e.clientX,y:e.clientY}}
  else if(pointer.size===2){let newD=distance();if(lastDistance>0&&newD>0)zoom(newD/lastDistance);lastDistance=newD;lastPosition=null}
  renderOnce()
 }
-function onPointerEnd(e){pointer.delete(e.pointerId);lastPosition=pointer.size===1?[...pointer.values()][0]:null;if(pointer.size<2)lastDistance=0;if(!pointer.size){moving=false;scene.classList.remove('dragging')}renderOnce()}
+function onPointerEnd(e){if(pointer.size===1&&!dragged)selectZone(pickZone(e));pointer.delete(e.pointerId);lastPosition=pointer.size===1?[...pointer.values()][0]:null;if(pointer.size<2)lastDistance=0;if(!pointer.size){moving=false;scene.classList.remove('dragging')}renderOnce()}
 function onWheel(e){e.preventDefault();zoom(e.deltaY<0?1.12:.89)}
 function setup(){
- const style=document.createElement('link');style.rel='stylesheet';style.href='/tf2/tf2.css?v=1';document.head.append(style);
+ const style=document.createElement('link');style.rel='stylesheet';style.href='/tf2/tf2.css?v=3';document.head.append(style);
  const map=document.getElementById('estateMap');
  if(!map)return;
  const header=document.querySelector('#world .row')||map.parentElement;
  launch=document.createElement('button');launch.id='tf2Launch';launch.type='button';launch.textContent='🌿 TankFarm 2.0 Beta';launch.title='Новая изометрическая карта — только тестовая версия';header.append(launch);
  overlay=document.createElement('div');overlay.id='tf2Overlay';overlay.hidden=true;
- overlay.innerHTML='<header id="tf2Top"><div id="tf2Brand">🌿 TANKFARM <span class="tf2Beta">2.0 BETA</span></div><div class="tf2Chip" id="tf2Level">Уровень —</div><div class="tf2Chip" id="tf2Coins">🪙 —</div><div class="tf2Chip" id="tf2XP">⭐ —</div><div id="tf2Controls"><button id="tf2ZoomIn" title="Приблизить">＋</button><button id="tf2ZoomOut" title="Отдалить">−</button><button id="tf2Reset">⌖ Центр</button><button id="tf2Close">✕ Вернуться к игре</button></div></header><main id="tf2Scene"><canvas id="tf2Canvas" aria-label="Изометрическая 2.5D-карта усадьбы"></canvas><div id="tf2Flag"><strong>Усадьба 2.0</strong>Визуальный прототип · этап 1</div><div id="tf2Help">🖱 Перетаскивай карту мышью или пальцем. Колёсико мыши и жест двумя пальцами меняют масштаб. Это визуальный режим — прогресс не изменяется.</div><div id="tf2Error"></div></main><footer id="tf2Bottom"><span>Дом · поле · сад · колодец · пруд · дорожки</span><span>Только тестовая версия • старая карта сохранена</span></footer>';
+ overlay.innerHTML='<header id="tf2Top"><div id="tf2Brand">🌿 TANKFARM <span class="tf2Beta">2.0 BETA</span></div><div class="tf2Chip" id="tf2Level">Уровень —</div><div class="tf2Chip" id="tf2Coins">🪙 —</div><div class="tf2Chip" id="tf2XP">⭐ —</div><div id="tf2Controls"><button id="tf2RotateL" title="Повернуть влево">↶</button><button id="tf2RotateR" title="Повернуть вправо">↷</button><button id="tf2ZoomIn" title="Приблизить">＋</button><button id="tf2ZoomOut" title="Отдалить">−</button><button id="tf2Reset">⌖ Центр</button><button id="tf2Close">✕ Вернуться к игре</button></div></header><main id="tf2Scene"><canvas id="tf2Canvas" aria-label="Изометрическая 2.5D-карта усадьбы"></canvas><div id="tf2Flag"><strong>Усадьба 2.0</strong><span id="tf2Angle">⟳ 0°</span></div><div id="tf2Help">🖱 Один палец / левая кнопка — вращение. Shift + мышь / правая кнопка — перемещение. Два пальца — масштаб. Нажми здание для входа.</div><div id="tf2Error"></div><div id="tf2Info"><strong id="tf2Selected">Выберите здание на карте</strong><button id="tf2Enter" disabled>Войти</button></div></main><footer id="tf2Bottom"><span>Все основные здания TankFarm 1.0 · вращение на 360° · выбор зданий</span><span>Только тестовая версия • старая карта сохранена</span></footer>';
  document.body.append(overlay);scene=overlay.querySelector('#tf2Scene');canvas=overlay.querySelector('#tf2Canvas');ctx=canvas.getContext('2d',{alpha:true});
  if(!ctx){launch.disabled=true;launch.textContent='2.0: Canvas недоступен';return}
  launch.addEventListener('click',show);
@@ -186,11 +277,16 @@ function setup(){
  overlay.querySelector('#tf2ZoomIn').addEventListener('click',()=>zoom(1.2));
  overlay.querySelector('#tf2ZoomOut').addEventListener('click',()=>zoom(1/1.2));
  overlay.querySelector('#tf2Reset').addEventListener('click',reset);
+ overlay.querySelector('#tf2RotateL').addEventListener('click',()=>clientRotate(-Math.PI/4));
+ overlay.querySelector('#tf2RotateR').addEventListener('click',()=>clientRotate(Math.PI/4));
+ overlay.querySelector('#tf2Enter').addEventListener('click',enterSelected);
  scene.addEventListener('pointerdown',onPointerDown);
  scene.addEventListener('pointermove',onPointerMove);
  scene.addEventListener('pointerup',onPointerEnd);
  scene.addEventListener('pointercancel',onPointerEnd);
  scene.addEventListener('wheel',onWheel,{passive:false});
+ scene.addEventListener('contextmenu',e=>e.preventDefault());
+ scene.addEventListener('dblclick',e=>{selectZone(pickZone(e));enterSelected()});
  document.addEventListener('keydown',e=>{if(open&&e.key==='Escape')hide()});
  resizeObserver=new ResizeObserver(()=>renderOnce());resizeObserver.observe(scene);
  window.tankFarm2Beta={open:show,close:hide};
