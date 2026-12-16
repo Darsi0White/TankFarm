@@ -435,11 +435,12 @@ function miniBuilding(z){
  }else{
   modelBuilding(z,{w:3.7,d:3.3,h:kind==='house'?71:49,wall:'#dec6a6',roof:sampleFarm().house>10?'#895449':'#b76851',style:'cottage'});
  }
- labelAbove(x+1.7,y+1.6,kind==='factory'?138:kind==='well'?112:kind==='trophy'||kind==='exchange'?139:kind==='house'?139:112,z.label);
+ labelAbove(x+(kind==='garage'?3.2:1.7),y+(kind==='garage'?2.7:1.6),kind==='garage'?162:kind==='factory'?138:kind==='well'?112:kind==='trophy'||kind==='exchange'?139:kind==='house'?139:112,z.label);
  ctx.restore()
 }
 function draw(){
  if(!open)return;
+ if(interiorActive){if(!prefersReduced)raf=requestAnimationFrame(draw);return}
  const w=scene.clientWidth,h=scene.clientHeight;
  const dpr=Math.min(window.devicePixelRatio||1,2);
  if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}
