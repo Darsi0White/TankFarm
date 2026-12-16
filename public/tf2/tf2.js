@@ -194,18 +194,18 @@ function rebuildWorld(force=false){
  const signature=active.map(z=>z.name).join('|');
  if(!force&&signature===worldSignature)return false;
  const old=worldSignature;worldSignature=signature;
- worldCols=Math.min(5,Math.max(2,Math.ceil(Math.sqrt(active.length*1.35))));
+ // Fixed grid slots preserve the positions of previously unlocked buildings.
+ // New buildings extend the estate southward, instead of reshuffling the old map.
+ worldCols=3;
  worldRows=Math.max(1,Math.ceil(active.length/worldCols));
- const spacing=10;
- WORLD=Math.max(24,Math.max(worldCols,worldRows)*spacing+6);
+ const spacing=11;
+ WORLD=Math.max(37,12+worldRows*spacing);
  active.forEach((z,i)=>{
-  const col=i%worldCols,row=Math.floor(i/worldCols);
-  const xStart=(WORLD-(worldCols-1)*spacing-6)/2;
-  const yStart=(WORLD-(worldRows-1)*spacing-6)/2;
-  z.x=xStart+col*spacing;z.y=yStart+row*spacing
+  z.x=5+(i%worldCols)*spacing;
+  z.y=5+Math.floor(i/worldCols)*spacing;
  });
  visibleZones=active;
- if(old&&old!==signature){view.x=0;view.y=0;view.zoom=1}
+ if(old&&old!==signature){view.zoom=Math.min(view.zoom,1.5)}
  return true
 }
 let selectedZone=null,dragged=false,downPosition=null;
