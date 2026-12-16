@@ -188,9 +188,12 @@ const ZONES=[
  ['Рыбак','fisher'],['Охрана','security'],['Компьютерный центр','computer'],
  ['Заречье','expansion']
 ].map(([name,kind])=>({name,kind,x:0,y:0,label:name==='garage'?'Танки':name}));
+const winterZone={name:'Новогодний ивент',kind:'winter',x:0,y:0,label:'🎄 Новогодняя ёлка'};
+function winterActive(){return window.TF2HolidayBridge?.active?.()===true}
 let visibleZones=[],worldCols=3,worldRows=2,worldSignature='';
 function rebuildWorld(force=false){
  const active=ZONES.filter(availableZone);
+ if(winterActive())active.push(winterZone);
  const signature=active.map(z=>z.name).join('|');
  if(!force&&signature===worldSignature)return false;
  const old=worldSignature;worldSignature=signature;
@@ -219,6 +222,7 @@ function touchGesture(){const a=[...pointer.values()];if(a.length<2)return null;
 function setTouchMode(mode){touchMode=mode;const a=overlay.querySelector('#tf2ModePan'),b=overlay.querySelector('#tf2ModeRotate');if(a){a.classList.toggle('active',mode==='pan');a.setAttribute('aria-pressed',String(mode==='pan'))}if(b){b.classList.toggle('active',mode==='rotate');b.setAttribute('aria-pressed',String(mode==='rotate'))}}
 function availableZone(z){
  if(!z)return false;
+ if(z.kind==='winter')return winterActive();
  const bridge=window.TF2EstateBridge;
  try{
   if(bridge&&typeof bridge.zoneStatus==='function')return !!bridge.zoneStatus(z.name).open;
@@ -415,12 +419,31 @@ function modelHangar(z){
  // Hangar vent and service door details.
  boxIso(back+1,y+.06,1.7,.3,18,'#5e7163','#445549','#526459',45);
 }
+function modelWinterTree(z){
+ const x=z.x+1.9,y=z.y+1.8,p=iso(x,y,0);
+ ellipseAt(x,y,53,19,'#d7e9f2');
+ boxIso(x-.18,y-.18,.36,.36,20,'#886749','#65513b','#75583f',0);
+ for(const [height,width,color] of [[34,31,'#255c51'],[51,27,'#287a61'],[68,22,'#419579'],[84,16,'#55ac86']]){
+  const base=iso(x,y,height-10),tip=iso(x,y,height+31);
+  pPath([{x:base.x-width,y:base.y+9},{x:tip.x,y:tip.y},{x:base.x+width,y:base.y+9}],color,'#225444',1.8)
+ }
+ const tip=iso(x,y,123);
+ ctx.fillStyle='#ffe79d';ctx.font='bold 23px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('★',tip.x,tip.y);
+ const icons=['#f5c055','#e55c66','#7de6ff','#f2d478','#ea9bdb'];
+ for(let i=0;i<12;i++){
+  const h=30+(i%4)*19,px=(Math.sin(i*2.7)*13)*(1-h/170),q=iso(x,y,h);
+  ctx.beginPath();ctx.arc(q.x+px,q.y,2.7,0,Math.PI*2);ctx.fillStyle=icons[i%icons.length];ctx.fill()
+ }
+ const level=window.TF2HolidayBridge?.level?.()||1;
+ labelAbove(x,y,146,'🎄 Ёлка · уровень '+level);
+}
 function miniBuilding(z){
  const x=z.x,y=z.y,kind=z.kind,locked=!availableZone(z);
  ctx.save();
  if(selectedZone===z)ellipseAt(x+1.6,y+1.7,74,25,'#ffe28b8c');
  if(locked){ctx.restore();return;}
- if(kind==='garage'){modelHangar(z)}
+ if(kind==='winter'){modelWinterTree(z)}
+ else if(kind==='garage'){modelHangar(z)}
  else if(kind==='garden'){
   boxIso(x-.25,y-.25,4.4,4,5,'#b6ad89','#968d73','#a9a182');
   for(let i=0;i<6;i++)tree(x+.35+(i%3)*1.3,y+.45+Math.floor(i/3)*1.4,.8,i)
@@ -477,7 +500,7 @@ function miniBuilding(z){
  }else{
   modelBuilding(z,{w:3.7,d:3.3,h:kind==='house'?71:49,wall:'#dec6a6',roof:sampleFarm().house>10?'#895449':'#b76851',style:'cottage'});
  }
- labelAbove(x+(kind==='garage'?3.2:1.7),y+(kind==='garage'?2.7:1.6),kind==='garage'?162:kind==='factory'?138:kind==='well'?112:kind==='trophy'||kind==='exchange'?139:kind==='house'?139:112,z.label);
+ if(kind!=='winter')labelAbove(x+(kind==='garage'?3.2:1.7),y+(kind==='garage'?2.7:1.6),kind==='garage'?162:kind==='factory'?138:kind==='well'?112:kind==='trophy'||kind==='exchange'?139:kind==='house'?139:112,z.label);
  ctx.restore()
 }
 function fitScale(w,h){
@@ -526,7 +549,7 @@ function draw(){
 }
 function zoneScreenPosition(z){
  const w=scene.clientWidth,h=scene.clientHeight,s=view.zoom*fitScale(w,h);
- const p=iso(z.x+(z.kind==='garage'?3.2:1.6),z.y+(z.kind==='garage'?2.7:1.6),z.kind==='garage'?72:40);
+ const p=iso(z.x+(z.kind==='garage'?3.2:1.6),z.y+(z.kind==='garage'?2.7:1.6),z.kind==='garage'?72:z.kind==='winter'?80:40);
  const r=scene.getBoundingClientRect();
  return {x:r.left+w*.5+view.x+p.x*s,y:r.top+h*.49+view.y+p.y*s}
 }
@@ -610,12 +633,14 @@ function refreshViewData(){
  overlay.querySelector('#tf2Coins').textContent='🪙 '+format(f.coins);
  overlay.querySelector('#tf2XP').textContent='⭐ '+format(f.xp);
  const button=overlay.querySelector('#tf2ProfileButton');if(button)button.textContent='⭐ Усадьба · уровень '+format(f.zoneCount);
+ const winter=overlay.querySelector('#tf2Winter');if(winter)winter.hidden=!winterActive();
  refreshHudMail();
 }
 function openInterior(z){
  if(!z||!availableZone(z))return;
+ if(z.kind==='winter'&&!winterActive())return;
  if(z.kind==='expansion'){view.x-=80;view.y+=40;renderOnce();return}
- const isGarage=z.name==='garage',elPanel=document.getElementById(isGarage?'garage':'farm');
+ const isWinter=z.kind==='winter',isGarage=z.name==='garage',elPanel=document.getElementById(isGarage?'garage':'farm');
  if(!elPanel)return;
  if(interiorActive)closeInterior();
  interiorActive=true;scene.hidden=true;
@@ -623,7 +648,8 @@ function openInterior(z){
  overlay.querySelector('#tf2InteriorName').textContent=z.label;
  moveIntoInterior(elPanel);elPanel.hidden=false;
  try{
-  if(isGarage){if(window.TF2EstateBridge?.openSection)window.TF2EstateBridge.openSection('garage');else if(typeof render==='function')render()}
+  if(isWinter){window.TF2HolidayBridge?.render?.()}
+  else if(isGarage){if(window.TF2EstateBridge?.openSection)window.TF2EstateBridge.openSection('garage');else if(typeof render==='function')render()}
   else{
    if(window.TF2EstateBridge?.openSection){window.TF2EstateBridge.openSection(z.name)}
    else {if(typeof farmPage!=='undefined')farmPage=z.name;if(typeof renderFarm==='function')renderFarm()}
@@ -701,13 +727,13 @@ function onPointerEnd(e){
 }
 function onWheel(e){e.preventDefault();zoom(e.deltaY<0?1.12:.89)}
 function setup(){
- const style=document.createElement('link');style.rel='stylesheet';style.href='/tf2/tf2.css?v=20261216-growing-map';document.head.append(style);
+ const style=document.createElement('link');style.rel='stylesheet';style.href='/tf2/tf2.css?v=20261216-hangar-winter2';document.head.append(style);
  const map=document.getElementById('estateMap');
  if(!map)return;
  const header=document.querySelector('#world .row')||map.parentElement;
  launch=document.createElement('button');launch.id='tf2Launch';launch.type='button';launch.textContent='🌿 TankFarm 2.0 Beta';launch.title='Новая изометрическая карта — только тестовая версия';header.append(launch);
  overlay=document.createElement('div');overlay.id='tf2Overlay';overlay.hidden=true;
- overlay.innerHTML='<header id="tf2Top"> <div id="tf2Brand">🌿 TANKFARM <span class="tf2Beta">2.0 BETA</span></div> <button id="tf2ProfileButton" type="button" title="Открыть профиль усадьбы">⭐ Усадьба · уровень —</button> <span id="tf2Level" hidden></span><span class="tf2Chip" id="tf2Coins">🪙 —</span><span class="tf2Chip tf2HiddenXP" id="tf2XP">⭐ —</span> <div id="tf2Community"> <button id="tf2Mail" type="button">✉ Почта</button> <button id="tf2Friends" type="button">👥 Друзья</button> <button id="tf2Messages" type="button">💬 Сообщения</button> <button id="tf2Rating" type="button">🏆 Рейтинг</button> </div> <div id="tf2Controls"> <button id="tf2RotateL" title="Повернуть влево">↶</button><button id="tf2RotateR" title="Повернуть вправо">↷</button> <button id="tf2ZoomIn" title="Приблизить">＋</button><button id="tf2ZoomOut" title="Отдалить">−</button> <button id="tf2Reset">⌖ Центр</button><button id="tf2Close">✕ Вернуться к игре</button> </div></header> <main id="tf2Scene"> <div id="tf2TouchModes" role="group" aria-label="Управление камерой"><button id="tf2ModePan" type="button" class="active" aria-pressed="true">✥ Двигать</button><button id="tf2ModeRotate" type="button" aria-pressed="false">⟳ Вращать</button></div> <canvas id="tf2Canvas" aria-label="Изометрическая 2.5D-карта усадьбы"></canvas> <div id="tf2Help">📱 Одним пальцем перемещай или вращай карту, двумя — приближай и поворачивай. Открытые постройки появляются при развитии усадьбы.</div> <div id="tf2Error"></div> </main> <section id="tf2Interior" hidden><div id="tf2InteriorBar"><button id="tf2BackToMap">← К карте 2.0</button><strong id="tf2InteriorName">Раздел</strong></div><div id="tf2InteriorContent"></div></section> <div id="tf2Profile" hidden><div id="tf2ProfileCard"><div class="tf2ProfileHeading"><strong>Профиль усадьбы</strong><button id="tf2ProfileClose">✕</button></div><div id="tf2ProfileBody"></div></div></div> <footer id="tf2Bottom"><span>Усадьба расширяется по мере открытия построек</span><span>Тестовая версия • сохранения не затрагиваются</span></footer>';
+ overlay.innerHTML='<header id="tf2Top"> <div id="tf2Brand">🌿 TANKFARM <span class="tf2Beta">2.0 BETA</span></div> <button id="tf2ProfileButton" type="button" title="Открыть профиль усадьбы">⭐ Усадьба · уровень —</button> <span id="tf2Level" hidden></span><span class="tf2Chip" id="tf2Coins">🪙 —</span><span class="tf2Chip tf2HiddenXP" id="tf2XP">⭐ —</span> <div id="tf2Community"> <button id="tf2Mail" type="button">✉ Почта</button> <button id="tf2Friends" type="button">👥 Друзья</button> <button id="tf2Messages" type="button">💬 Сообщения</button> <button id="tf2Rating" type="button">🏆 Рейтинг</button> <button id="tf2Winter" type="button" hidden>🎄 Новогодний ивент</button> </div> <div id="tf2Controls"> <button id="tf2RotateL" title="Повернуть влево">↶</button><button id="tf2RotateR" title="Повернуть вправо">↷</button> <button id="tf2ZoomIn" title="Приблизить">＋</button><button id="tf2ZoomOut" title="Отдалить">−</button> <button id="tf2Reset">⌖ Центр</button><button id="tf2Close">✕ Вернуться к игре</button> </div></header> <main id="tf2Scene"> <div id="tf2TouchModes" role="group" aria-label="Управление камерой"><button id="tf2ModePan" type="button" class="active" aria-pressed="true">✥ Двигать</button><button id="tf2ModeRotate" type="button" aria-pressed="false">⟳ Вращать</button></div> <canvas id="tf2Canvas" aria-label="Изометрическая 2.5D-карта усадьбы"></canvas> <div id="tf2Help">📱 Одним пальцем перемещай или вращай карту, двумя — приближай и поворачивай. Открытые постройки появляются при развитии усадьбы.</div> <div id="tf2Error"></div> </main> <section id="tf2Interior" hidden><div id="tf2InteriorBar"><button id="tf2BackToMap">← К карте 2.0</button><strong id="tf2InteriorName">Раздел</strong></div><div id="tf2InteriorContent"></div></section> <div id="tf2Profile" hidden><div id="tf2ProfileCard"><div class="tf2ProfileHeading"><strong>Профиль усадьбы</strong><button id="tf2ProfileClose">✕</button></div><div id="tf2ProfileBody"></div></div></div> <footer id="tf2Bottom"><span>Усадьба расширяется по мере открытия построек</span><span>Тестовая версия • сохранения не затрагиваются</span></footer>';
  document.body.append(overlay);scene=overlay.querySelector('#tf2Scene');canvas=overlay.querySelector('#tf2Canvas');ctx=canvas.getContext('2d',{alpha:true});
  if(!ctx){launch.disabled=true;launch.textContent='2.0: Canvas недоступен';return}
  launch.addEventListener('click',show);
@@ -719,6 +745,7 @@ function setup(){
  overlay.querySelector('#tf2Friends').addEventListener('click',()=>openSocial('friends'));
  overlay.querySelector('#tf2Messages').addEventListener('click',()=>openSocial('messages'));
  overlay.querySelector('#tf2Rating').addEventListener('click',()=>openSocial('rating'));
+ overlay.querySelector('#tf2Winter').addEventListener('click',()=>openInterior(winterZone));
  overlay.querySelector('#tf2ProfileButton').addEventListener('click',profileOpen);
  overlay.querySelector('#tf2ProfileClose').addEventListener('click',()=>overlay.querySelector('#tf2Profile').hidden=true);
  overlay.querySelector('#tf2Profile').addEventListener('click',e=>{if(e.target.id==='tf2Profile')e.currentTarget.hidden=true});
@@ -737,12 +764,12 @@ function setup(){
  scene.addEventListener('dblclick',e=>e.preventDefault());
  document.addEventListener('keydown',e=>{if(open&&e.key==='Escape')hide()});
  resizeObserver=new ResizeObserver(()=>renderOnce());resizeObserver.observe(scene);
- window.tankFarm2Beta={open:show,close:hide,refresh(){
+ window.tankFarm2Beta={open:show,close:hide,isOpen:()=>open,backToMap:closeInterior,refresh(){
  if(!open)return;
  rebuildWorld();refreshViewData();renderOnce()
 },navigate(name){
  if(!open)return false;
- const z=ZONES.find(x=>x.name===name);
+ const z=name==='Новогодний ивент'?winterZone:ZONES.find(x=>x.name===name);
  if(z&&availableZone(z)){openInterior(z);return true}
  if(name==='Почта'){openInterior({name:'Почта',kind:'mail',label:'Почта'});return true}
  return false
