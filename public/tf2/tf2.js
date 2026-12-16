@@ -6,7 +6,7 @@
 if(location.hostname!=='tankfarm-staging.cvote3.workers.dev')return;
 let open=false, raf=0,canvas,ctx,overlay,scene,launch,resizeObserver;
 let view={x:0,y:0,zoom:1,yaw:0},pointer=new Map(),moving=false,lastPosition=null,lastDistance=0,clock=0;
-const WORLD=31,HALF_X=31,HALF_Y=16;
+const WORLD=57,HALF_X=31,HALF_Y=16;
 const cropColors=['#78ba65','#a0c95e','#e7c45e','#ef9c55','#c69b71','#a5d681'];
 const tiles=[],wood=[];
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -176,14 +176,17 @@ function well(x,y){
 }
 function bush(x,y){ellipseAt(x,y,10,5,'#4e8a4c');ellipseAt(x,y-.05,7,3,'#7dbb60')}
 
+/* Spacious 6×4 districts; no adjacent footprints even at 45-degree rotations. */
 const ZONES=[
- ['Дом',5,5,'house'],['Поле',3,20,'field'],['Сад',4,13,'garden'],['Животные',9,23,'animal'],
- ['Акваферма',16,26,'pond'],['Колодец',10,17,'well'],['Производство',17,5,'factory'],
- ['Шахта',24,5,'mine'],['Рынок',11,9,'market'],['Раскопки',24,12,'dig'],
- ['Коллекции',20,15,'collection'],['Путешествия',25,20,'travel'],['Трофейная',19,21,'trophy'],
- ['Обменная',14,17,'exchange'],['Почта',9,3,'mail'],['Задания',14,2,'tasks'],
- ['garage',2,3,'garage'],['Рыбак',21,27,'fisher'],['Охрана',26,27,'security'],
- ['Компьютерный центр',27,23,'computer'],['Заречье',28,16,'expansion']
+ ['garage',4,4,'garage'],['Почта',14,4,'mail'],['Задания',24,4,'tasks'],
+ ['Дом',34,4,'house'],['Рынок',44,4,'market'],
+ ['Сад',4,17,'garden'],['Поле',14,17,'field'],['Животные',24,17,'animal'],
+ ['Колодец',34,17,'well'],['Обменная',44,17,'exchange'],
+ ['Акваферма',4,30,'pond'],['Производство',14,30,'factory'],
+ ['Шахта',24,30,'mine'],['Раскопки',34,30,'dig'],['Коллекции',44,30,'collection'],
+ ['Рыбак',4,43,'fisher'],['Путешествия',14,43,'travel'],
+ ['Трофейная',24,43,'trophy'],['Охрана',34,43,'security'],
+ ['Компьютерный центр',44,43,'computer'],['Заречье',51,43,'expansion']
 ].map(([name,x,y,kind])=>({name,x,y,kind,label:name==='garage'?'Танки':name}));
 let selectedZone=null,dragged=false,downPosition=null;
 let interiorActive=false,originalPositions=new Map();
@@ -192,9 +195,14 @@ function position(e){return {x:e.clientX,y:e.clientY}}
 function touchGesture(){const a=[...pointer.values()];if(a.length<2)return null;return {cx:(a[0].x+a[1].x)/2,cy:(a[0].y+a[1].y)/2,dist:Math.hypot(a[1].x-a[0].x,a[1].y-a[0].y),angle:Math.atan2(a[1].y-a[0].y,a[1].x-a[0].x)}}
 function setTouchMode(mode){touchMode=mode;const a=overlay.querySelector('#tf2ModePan'),b=overlay.querySelector('#tf2ModeRotate');if(a){a.classList.toggle('active',mode==='pan');a.setAttribute('aria-pressed',String(mode==='pan'))}if(b){b.classList.toggle('active',mode==='rotate');b.setAttribute('aria-pressed',String(mode==='rotate'))}}
 function availableZone(z){
- try{if(z.kind==='expansion')return typeof expansionOpen==='function'&&expansionOpen();
-  return z.name==='garage'||(typeof zoneOpen==='function'&&zoneOpen(z.name));
- }catch{return false}
+ if(!z)return false;
+ const bridge=window.TF2EstateBridge;
+ try{
+  if(bridge&&typeof bridge.zoneStatus==='function')return !!bridge.zoneStatus(z.name).open;
+  if(z.name==='garage')return true;
+  if(z.kind==='expansion')return typeof expansionOpen==='function'&&expansionOpen();
+  return typeof zoneOpen==='function'&&!!zoneOpen(z.name)
+ }catch(e){console.warn('TF2 zone state:',z.name,e);return false}
 }
 function hill(x,y,color='#607c63'){
  boxIso(x,y,2,2,14,color,'#4e674f','#677a60');
@@ -454,11 +462,10 @@ function openInterior(z){
  overlay.querySelector('#tf2InteriorName').textContent=z.label;
  moveIntoInterior(elPanel);elPanel.hidden=false;
  try{
-  if(isGarage){if(typeof render==='function')render()}
+  if(isGarage){if(window.TF2EstateBridge?.openSection)window.TF2EstateBridge.openSection('garage');else if(typeof render==='function')render()}
   else{
-   if(typeof farmPage!=='undefined')farmPage=z.name;
-   if(typeof insideHouse!=='undefined')insideHouse=false;
-   if(typeof renderFarm==='function')renderFarm()
+   if(window.TF2EstateBridge?.openSection){window.TF2EstateBridge.openSection(z.name)}
+   else {if(typeof farmPage!=='undefined')farmPage=z.name;if(typeof renderFarm==='function')renderFarm()}
   }
  }catch(err){
   console.error('TF2 interior failed',err);
