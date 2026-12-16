@@ -474,7 +474,8 @@ window.TF2EstateBridge={
   if(!zoneOpen(name))return false;
   farmPage=name;insideHouse=false;renderFarm();return true
  },
- stats(){return {coins:farm.coins,xp:farm.xp,level:level(),house:farm.house}}
+ stats(){return {coins:farm.coins,xp:farm.xp,level:level(),house:farm.house}},
+ mailCount(){return (farm.mail||[]).filter(m=>!m.claimed).length+(farm.news||[]).filter(m=>!m.read).length}
 };
 function showWorld(){drawExpansion();refreshZones();$('world').hidden=false;$('farm').hidden=true;$('garage').hidden=true;$('worldStats').textContent='Уровень '+level()+' · '+fmt(farm.coins)+' монет'}function enterZone(page){if(page==='Аквариум')return;if(!zoneOpen(page)){if(constructionOrder.includes(page)&&eligibleBuild(page))constructionDialog(page);return;}insideHouse=false;$('world').hidden=true;if(page==='garage'){tab(false);render()}else{farmPage=page;tab(true)}window.scrollTo(0,0)}document.querySelectorAll('.mapzone').forEach(g=>{g.addEventListener('click',()=>enterZone(g.dataset.page));g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();enterZone(g.dataset.page)}})});
 function art(p,body,cls=''){let d=el('div',undefined,p);d.className='visual '+cls;d.innerHTML='<svg viewBox="0 0 240 145" xmlns="http://www.w3.org/2000/svg">'+body+'</svg>';return d}
