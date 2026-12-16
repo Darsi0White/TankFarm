@@ -380,14 +380,12 @@ function modelHangar(z){
   const outline=[iso(front+.06,y+.57,8),...Array.from({length:steps+1},(_,i)=>{const q=inner(i/steps);return iso(front+.06,q.yy,q.zz)}),iso(front+.06,y+span-.57,8)];
   pPath(outline,'#182321','#a2aaa0',1.8);
   // Tank is animated on the same axis as the garage: in, hidden, then back out.
-  // Clip against the entrance so it does not render through the walls.
+  // Keep the protruding nose visible at the doorway. Tank opacity fades to
+  // darkness once it has driven far enough into the covered interior.
   const motion=hangarTankOffset();
   const tx=front+motion.offset,ty=y+span*.49;
   ctx.save();
   ctx.globalAlpha*=motion.alpha;
-  ctx.beginPath();
-  outline.forEach((v,i)=>i?ctx.lineTo(v.x,v.y):ctx.moveTo(v.x,v.y));
-  ctx.closePath();ctx.clip();
   boxIso(tx-.65,ty-.75,1.35,1.5,12,'#515a47','#2a332c','#454c3f',8);
   boxIso(tx-.7,ty-.78,1.4,.25,12,'#222923','#151c19','#28312c',8);
   boxIso(tx-.7,ty+.52,1.4,.25,12,'#222923','#151c19','#28312c',8);
@@ -515,6 +513,8 @@ function draw(){
  if(!open)return;
  if(interiorActive){if(!prefersReduced)raf=requestAnimationFrame(draw);return}
  rebuildWorld();
+ const isWinter=winterActive();
+ scene.classList.toggle('tf2WinterScene',isWinter);
  const w=scene.clientWidth,h=scene.clientHeight;
  const dpr=Math.min(window.devicePixelRatio||1,2);
  if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}
@@ -524,7 +524,7 @@ function draw(){
  ctx.translate(w*.50+view.x,h*.49+view.y);ctx.scale(scale,scale);
  pPath([iso(-.75,-.75,-4),iso(WORLD_X+.75,-.75,-4),iso(WORLD_X+.75,WORLD_Y+.75,-4),iso(-.75,WORLD_Y+.75,-4)],'#5d8a64','#3d7653',2);
  for(let row=0;row<WORLD_Y;row+=2)for(let col=0;col<WORLD_X;col+=2)
-  rectIso(col,row,Math.min(2,WORLD_X-col),Math.min(2,WORLD_Y-row),0,(row+col)%6===0?'#84b676':'#8aba7a','#5d91503a');
+  rectIso(col,row,Math.min(2,WORLD_X-col),Math.min(2,WORLD_Y-row),0,isWinter?((row+col)%6===0?'#dcebf0':'#e8f4f3'):((row+col)%6===0?'#84b676':'#8aba7a'),isWinter?'#abc7c43a':'#5d91503a');
  // Roads follow current rows/columns, never reserve space for unopened buildings.
  for(let row=0;row<worldRows;row++){
   const y=visibleZones[row*worldCols]?.y+8.1;
