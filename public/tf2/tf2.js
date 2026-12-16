@@ -659,59 +659,145 @@ function refreshViewData(){
 
 /* Hangar-only interior. Actual battle filters and replay results remain powered
  * by the existing garage panel so cloud/local combat history is never duplicated. */
-function hangarSceneMarkup(){
- return '<div class="tf2HangarRoom" aria-label="Интерьер танкового ангара">'
+
+/* First vehicle follows the uploaded MS-1 reference: riveted high-sided hull,
+ * small multi-sided turret with domed cupola and characteristic road wheels. */
+function tf2VehicleSvg(stage){
+ const first=stage===0;
+ const name=['МС-1','Т-26','БТ-7','Т-34','ИС-2'][stage]||'МС-1';
+ const body=first?'M116 254 L154 188 L290 158 L466 195 L522 249 L498 300 L122 313 Z'
+  :stage===1?'M95 254 L155 206 L472 194 L552 251 L525 303 L110 313 Z'
+  :stage===2?'M85 249 L152 194 L482 174 L563 243 L530 310 L103 315 Z'
+  :stage===3?'M69 243 L166 184 L486 160 L575 231 L548 312 L90 317 Z'
+  :'M70 248 L162 181 L502 166 L591 240 L546 319 L81 319 Z';
+ const turret=first?'M247 156 L258 66 L367 51 L419 95 L434 175 L361 202 L250 197 Z'
+  :stage===1?'M244 176 L253 121 L413 105 L453 162 L428 209 L257 215 Z'
+  :stage===2?'M226 173 L271 110 L423 101 L470 176 L419 206 L247 215 Z'
+  :stage===3?'M229 180 L273 106 L423 103 Q477 120 465 176 L418 209 L240 214 Z'
+  :'M204 181 Q247 93 370 87 Q466 90 484 169 L439 218 L226 222 Z';
+ const barrel=first?'M404 102 L490 97 L542 103 L540 117 L487 120 L413 129 Z'
+  :stage<3?'M426 139 L532 126 L604 127 L603 144 L531 147 L434 160 Z'
+  :'M446 139 L558 120 L629 120 L632 146 L557 148 L457 168 Z';
+ const wheels=[155,205,252,297,344,392,438,481].map((x,i)=>'<circle cx="'+x+'" cy="'+(279+Math.sin(i*.65)*2)+'" r="'+(first?15:19)+'" fill="#6d7565" stroke="#1b2926" stroke-width="6"/><circle cx="'+x+'" cy="'+(279+Math.sin(i*.65)*2)+'" r="6" fill="#343f37"/>').join('');
+ const rivets=first?Array.from({length:34},(_,i)=>'<circle cx="'+(155+i%12*24)+'" cy="'+(184+Math.floor(i/12)*25)+'" r="2" fill="#28332b"/>').join(''):'';
+ const cupola=first?'<ellipse cx="327" cy="50" rx="68" ry="33" fill="#a3a99b" stroke="#485348" stroke-width="7"/><path d="M296 36 Q319 23 350 35" fill="none" stroke="#d0d5c7" stroke-width="3"/>'
+ :'<ellipse cx="333" cy="109" rx="35" ry="13" fill="#6c7d68" stroke="#37483a" stroke-width="5"/>';
+ return '<svg viewBox="0 0 640 370" role="img" aria-label="Стилизованная модель '+name+'" xmlns="http://www.w3.org/2000/svg">'
+ +'<defs><linearGradient id="tf2TankHull" x2=".8" y2="1"><stop stop-color="#a7ad9f"/><stop offset=".5" stop-color="#737e6d"/><stop offset="1" stop-color="#455344"/></linearGradient><linearGradient id="tf2TankTurret" x2="0" y2="1"><stop stop-color="#bac0b5"/><stop offset="1" stop-color="#59685b"/></linearGradient></defs>'
+ +'<ellipse cx="310" cy="333" rx="263" ry="22" fill="#0009"/>'
+ +'<path d="M79 266 L129 226 L512 224 L559 266 L547 307 L128 324 L69 299Z" fill="#222f29" stroke="#1a2522" stroke-width="8"/>'
+ +'<path d="M103 265 L148 240 L509 239 L529 267 L520 305 L128 312Z" fill="#3c483e" stroke="#8c9a83" stroke-width="4"/>'
+ +wheels
+ +'<path d="'+body+'" fill="url(#tf2TankHull)" stroke="#2f3e35" stroke-width="7"/>'
+ +(first?'<path d="M131 250 L75 155 L76 116 L101 114 L127 207L180 220 Z" fill="#7b827a" stroke="#303b34" stroke-width="7"/>':'')
+ +'<path d="'+turret+'" fill="url(#tf2TankTurret)" stroke="#344439" stroke-width="7"/>'
+ +'<path d="'+barrel+'" fill="#59675a" stroke="#26392d" stroke-width="6"/>'
+ +cupola
+ +rivets
+ +'<path d="M121 261L527 250" stroke="#a8ac9b" stroke-width="4" opacity=".8"/>'
+ +'<g fill="#e1e4d7" opacity=".6"><circle cx="266" cy="91" r="3"/><circle cx="293" cy="79" r="3"/><circle cx="356" cy="72" r="3"/><circle cx="400" cy="105" r="3"/></g>'
+ +'</svg>'
+}
+function hangarSceneMarkup(stage,decor={}){
+ const shelves=decor.shelves||0,gears=decor.gears||0,lamps=decor.lamps||0,tools=decor.tools||0;
+ const extras=
+ (shelves?'<div class="tf2HangarProp tf2HangarShelves">▤ '+(shelves>1?'▣ ':'')+(shelves>2?'▣':'')+'</div>':'')
+ +(gears?'<div class="tf2HangarProp tf2HangarGears">⚙'+(gears>1?' ⚙':'')+(gears>2?' ⚙':'')+'</div>':'')
+ +(tools?'<div class="tf2HangarProp tf2HangarWorkbench">▥ '+(tools>1?'🔧':'')+(tools>2?' ⚒':'')+'</div>':'');
+ return '<div class="tf2HangarRoom '+(lamps?'tf2HangarLighting'+lamps:'')+'" aria-label="Интерьер танкового ангара">'
   +'<div class="tf2HangarSteel"></div>'
   +'<div class="tf2HangarLamps"><i></i><i></i><i></i></div>'
   +'<div class="tf2HangarBackWall"><div class="tf2HangarSign">TANKFARM · ТАНКОВЫЙ АНГАР</div></div>'
-  +'<div class="tf2HangarFloor"></div>'
-  +'<div class="tf2HangarTank" aria-label="Танк в ангаре">'
-  +'<svg viewBox="0 0 640 370" role="img" aria-label="Низкополигональная модель танка с башней, пушкой и гусеницами" xmlns="http://www.w3.org/2000/svg">'
-  +'<defs><linearGradient id="tf2TankHull" x2=".8" y2="1"><stop stop-color="#89917b"/><stop offset=".48" stop-color="#545e4b"/><stop offset="1" stop-color="#323d33"/></linearGradient><linearGradient id="tf2TankTurret" x2="0" y2="1"><stop stop-color="#929d86"/><stop offset="1" stop-color="#465444"/></linearGradient></defs>'
-  +'<ellipse cx="314" cy="331" rx="263" ry="25" fill="#050e0dc0"/>'
-  +'<path d="M56 272 L132 221 L520 224 L570 271 L558 317 L116 330 L54 303 Z" fill="#212b27" stroke="#101c19" stroke-width="8"/>'
-  +'<path d="M85 274 L143 242 L490 243 L532 270 L522 310 L125 317 L85 298Z" fill="#303c32" stroke="#71806b" stroke-width="5"/>'
-  +'<g fill="#68725d" stroke="#192721" stroke-width="7"><circle cx="151" cy="289" r="20"/><circle cx="218" cy="287" r="26"/><circle cx="291" cy="283" r="27"/><circle cx="362" cy="280" r="26"/><circle cx="431" cy="279" r="24"/><circle cx="498" cy="280" r="20"/></g>'
-  +'<path d="M106 242 L160 184 L449 180 L535 242 L485 274 L144 279 Z" fill="url(#tf2TankHull)" stroke="#2b392e" stroke-width="6"/>'
-  +'<path d="M159 184 L212 163 L407 167 L449 180 L410 208 L204 219Z" fill="#a2a98e" stroke="#3b493c" stroke-width="6"/>'
-  +'<path d="M203 176 L247 114 L382 110 L423 154 L395 202 L250 210 Z" fill="url(#tf2TankTurret)" stroke="#293b30" stroke-width="7"/>'
-  +'<path d="M245 115 L289 89 L357 93 L383 111 L358 142 L281 148Z" fill="#a6b097" stroke="#3b4e3e" stroke-width="5"/>'
-  +'<path d="M380 130 L521 118 L610 124 L609 143 L526 145 L397 162 Z" fill="#424e40" stroke="#29382e" stroke-width="7"/>'
-  +'<path d="M571 118 L616 118 L619 148 L571 145Z" fill="#657261" stroke="#26382c" stroke-width="6"/>'
-  +'<rect x="272" y="106" width="70" height="13" rx="6" fill="#303f33"/><path d="M270 199 L384 191" stroke="#b3b69a" stroke-width="4"/>'
-  +'<path d="M178 208 L177 257 M439 203 L480 252" stroke="#25382b" stroke-width="7"/>'
-  +'<g fill="#b9c9b5"><circle cx="159" cy="240" r="8"/><circle cx="488" cy="236" r="8"/></g>'
-  +'</svg></div>'
-  +'<div class="tf2HangarFloorCaption">Танковый парк · учёт боёв и реплеев</div>'
+  +'<div class="tf2HangarFloor"></div>'+extras
+  +'<div class="tf2HangarTank">'+tf2VehicleSvg(stage)+'</div>'
+  +'<div class="tf2HangarFloorCaption">'+(['МС-1','Т-26','БТ-7','Т-34','ИС-2'][stage]||'МС-1')+' · модель '+(stage+1)+' / 5</div>'
   +'</div>';
 }
+function getHangarState(){return window.TF2EstateBridge?.hangar?.()||{stage:0,coins:0,models:[{name:'МС-1',index:0,unlocked:true}],decor:[]}}
 function initializeHangarInterior(panel){
  panel.replaceChildren();
  const layout=document.createElement('div');layout.className='tf2HangarLayout';
  const room=document.createElement('div');room.className='tf2HangarVisual';
- room.innerHTML=hangarSceneMarkup();
  const aside=document.createElement('aside');aside.className='tf2HangarAside';
- const toggle=document.createElement('button');toggle.type='button';toggle.className='tf2HangarBattlesToggle';
- toggle.textContent='⚔ Бои';toggle.setAttribute('aria-expanded','false');
- toggle.setAttribute('aria-controls','tf2HangarBattlePanel');
- const stats=document.createElement('div');stats.className='tf2HangarBattlePanel';
- stats.id='tf2HangarBattlePanel';stats.hidden=true;
- const description=document.createElement('p');description.className='tf2HangarHint';description.textContent='Фильтры по нации, уровню, типу танка и все сохранённые итоги боёв.';
- aside.append(toggle,description,stats);
- toggle.addEventListener('click',()=>{
-  const expanded=toggle.getAttribute('aria-expanded')!=='true';
-  toggle.setAttribute('aria-expanded',String(expanded));
-  toggle.textContent=expanded?'✕ Закрыть бои':'⚔ Бои';
-  stats.hidden=!expanded;
-  layout.classList.toggle('tf2HangarBattlesOpen',expanded);
-  if(expanded){
-   const garage=document.getElementById('garage');
-   if(garage){moveIntoHangarStats(garage,stats);garage.hidden=false;
+ const desc=document.createElement('p');desc.className='tf2HangarHint';desc.textContent='Развивай ангар, улучшай танк и сохраняй прежние модели в коллекции.';
+ const sections=[
+  ['battles','⚔ Бои'],['upgrades','⚙ Улучшения'],['collection','🏛 Коллекция танков']
+ ];
+ const tabs=new Map(),panels=new Map();
+ for(const [key,title] of sections){
+  const button=document.createElement('button');button.type='button';
+  button.className='tf2HangarBattlesToggle';button.textContent=title;
+  button.setAttribute('aria-expanded','false');
+  const area=document.createElement('div');area.className='tf2HangarBattlePanel';area.hidden=true;
+  area.id=key==='battles'?'tf2HangarBattlePanel':'tf2Hangar-'+key;
+  button.setAttribute('aria-controls',area.id);
+  tabs.set(key,button);panels.set(key,area);
+  aside.append(button,area);
+ }
+ const message=document.createElement('p');message.className='tf2HangarFeedback';message.setAttribute('role','status');
+ aside.append(desc,message);
+ function refreshScene(stage=null){
+  const s=getHangarState();const decor=Object.fromEntries((s.decor||[]).map(d=>[d.id,d.level]));
+  room.innerHTML=hangarSceneMarkup(stage===null?s.stage:stage,decor);
+ }
+ function refreshUpgrades(){
+  const s=getHangarState(),area=panels.get('upgrades');area.replaceChildren();
+  const heading=document.createElement('h3');heading.textContent='Улучшения ангара';area.append(heading);
+  const coins=document.createElement('p');coins.textContent='🪙 Монеты: '+Number(s.coins||0).toLocaleString('ru-RU');area.append(coins);
+  const next=s.models[s.stage+1];
+  const upgradeBtn=document.createElement('button');upgradeBtn.type='button';
+  upgradeBtn.textContent=next?'🚜 Следующая модель: '+next.name+' · '+next.price.toLocaleString('ru-RU')+' 🪙':'✓ Все модели открыты';
+  upgradeBtn.disabled=!next||s.coins<next.price;
+  upgradeBtn.addEventListener('click',()=>purchase('tank'));area.append(upgradeBtn);
+  for(const d of s.decor){
+   const line=document.createElement('div');line.className='tf2HangarUpgradeRow';
+   const label=document.createElement('span');label.textContent=d.name+' · '+d.level+'/'+d.max;
+   const button=document.createElement('button');button.type='button';
+   button.disabled=d.level>=d.max||s.coins<d.nextCost;
+   button.textContent=d.nextCost===null?'Максимум':'Улучшить · '+d.nextCost.toLocaleString('ru-RU')+' 🪙';
+   button.addEventListener('click',()=>purchase('decor',d.id));
+   line.append(label,button);area.append(line);
+  }
+ }
+ function refreshCollection(){
+  const s=getHangarState(),area=panels.get('collection');area.replaceChildren();
+  const title=document.createElement('h3');title.textContent='Коллекция танков';area.append(title);
+  const note=document.createElement('p');note.textContent='Открытые модели сохраняются навсегда. Выбор показывает старый танк, не заменяя текущий.';area.append(note);
+  for(const model of s.models){
+   const button=document.createElement('button');button.type='button';
+   button.textContent=(model.unlocked?'✓ ':'🔒 ')+model.name;
+   button.disabled=!model.unlocked;
+   if(model.index===s.stage)button.classList.add('tf2HangarModelCurrent');
+   button.addEventListener('click',()=>{refreshScene(model.index);message.textContent='Просмотр модели: '+model.name});
+   area.append(button)
+  }
+  const back=document.createElement('button');back.type='button';back.textContent='↩ Текущий танк';
+  back.onclick=()=>{refreshScene();message.textContent='Показан текущий танк'};area.append(back);
+ }
+ function purchase(kind,id){
+  const result=window.TF2EstateBridge?.upgradeHangar?.(kind,id);
+  if(!result?.ok){message.textContent=result?.error||'Не удалось выполнить улучшение';return}
+  message.textContent='✓ Улучшение приобретено';
+  refreshScene();refreshUpgrades();refreshCollection();refreshViewData()
+ }
+ function openTab(key){
+  const expanding=panels.get(key).hidden;
+  for(const [k,area] of panels){area.hidden=true;tabs.get(k).setAttribute('aria-expanded','false')}
+  layout.classList.remove('tf2HangarBattlesOpen');
+  if(!expanding)return;
+  panels.get(key).hidden=false;
+  tabs.get(key).setAttribute('aria-expanded','true');
+  layout.classList.add('tf2HangarBattlesOpen');
+  if(key==='battles'){
+   const garage=document.getElementById('garage'),area=panels.get(key);
+   if(garage){moveIntoHangarStats(garage,area);garage.hidden=false;
     try{if(window.TF2EstateBridge?.openSection)window.TF2EstateBridge.openSection('garage');else if(typeof render==='function')render()}catch(e){console.error('TF2 garage stats:',e)}
    }
-  }
- });
- layout.append(room,aside);panel.append(layout);
+  }else if(key==='upgrades')refreshUpgrades();
+  else if(key==='collection')refreshCollection()
+ }
+ for(const [key] of sections)tabs.get(key).onclick=()=>openTab(key);
+ layout.append(room,aside);panel.append(layout);refreshScene();
 }
 function moveIntoHangarStats(garage,stats){
  if(!originalPositions.has(garage)){
