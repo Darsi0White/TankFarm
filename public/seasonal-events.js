@@ -233,6 +233,14 @@ function lovePage(root){
  }
  button.onclick=begin;
 }
+// The same Valentine event is available in the second-generation estate.
+window.TF2SeasonalBridge={
+ active:()=>season()==='love',
+ mode:()=>season(),
+ eventYear,
+ level:()=>state().level,
+ open(){farmPage='День всех влюблённых';renderFarm()}
+};
 const oldRender=renderFarm;renderFarm=function(){if(farmPage==='День всех влюблённых'){const root=id('farm');root.replaceChildren();lovePage(root);return}oldRender()};
 const oldWorld=showWorld;showWorld=function(){stop();oldWorld();refresh(true)};
 const oldSwitch=switchEstateMap;switchEstateMap=function(side){oldSwitch(side);refresh(true)};
@@ -241,6 +249,7 @@ function refresh(force){
  // Preview status is displayed inside the developer panel, not as a floating window.
  if(force||mode!==s+':'+eventYear()){mode=s+':'+eventYear();if(s==='love'){document.body.classList.add('tfValentine');hearts();cupid()}else cleanup();window.tankFarmRefreshHoliday?.();if(farmPage==='День всех влюблённых'){stop();renderFarm()}}
  if(s==='love'){document.body.classList.add('tfValentine');cupid()}
+ window.tankFarm2Beta?.refresh?.();
 }
 refresh(true);setInterval(()=>refresh(false),1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh(true)});
 })();
