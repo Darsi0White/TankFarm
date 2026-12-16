@@ -27,3 +27,17 @@
 #tf2Enter:disabled{opacity:.55;cursor:not-allowed}
 #tf2Angle{display:block;color:#fceab4}
 @media(max-width:670px){#tf2Info{right:7px;bottom:105px;padding:7px;gap:6px;max-width:calc(100vw - 14px)}#tf2Selected{font-size:11px;min-width:70px}#tf2Enter{font-size:11px;padding:5px}}
+
+/* Mobile-friendly touch camera control overlay */
+#tf2TouchModes{position:absolute;top:12px;left:12px;display:flex;gap:7px;z-index:5;padding:6px;border-radius:12px;background:#1a3b33e8;border:1px solid #87a78c;box-shadow:0 6px 22px #12281c7a}
+#tf2TouchModes button{min-width:92px;min-height:44px;font-size:13px;font-weight:800;border:1px solid #739a79}
+#tf2TouchModes button.active{background:#d9b76e!important;color:#21382c!important;border-color:#ffe1a3!important;box-shadow:inset 0 1px 3px #8e682d77}
+#tf2Scene{touch-action:none;overscroll-behavior:contain}
+#tf2Canvas{pointer-events:none}
+#tf2Help{bottom:12px;max-width:330px}
+@media(max-width:670px){
+ #tf2TouchModes{left:7px;top:7px;padding:4px;gap:4px}
+ #tf2TouchModes button{min-width:83px;min-height:43px;padding:6px!important}
+ #tf2Help{font-size:11px;max-width:min(280px,calc(100vw - 20px));bottom:7px;line-height:1.35}
+ #tf2Info{bottom:86px}
+}
