@@ -693,7 +693,7 @@ const previousRenderFarm=renderFarm;renderFarm=function(){
  if(farmPage==='Новогодний ивент'||farmPage==='Профиль'){
   const root=$id('farm');root.replaceChildren();
   const navigation=h('div',undefined,root,'nyPageNavigation');
-  click(navigation,'← На карту усадьбы',()=>{farmPage='Поле';showWorld()});
+  click(navigation,'← На карту усадьбы',()=>{farmPage='Поле';if(window.tankFarm2Beta?.isOpen?.()){window.tankFarm2Beta.backToMap();return}showWorld()});
   if(farmPage==='Новогодний ивент'){
    if(active())eventPanel(root);
    else h('p','Новогодний ивент проходит ежегодно с 11 декабря по 10 января. Медали и бонусы сохраняются.',root);
@@ -701,6 +701,14 @@ const previousRenderFarm=renderFarm;renderFarm=function(){
   return;
  }
  previousRenderFarm();
+};
+// TankFarm 2.0 uses the same event state, tasks and minigames as the legacy map.
+window.TF2HolidayBridge={
+ active:()=>active(),
+ level:()=>storage().completed?20:storage().level,
+ completed:()=>!!storage().completed,
+ year:()=>eventYear(),
+ render(){farmPage='Новогодний ивент';renderFarm()}
 };
 const previousHUD=updateHUD;updateHUD=function(){previousHUD();const display=$id('hudLevel');if(display)display.textContent=(playerNickname||farm.nick||'Игрок')+' • уровень '+level()};
 const previousHarvest=recordFieldHarvest;recordFieldHarvest=function(name){previousHarvest(name);if(active())storage()};
