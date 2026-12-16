@@ -144,3 +144,42 @@
  .tf2HangarBattlePanel #garage table{min-width:390px}
 }
 @media(prefers-reduced-motion:reduce){.tf2HangarTank svg{animation:none}}
+
+/* Hangar workshop, collection and model progression */
+#tf2Overlay .tf2HangarAside{display:flex;flex-direction:column;align-items:stretch}
+#tf2Overlay .tf2HangarBattlesToggle{font-size:clamp(11px,1.3vw,15px);min-height:44px;padding:8px 7px;line-height:1.35}
+#tf2Overlay .tf2HangarBattlesToggle[aria-expanded=true]{background:linear-gradient(125deg,#d9af66,#886138)!important;color:#291f13!important}
+#tf2Overlay .tf2HangarFeedback{font-size:12px;line-height:1.4;margin:0;color:#f9dd96;min-height:18px}
+#tf2Overlay .tf2HangarBattlePanel h3{margin:4px 0 10px;font-size:17px;color:#eddfae}
+#tf2Overlay .tf2HangarBattlePanel p{font-size:12px;line-height:1.45}
+#tf2Overlay .tf2HangarBattlePanel button{margin:4px 3px;padding:7px 10px;max-width:100%;white-space:normal;text-align:center}
+#tf2Overlay .tf2HangarBattlePanel button:disabled{opacity:.55;cursor:not-allowed}
+#tf2Overlay .tf2HangarBattlePanel .tf2HangarModelCurrent{background:#a78a4b!important;border-color:#e7ce83!important}
+#tf2Overlay .tf2HangarUpgradeRow{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px solid #536e59;padding:10px 1px}
+#tf2Overlay .tf2HangarUpgradeRow span{flex:1;min-width:110px;font-size:13px;font-weight:650}
+#tf2Overlay .tf2HangarUpgradeRow button{flex:0 1 auto}
+.tf2HangarProp{position:absolute;z-index:2;color:#d4be91;text-shadow:0 2px 6px #000b}
+.tf2HangarShelves{top:35%;left:5%;font-size:clamp(22px,3vw,43px);border:4px solid #716b53;border-left-width:9px;border-right-width:9px;padding:4px 12px;background:#4b55479c}
+.tf2HangarGears{top:33%;right:6%;font-size:clamp(23px,3vw,50px);color:#acb6b0}
+.tf2HangarWorkbench{right:7%;bottom:18%;font-size:clamp(19px,2.4vw,36px);padding:10px;background:#554c3bd1;border:3px solid #c0ae86}
+.tf2HangarLighting1 .tf2HangarLamps i{box-shadow:0 0 28px 13px #fff2cc9c}
+.tf2HangarLighting2 .tf2HangarLamps i{box-shadow:0 0 38px 20px #fff5d5aa}
+.tf2HangarLighting3 .tf2HangarLamps i{box-shadow:0 0 50px 28px #fff7e2bb,0 0 130px 70px #fff8cc2c}
+#tf2Love[hidden]{display:none!important}
+#tf2Love{background:#7f3b61!important;border-color:#e5a4c4!important;color:#fff4fb!important}
+#tf2Overlay.tf2Love #tf2Scene{background:radial-gradient(ellipse at 60% 20%,#fff0f8,#efd1e8 65%,#caa7c6)}
+#tf2Overlay.tf2Love #tf2Community #tf2Love{background:#a8537b!important}
+/* The Valentine theme in the legacy game should not repaint the 2.0 shell or hide Cupid. */
+body.tfValentine #tf2Overlay #tf2Top,body.tfValentine #tf2Overlay #tf2InteriorBar{background:#1b332a;color:#f4eedb;border-color:#68836a}
+body.tfValentine #tf2Overlay #tf2Interior,body.tfValentine #tf2Overlay #tf2InteriorContent{background:#172a23;color:#f4eedb}
+body.tfValentine #tf2Overlay .tf2HangarLayout,
+body.tfValentine #tf2Overlay .tf2HangarAside,
+body.tfValentine #tf2Overlay .tf2HangarBattlePanel{background:#1a2e24!important;color:#f1eddd!important;border-color:#708870}
+body.tfValentine #tf2Overlay .tf2HangarRoom{background:radial-gradient(ellipse at 50% 80%,#56685c 0,#263930 58%,#0d1919 100%)!important}
+@media(max-width:530px){
+ #tf2Overlay .tf2HangarAside{gap:5px}
+ #tf2Overlay .tf2HangarBattlesToggle{font-size:11px;min-height:40px;padding:7px 3px}
+ #tf2Overlay .tf2HangarBattlePanel{max-width:100%;overflow-x:auto}
+ #tf2Overlay .tf2HangarUpgradeRow button{min-width:110px}
+ #tf2Overlay .tf2HangarHint{display:none}
+}
