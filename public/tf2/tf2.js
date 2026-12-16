@@ -178,6 +178,7 @@ const ZONES=[
  ['Компьютерный центр',27,23,'computer'],['Заречье',28,16,'expansion']
 ].map(([name,x,y,kind])=>({name,x,y,kind,label:name==='garage'?'Танки':name}));
 let selectedZone=null,dragged=false,downPosition=null;
+let interiorActive=false,originalPositions=new Map();
 let touchMode='pan',gesture=null,ignoreTap=false;
 function position(e){return {x:e.clientX,y:e.clientY}}
 function touchGesture(){const a=[...pointer.values()];if(a.length<2)return null;return {cx:(a[0].x+a[1].x)/2,cy:(a[0].y+a[1].y)/2,dist:Math.hypot(a[1].x-a[0].x,a[1].y-a[0].y),angle:Math.atan2(a[1].y-a[0].y,a[1].x-a[0].x)}}
@@ -210,7 +211,6 @@ function miniBuilding(z){
  if(selectedZone===z)ellipseAt(x+1.6,y+1.7,74,25,'#ffe28b8c');
  if(locked){
   lockedBuilding(z);
-  textAt(x+1.65,y+3.7,z.label+' 🔒','800 11px system-ui','#eaeff0');
   ctx.restore();return;
  }
  if(kind==='garden'){
@@ -280,7 +280,7 @@ function miniBuilding(z){
  }else{
   modelBuilding(z,{w:3.7,d:3.3,h:kind==='house'?71:49,wall:'#dec6a6',roof:sampleFarm().house>10?'#895449':'#b76851',style:'cottage'});
  }
- textAt(x+1.6,y+3.8,z.label,'800 12px system-ui','#fff4d7');
+ textAt(x+1.6,y+1.55,z.label,'800 12px system-ui','#fff4d7');
  ctx.restore()
 }
 function draw(){
@@ -319,22 +319,62 @@ function pickZone(e){
  for(const z of ZONES){const p=zoneScreenPosition(z),d=Math.hypot(p.x-e.clientX,p.y-e.clientY);if(d<dist){dist=d;best=z}}
  return dist<Math.max(42,65*view.zoom)?best:null
 }
-function selectZone(z){
- selectedZone=z;
- const field=overlay.querySelector('#tf2Selected'),enter=overlay.querySelector('#tf2Enter');
- field.textContent=z?z.label+(availableZone(z)?'':' 🔒'):'Выберите здание на карте';
- enter.disabled=!z;enter.textContent=z&&availableZone(z)?'Войти':'Условия открытия';
- renderOnce()
-}
-function enterSelected(){
- const z=selectedZone;if(!z)return;
- if(z.kind==='expansion'){
-  if(availableZone(z)){hide();switchEstateMap(2);showWorld()}
-  else selectZone(z);
-  return
+
+/* Mount the existing farm or garage node inside the TF2 screen, keeping game logic intact. */
+function moveIntoInterior(element){
+ if(!element)return;
+ if(!originalPositions.has(element)){
+  const mark=document.createComment('TF2 original '+element.id);
+  element.parentNode.insertBefore(mark,element);
+  originalPositions.set(element,mark);
  }
- hide();if(typeof enterZone==='function')enterZone(z.name)
+ overlay.querySelector('#tf2InteriorContent').append(element);
 }
+function restoreOriginalPanels(){
+ for(const [element,mark] of originalPositions){
+  if(mark.parentNode){mark.parentNode.insertBefore(element,mark);mark.remove()}
+ }
+ originalPositions.clear();
+ const elFarm=document.getElementById('farm'),elGarage=document.getElementById('garage');
+ if(elFarm)elFarm.hidden=true;
+ if(elGarage)elGarage.hidden=true;
+}
+function closeInterior(){
+ if(!interiorActive)return;
+ interiorActive=false;restoreOriginalPanels();
+ overlay.querySelector('#tf2Interior').hidden=true;
+ scene.hidden=false;
+ refreshViewData();renderOnce()
+}
+function refreshViewData(){
+ const f=sampleFarm();
+ refreshViewData();
+}
+function openInterior(z){
+ if(!z||!availableZone(z))return;
+ if(z.kind==='expansion'){view.x-=80;view.y+=40;renderOnce();return}
+ const isGarage=z.name==='garage',elPanel=document.getElementById(isGarage?'garage':'farm');
+ if(!elPanel)return;
+ if(interiorActive)closeInterior();
+ interiorActive=true;scene.hidden=true;
+ overlay.querySelector('#tf2Interior').hidden=false;
+ overlay.querySelector('#tf2InteriorName').textContent=z.label;
+ moveIntoInterior(elPanel);elPanel.hidden=false;
+ try{
+  if(isGarage){if(typeof render==='function')render()}
+  else{
+   if(typeof farmPage!=='undefined')farmPage=z.name;
+   if(typeof insideHouse!=='undefined')insideHouse=false;
+   if(typeof renderFarm==='function')renderFarm()
+  }
+ }catch(err){
+  console.error('TF2 interior failed',err);
+  overlay.querySelector('#tf2InteriorContent').insertAdjacentText('afterbegin','Ошибка открытия раздела: '+err.message)
+ }
+ overlay.querySelector('#tf2Interior').scrollTop=0
+}
+function selectZone(z){selectedZone=z;if(z&&availableZone(z))openInterior(z)}
+function enterSelected(){if(selectedZone)openInterior(selectedZone)}
 function clientRotate(delta){view.yaw=(view.yaw+delta+2*Math.PI)%(Math.PI*2);renderOnce();}
 function renderOnce(){if(prefersReduced&&open)draw()}
 function zoom(f){
@@ -342,7 +382,7 @@ function zoom(f){
  renderOnce()
 }
 function reset(){view={x:0,y:0,zoom:1,yaw:0};renderOnce();clientRotate(0)}
-function hide(){if(!open)return;open=false;overlay.hidden=true;cancelAnimationFrame(raf);raf=0;pointer.clear();gesture=null;moving=false;document.body.style.overflow=overlay.dataset.prevOverflow||''}
+function hide(){if(!open)return;closeInterior();open=false;overlay.hidden=true;cancelAnimationFrame(raf);raf=0;pointer.clear();gesture=null;moving=false;document.body.style.overflow=overlay.dataset.prevOverflow||''}
 function show(){
  if(open)return;
  open=true;overlay.hidden=false;overlay.dataset.prevOverflow=document.body.style.overflow;document.body.style.overflow='hidden';
@@ -404,13 +444,13 @@ function onPointerEnd(e){
 }
 function onWheel(e){e.preventDefault();zoom(e.deltaY<0?1.12:.89)}
 function setup(){
- const style=document.createElement('link');style.rel='stylesheet';style.href='/tf2/tf2.css?v=20261216-models4';document.head.append(style);
+ const style=document.createElement('link');style.rel='stylesheet';style.href='/tf2/tf2.css?v=20261216-interior1';document.head.append(style);
  const map=document.getElementById('estateMap');
  if(!map)return;
  const header=document.querySelector('#world .row')||map.parentElement;
  launch=document.createElement('button');launch.id='tf2Launch';launch.type='button';launch.textContent='🌿 TankFarm 2.0 Beta';launch.title='Новая изометрическая карта — только тестовая версия';header.append(launch);
  overlay=document.createElement('div');overlay.id='tf2Overlay';overlay.hidden=true;
- overlay.innerHTML='<header id="tf2Top"><div id="tf2Brand">🌿 TANKFARM <span class="tf2Beta">2.0 BETA</span></div><div class="tf2Chip" id="tf2Level">Уровень —</div><div class="tf2Chip" id="tf2Coins">🪙 —</div><div class="tf2Chip" id="tf2XP">⭐ —</div><div id="tf2Controls"><button id="tf2RotateL" title="Повернуть влево">↶</button><button id="tf2RotateR" title="Повернуть вправо">↷</button><button id="tf2ZoomIn" title="Приблизить">＋</button><button id="tf2ZoomOut" title="Отдалить">−</button><button id="tf2Reset">⌖ Центр</button><button id="tf2Close">✕ Вернуться к игре</button></div></header><main id="tf2Scene"><div id="tf2TouchModes" role="group" aria-label="Управление камерой"><button id="tf2ModePan" type="button" class="active" aria-pressed="true">✥ Двигать</button><button id="tf2ModeRotate" type="button" aria-pressed="false">⟳ Вращать</button></div><canvas id="tf2Canvas" aria-label="Изометрическая 2.5D-карта усадьбы"></canvas><div id="tf2Help">📱 Один палец — перемещение или вращение (переключатель сверху). Два пальца — движение, масштаб и поворот одновременно. Коснись здания, чтобы выбрать.</div><div id="tf2Error"></div><div id="tf2Info"><strong id="tf2Selected">Выберите здание на карте</strong><button id="tf2Enter" disabled>Войти</button></div></main><footer id="tf2Bottom"><span>Все основные здания TankFarm 1.0 · вращение на 360° · выбор зданий</span><span>Только тестовая версия • старая карта сохранена</span></footer>';
+ overlay.innerHTML='<header id="tf2Top"><div id="tf2Brand">🌿 TANKFARM <span class="tf2Beta">2.0 BETA</span></div><div class="tf2Chip" id="tf2Level">Уровень —</div><div class="tf2Chip" id="tf2Coins">🪙 —</div><div class="tf2Chip" id="tf2XP">⭐ —</div><div id="tf2Controls"><button id="tf2RotateL" title="Повернуть влево">↶</button><button id="tf2RotateR" title="Повернуть вправо">↷</button><button id="tf2ZoomIn" title="Приблизить">＋</button><button id="tf2ZoomOut" title="Отдалить">−</button><button id="tf2Reset">⌖ Центр</button><button id="tf2Close">✕ Вернуться к игре</button></div></header><main id="tf2Scene"><div id="tf2TouchModes" role="group" aria-label="Управление камерой"><button id="tf2ModePan" type="button" class="active" aria-pressed="true">✥ Двигать</button><button id="tf2ModeRotate" type="button" aria-pressed="false">⟳ Вращать</button></div><canvas id="tf2Canvas" aria-label="Изометрическая 2.5D-карта усадьбы"></canvas><div id="tf2Help">📱 Один палец — перемещение или вращение (переключатель сверху). Два пальца — движение, масштаб и поворот одновременно. Коснись здания, чтобы выбрать.</div><div id="tf2Error"></div></main><section id="tf2Interior" hidden><div id="tf2InteriorBar"><button id="tf2BackToMap">← К карте 2.0</button><strong id="tf2InteriorName">Раздел</strong></div><div id="tf2InteriorContent"></div></section><footer id="tf2Bottom"><span>Все основные здания TankFarm 1.0 · вращение на 360° · выбор зданий</span><span>Только тестовая версия • старая карта сохранена</span></footer>';
  document.body.append(overlay);scene=overlay.querySelector('#tf2Scene');canvas=overlay.querySelector('#tf2Canvas');ctx=canvas.getContext('2d',{alpha:true});
  if(!ctx){launch.disabled=true;launch.textContent='2.0: Canvas недоступен';return}
  launch.addEventListener('click',show);
@@ -423,14 +463,14 @@ function setup(){
  setTouchMode('pan');
  overlay.querySelector('#tf2RotateL').addEventListener('click',()=>clientRotate(-Math.PI/4));
  overlay.querySelector('#tf2RotateR').addEventListener('click',()=>clientRotate(Math.PI/4));
- overlay.querySelector('#tf2Enter').addEventListener('click',enterSelected);
+ overlay.querySelector('#tf2BackToMap').addEventListener('click',closeInterior);
  scene.addEventListener('pointerdown',onPointerDown);
  scene.addEventListener('pointermove',onPointerMove);
  scene.addEventListener('pointerup',onPointerEnd);
  scene.addEventListener('pointercancel',onPointerEnd);
  scene.addEventListener('wheel',onWheel,{passive:false});
  scene.addEventListener('contextmenu',e=>e.preventDefault());
- scene.addEventListener('dblclick',e=>{selectZone(pickZone(e));enterSelected()});
+ scene.addEventListener('dblclick',e=>e.preventDefault());
  document.addEventListener('keydown',e=>{if(open&&e.key==='Escape')hide()});
  resizeObserver=new ResizeObserver(()=>renderOnce());resizeObserver.observe(scene);
  window.tankFarm2Beta={open:show,close:hide};
