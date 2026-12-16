@@ -431,7 +431,9 @@ function closeInterior(){
 }
 function refreshViewData(){
  const f=sampleFarm();
- refreshViewData();
+ overlay.querySelector('#tf2Level').textContent='Уровень '+format(f.zoneCount);
+ overlay.querySelector('#tf2Coins').textContent='🪙 '+format(f.coins);
+ overlay.querySelector('#tf2XP').textContent='⭐ '+format(f.xp);
 }
 function openInterior(z){
  if(!z||!availableZone(z))return;
