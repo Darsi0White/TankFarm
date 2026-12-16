@@ -312,6 +312,64 @@ function modelPost(z){
  pLine([{x:-17,y:-10},{x:0,y:4},{x:17,y:-10}],'#ad8667',2);
  ctx.restore()
 }
+
+/* Hangar reference: curved olive corrugated-steel military shed, full-width arch,
+ * deep dark entrance, structural ribs, hazard-striped portal and tank inside. */
+function modelHangar(z){
+ const x=z.x,y=z.y,span=5.35,len=6.2,steps=22;
+ const back=x,front=x+len,arch=(t)=>({
+  yy:y+span*t,
+  zz:8+24+92*Math.sin(Math.PI*t)
+ });
+ boxIso(x-.34,y-.28,len+.73,span+.56,6,'#aab0a6','#737b71','#979d93');
+ // Rear wall, sealed olive-green.
+ const rear=[iso(back,y,8),...Array.from({length:steps+1},(_,i)=>{const a=arch(i/steps);return iso(back,a.yy,a.zz)}),iso(back,y+span,8)];
+ pPath(rear,'#657268','#34483d',2);
+ // Arc roof is built from coherent quadrilaterals using identical curve vertices.
+ for(let i=0;i<steps;i++){
+  const t0=i/steps,t1=(i+1)/steps,a=arch(t0),b=arch(t1);
+  const k=Math.round(Math.abs(i-steps/2)*1.3);
+  const tone=shadeHex('#78867b',i%3===0?4-k:-k);
+  pPath([iso(back,a.yy,a.zz),iso(front,a.yy,a.zz),iso(front,b.yy,b.zz),iso(back,b.yy,b.zz)],tone,'#586b5c5b',.7)
+ }
+ // Large dark opening with a strongly outlined arch, only when looking at its front.
+ const facing=depth(front,y+span/2)>=depth(back,y+span/2);
+ if(facing){
+  const inner=(t)=>({yy:y+.57+(span-1.14)*t,zz:8+19+77*Math.sin(Math.PI*t)});
+  const outline=[iso(front+.06,y+.57,8),...Array.from({length:steps+1},(_,i)=>{const q=inner(i/steps);return iso(front+.06,q.yy,q.zz)}),iso(front+.06,y+span-.57,8)];
+  pPath(outline,'#182321','#a2aaa0',1.8);
+  // Tank silhouette visible in the opening, constructed as several low-poly solids.
+  const tx=front+.15,ty=y+span*.49;
+  boxIso(tx-.65,ty-.75,1.35,1.5,12,'#515a47','#2a332c','#454c3f',8);
+  boxIso(tx-.7,ty-.78,1.4,.25,12,'#222923','#151c19','#28312c',8);
+  boxIso(tx-.7,ty+.52,1.4,.25,12,'#222923','#151c19','#28312c',8);
+  boxIso(tx-.34,ty-.43,.72,.86,13,'#6e7960','#3d493c','#59634e',20);
+  pLine([iso(tx,ty,33),iso(tx+1.65,ty,37)],'#3f4b3b',10);
+  pLine([iso(tx+.9,ty,37),iso(tx+1.75,ty,37)],'#222a26',5);
+  for(let i=0;i<steps;i+=2){
+   const t=i/steps,q=inner(t);const p=iso(front+.085,q.yy,q.zz);
+   if(i<3||i>steps-3)continue;
+   const q2=inner((i+1)/steps);
+   pLine([p,iso(front+.085,q2.yy,q2.zz)],'#5d695c',2)
+  }
+  // Warning-painted portal posts.
+  for(const yy of [y+.58,y+span-.58]){
+   pLine([iso(front+.1,yy,8),iso(front+.1,yy,31)],'#f1c75a',5);
+   for(let h=12;h<31;h+=9){const p=iso(front+.12,yy,h);pLine([{x:p.x-4,y:p.y+3},{x:p.x+4,y:p.y-3}],'#30342c',3)}
+  }
+ }
+ // Structural rear/side ribs, persistent from all camera angles.
+ for(let i=0;i<=steps;i+=3){
+  const a=arch(i/steps);
+  pLine([iso(back,a.yy,a.zz+1),iso(front,a.yy,a.zz+1)],'#4b5e51',1.4)
+ }
+ for(const xx of [back,front]){
+  const curve=Array.from({length:steps+1},(_,i)=>{const q=arch(i/steps);return iso(xx,q.yy,q.zz)});
+  pLine(curve,'#33463e',3.3)
+ }
+ // Hangar vent and service door details.
+ boxIso(back+1,y+.06,1.7,.3,18,'#5e7163','#445549','#526459',45);
+}
 function miniBuilding(z){
  const x=z.x,y=z.y,kind=z.kind,locked=!availableZone(z);
  ctx.save();
@@ -320,7 +378,8 @@ function miniBuilding(z){
   lockedBuilding(z);
   ctx.restore();return;
  }
- if(kind==='garden'){
+ if(kind==='garage'){modelHangar(z)}
+ else if(kind==='garden'){
   boxIso(x-.25,y-.25,4.4,4,5,'#b6ad89','#968d73','#a9a182');
   for(let i=0;i<6;i++)tree(x+.35+(i%3)*1.3,y+.45+Math.floor(i/3)*1.4,.8,i)
  }else if(kind==='field'){
@@ -373,9 +432,6 @@ function miniBuilding(z){
   textAt(x+1.6,y+1.4,'✓','900 24px system-ui','#f3e7d6');
  }else if(kind==='mail'){
   modelPost(z);
- }else if(kind==='garage'){
-  modelBuilding(z,{w:3.75,d:3.3,h:51,wall:'#a0afae',roof:'#586e73',style:'flat'});
-  textAt(x+1.6,y+1.5,'⚙','900 24px system-ui','#f4f4e3');
  }else{
   modelBuilding(z,{w:3.7,d:3.3,h:kind==='house'?71:49,wall:'#dec6a6',roof:sampleFarm().house>10?'#895449':'#b76851',style:'cottage'});
  }
@@ -392,14 +448,14 @@ function draw(){
  const scale=view.zoom*Math.min(w/1700,h/900,1.12);
  ctx.translate(w*.50+view.x,h*.49+view.y);ctx.scale(scale,scale);
  pPath([iso(-.75,-.75,-4),iso(WORLD+.75,-.75,-4),iso(WORLD+.75,WORLD+.75,-4),iso(-.75,WORLD+.75,-4)],'#5d8a64','#3d7653',2);
- for(let row=0;row<WORLD;row++)for(let col=0;col<WORLD;col++)grassTile(col,row);
- for(let x=1;x<30;x++)for(let y of [11,12])road(x,y);
- for(let y=2;y<30;y++)for(let x of [12,13])road(x,y);
+ for(let row=0;row<WORLD;row+=2)for(let col=0;col<WORLD;col+=2)rectIso(col,row,Math.min(2,WORLD-col),Math.min(2,WORLD-row),0,(row+col)%6===0?'#84b676':'#8aba7a','#5d91503a');
+ for(let x=1;x<WORLD-1;x++)for(let y of [13,26,39])road(x,y);
+ for(let y=1;y<WORLD-1;y++)for(let x of [11,21,31,41,51])road(x,y);
  const drawables=[
-  ...ZONES.map(z=>({depth:depth(z.x+1.5,z.y+1.5),draw:()=>miniBuilding(z)})),
-  ...Array.from({length:20},(_,i)=>({depth:depth(1+(i*7)%29,1+(i*13)%28),draw:()=>{
-   const x=1+(i*7)%29,y=1+(i*13)%28;
-   if(ZONES.some(z=>Math.abs(z.x-x)<3&&Math.abs(z.y-y)<3))return;
+  ...ZONES.map(z=>({depth:depth(z.x+2.6,z.y+2.6),draw:()=>miniBuilding(z)})),
+  ...Array.from({length:20},(_,i)=>({depth:depth(1+(i*13)%54,1+(i*17)%54),draw:()=>{
+   const x=1+(i*13)%54,y=1+(i*17)%54;
+   if(ZONES.some(z=>Math.abs(z.x-x)<7&&Math.abs(z.y-y)<7))return;
    tree(x,y,.6+(i%3)*.07,i)
   }}))
  ].sort((a,b)=>a.depth-b.depth);
@@ -409,14 +465,14 @@ function draw(){
 }
 function zoneScreenPosition(z){
  const w=scene.clientWidth,h=scene.clientHeight,s=view.zoom*Math.min(w/1700,h/900,1.12);
- const p=iso(z.x+1.5,z.y+1.5,40);
+ const p=iso(z.x+(z.kind==='garage'?3.2:1.6),z.y+(z.kind==='garage'?2.7:1.6),z.kind==='garage'?72:40);
  const r=scene.getBoundingClientRect();
  return {x:r.left+w*.5+view.x+p.x*s,y:r.top+h*.49+view.y+p.y*s}
 }
 function pickZone(e){
  let best=null,dist=Infinity;
  for(const z of ZONES){const p=zoneScreenPosition(z),d=Math.hypot(p.x-e.clientX,p.y-e.clientY);if(d<dist){dist=d;best=z}}
- return dist<Math.max(42,65*view.zoom)?best:null
+ return dist<Math.max(38,60*view.zoom)?best:null
 }
 
 /* Mount the existing farm or garage node inside the TF2 screen, keeping game logic intact. */
