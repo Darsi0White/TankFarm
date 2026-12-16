@@ -44,3 +44,17 @@
 
 /* TF2: the heading/degree flag has been retired */
 #tf2Flag{display:none!important}
+
+/* Seamless 2.0 interiors: reuse original farm panels, without leaving the 2.0 screen. */
+#tf2Interior[hidden],#tf2Scene[hidden]{display:none!important}
+#tf2Interior{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(180deg,#233a32,#13231e);color:#eaf1de}
+#tf2InteriorBar{display:flex;align-items:center;gap:14px;flex-shrink:0;padding:10px 14px;border-bottom:1px solid #718a72;background:#1a3028;z-index:2}
+#tf2InteriorBar strong{font-size:16px;color:#ffe4a0}
+#tf2BackToMap{background:#356e53!important;border:1px solid #a6c38c!important}
+#tf2InteriorContent{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px clamp(8px,2.4vw,25px)}
+#tf2InteriorContent #farm,#tf2InteriorContent #garage{display:block!important;max-width:1100px;margin:0 auto}
+#tf2InteriorContent #farm[hidden],#tf2InteriorContent #garage[hidden]{display:none!important}
+#tf2InteriorContent section{max-width:100%;margin-bottom:14px}
+#tf2InteriorContent table{display:block;max-width:100%;overflow-x:auto}
+#tf2InteriorContent .row{flex-wrap:wrap}
+@media(max-width:670px){#tf2InteriorBar{padding:7px;gap:9px}#tf2InteriorContent{padding:8px}#tf2InteriorBar strong{font-size:13px}}
