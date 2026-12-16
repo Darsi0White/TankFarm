@@ -187,7 +187,7 @@ const ZONES=[
  ['Коллекции','collection'],['Трофейная','trophy'],['Путешествия','travel'],
  ['Рыбак','fisher'],['Охрана','security'],['Компьютерный центр','computer'],
  ['Заречье','expansion']
-].map(([name,kind])=>({name,kind,x:0,y:0,label:name==='garage'?'Танки':name}));
+].map(([name,kind])=>({name,kind,x:0,y:0,label:name==='garage'?'Танковый ангар':name}));
 const winterZone={name:'Новогодний ивент',kind:'winter',x:0,y:0,label:'🎄 Новогодняя ёлка'};
 function winterActive(){return window.TF2HolidayBridge?.active?.()===true}
 let visibleZones=[],worldCols=3,worldRows=2,worldSignature='';
@@ -582,6 +582,7 @@ function closeInterior(){
  if(!interiorActive)return;
  interiorActive=false;restoreOriginalPanels();
  overlay.querySelector('#tf2Interior').hidden=true;
+ overlay.querySelector('#tf2InteriorContent').replaceChildren();
  scene.hidden=false;
  refreshViewData();renderOnce()
 }
@@ -636,6 +637,71 @@ function refreshViewData(){
  const winter=overlay.querySelector('#tf2Winter');if(winter)winter.hidden=!winterActive();
  refreshHudMail();
 }
+
+/* Hangar-only interior. Actual battle filters and replay results remain powered
+ * by the existing garage panel so cloud/local combat history is never duplicated. */
+function hangarSceneMarkup(){
+ return '<div class="tf2HangarRoom" aria-label="Интерьер танкового ангара">'
+  +'<div class="tf2HangarSteel"></div>'
+  +'<div class="tf2HangarLamps"><i></i><i></i><i></i></div>'
+  +'<div class="tf2HangarBackWall"><div class="tf2HangarSign">TANKFARM · ТАНКОВЫЙ АНГАР</div></div>'
+  +'<div class="tf2HangarFloor"></div>'
+  +'<div class="tf2HangarTank" aria-label="Танк в ангаре">'
+  +'<svg viewBox="0 0 640 370" role="img" aria-label="Низкополигональная модель танка с башней, пушкой и гусеницами" xmlns="http://www.w3.org/2000/svg">'
+  +'<defs><linearGradient id="tf2TankHull" x2=".8" y2="1"><stop stop-color="#89917b"/><stop offset=".48" stop-color="#545e4b"/><stop offset="1" stop-color="#323d33"/></linearGradient><linearGradient id="tf2TankTurret" x2="0" y2="1"><stop stop-color="#929d86"/><stop offset="1" stop-color="#465444"/></linearGradient></defs>'
+  +'<ellipse cx="314" cy="331" rx="263" ry="25" fill="#050e0dc0"/>'
+  +'<path d="M56 272 L132 221 L520 224 L570 271 L558 317 L116 330 L54 303 Z" fill="#212b27" stroke="#101c19" stroke-width="8"/>'
+  +'<path d="M85 274 L143 242 L490 243 L532 270 L522 310 L125 317 L85 298Z" fill="#303c32" stroke="#71806b" stroke-width="5"/>'
+  +'<g fill="#68725d" stroke="#192721" stroke-width="7"><circle cx="151" cy="289" r="20"/><circle cx="218" cy="287" r="26"/><circle cx="291" cy="283" r="27"/><circle cx="362" cy="280" r="26"/><circle cx="431" cy="279" r="24"/><circle cx="498" cy="280" r="20"/></g>'
+  +'<path d="M106 242 L160 184 L449 180 L535 242 L485 274 L144 279 Z" fill="url(#tf2TankHull)" stroke="#2b392e" stroke-width="6"/>'
+  +'<path d="M159 184 L212 163 L407 167 L449 180 L410 208 L204 219Z" fill="#a2a98e" stroke="#3b493c" stroke-width="6"/>'
+  +'<path d="M203 176 L247 114 L382 110 L423 154 L395 202 L250 210 Z" fill="url(#tf2TankTurret)" stroke="#293b30" stroke-width="7"/>'
+  +'<path d="M245 115 L289 89 L357 93 L383 111 L358 142 L281 148Z" fill="#a6b097" stroke="#3b4e3e" stroke-width="5"/>'
+  +'<path d="M380 130 L521 118 L610 124 L609 143 L526 145 L397 162 Z" fill="#424e40" stroke="#29382e" stroke-width="7"/>'
+  +'<path d="M571 118 L616 118 L619 148 L571 145Z" fill="#657261" stroke="#26382c" stroke-width="6"/>'
+  +'<rect x="272" y="106" width="70" height="13" rx="6" fill="#303f33"/><path d="M270 199 L384 191" stroke="#b3b69a" stroke-width="4"/>'
+  +'<path d="M178 208 L177 257 M439 203 L480 252" stroke="#25382b" stroke-width="7"/>'
+  +'<g fill="#b9c9b5"><circle cx="159" cy="240" r="8"/><circle cx="488" cy="236" r="8"/></g>'
+  +'</svg></div>'
+  +'<div class="tf2HangarFloorCaption">Танковый парк · учёт боёв и реплеев</div>'
+  +'</div>';
+}
+function initializeHangarInterior(panel){
+ panel.replaceChildren();
+ const layout=document.createElement('div');layout.className='tf2HangarLayout';
+ const room=document.createElement('div');room.className='tf2HangarVisual';
+ room.innerHTML=hangarSceneMarkup();
+ const aside=document.createElement('aside');aside.className='tf2HangarAside';
+ const toggle=document.createElement('button');toggle.type='button';toggle.className='tf2HangarBattlesToggle';
+ toggle.textContent='⚔ Бои';toggle.setAttribute('aria-expanded','false');
+ toggle.setAttribute('aria-controls','tf2HangarBattlePanel');
+ const stats=document.createElement('div');stats.className='tf2HangarBattlePanel';
+ stats.id='tf2HangarBattlePanel';stats.hidden=true;
+ const description=document.createElement('p');description.className='tf2HangarHint';description.textContent='Фильтры по нации, уровню, типу танка и все сохранённые итоги боёв.';
+ aside.append(toggle,description,stats);
+ toggle.addEventListener('click',()=>{
+  const expanded=toggle.getAttribute('aria-expanded')!=='true';
+  toggle.setAttribute('aria-expanded',String(expanded));
+  toggle.textContent=expanded?'✕ Закрыть бои':'⚔ Бои';
+  stats.hidden=!expanded;
+  layout.classList.toggle('tf2HangarBattlesOpen',expanded);
+  if(expanded){
+   const garage=document.getElementById('garage');
+   if(garage){moveIntoHangarStats(garage,stats);garage.hidden=false;
+    try{if(window.TF2EstateBridge?.openSection)window.TF2EstateBridge.openSection('garage');else if(typeof render==='function')render()}catch(e){console.error('TF2 garage stats:',e)}
+   }
+  }
+ });
+ layout.append(room,aside);panel.append(layout);
+}
+function moveIntoHangarStats(garage,stats){
+ if(!originalPositions.has(garage)){
+  const mark=document.createComment('TF2 garage original position');
+  garage.parentNode.insertBefore(mark,garage);
+  originalPositions.set(garage,mark)
+ }
+ stats.append(garage);
+}
 function openInterior(z){
  if(!z||!availableZone(z))return;
  if(z.kind==='winter'&&!winterActive())return;
@@ -646,10 +712,15 @@ function openInterior(z){
  interiorActive=true;scene.hidden=true;
  overlay.querySelector('#tf2Interior').hidden=false;
  overlay.querySelector('#tf2InteriorName').textContent=z.label;
- moveIntoInterior(elPanel);elPanel.hidden=false;
+ const content=overlay.querySelector('#tf2InteriorContent');
+ if(isGarage){
+  initializeHangarInterior(content);
+ }else{
+  moveIntoInterior(elPanel);elPanel.hidden=false;
+ }
  try{
   if(isWinter){window.TF2HolidayBridge?.render?.()}
-  else if(isGarage){if(window.TF2EstateBridge?.openSection)window.TF2EstateBridge.openSection('garage');else if(typeof render==='function')render()}
+  else if(isGarage){/* The tank is visible; battle filters load on the right when selected. */}
   else{
    if(window.TF2EstateBridge?.openSection){window.TF2EstateBridge.openSection(z.name)}
    else {if(typeof farmPage!=='undefined')farmPage=z.name;if(typeof renderFarm==='function')renderFarm()}
