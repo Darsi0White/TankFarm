@@ -460,6 +460,22 @@ function drawExpansion(){
  }
  secondary.style.width=(mapZoom*100)+'%';normal.style.width=(mapZoom*100)+'%';
 }
+/* Explicit TF2 state bridge: avoids stale or inaccessible cross-script globals. */
+window.TF2EstateBridge={
+ zoneStatus(name){
+  if(name==='garage')return {open:true,level:level()};
+  if(name==='Заречье')return {open:expansionOpen(),level:level()};
+  const open=zoneOpen(name);
+  return {open,level:level(),buildable:!open&&constructionOrder.includes(name)&&eligibleBuild(name)}
+ },
+ openSection(name){
+  if(name==='Заречье')return expansionOpen();
+  if(name==='garage'){tab(false);render();return true}
+  if(!zoneOpen(name))return false;
+  farmPage=name;insideHouse=false;renderFarm();return true
+ },
+ stats(){return {coins:farm.coins,xp:farm.xp,level:level(),house:farm.house}}
+};
 function showWorld(){drawExpansion();refreshZones();$('world').hidden=false;$('farm').hidden=true;$('garage').hidden=true;$('worldStats').textContent='Уровень '+level()+' · '+fmt(farm.coins)+' монет'}function enterZone(page){if(page==='Аквариум')return;if(!zoneOpen(page)){if(constructionOrder.includes(page)&&eligibleBuild(page))constructionDialog(page);return;}insideHouse=false;$('world').hidden=true;if(page==='garage'){tab(false);render()}else{farmPage=page;tab(true)}window.scrollTo(0,0)}document.querySelectorAll('.mapzone').forEach(g=>{g.addEventListener('click',()=>enterZone(g.dataset.page));g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();enterZone(g.dataset.page)}})});
 function art(p,body,cls=''){let d=el('div',undefined,p);d.className='visual '+cls;d.innerHTML='<svg viewBox="0 0 240 145" xmlns="http://www.w3.org/2000/svg">'+body+'</svg>';return d}
 function plotArt(v,tilled,tree,info){if(!tree)return squarePlot(v,tilled,info);let progress=v?Math.max(0,Math.min(1,1-(v.end-cropNow())/(v.duration||info(v.i).time))):0;let ground='<path d="M12 75 L120 25 228 75 120 130Z" fill="'+(tilled||v?'#647e42':'#805438')+'" stroke="#493c28" stroke-width="3"/>';for(let i=0;i<5;i++)ground+=`<path d="M${34+i*18} ${65-i*8} l108 50" stroke="#342b20" opacity=".35" stroke-width="3"/>`;if(!v)return ground;let color=['#d9b44b','#df7934','#b99b62','#c34d4d','#88a84a'][v.i%5];for(let i=0;i<(tree?3:12);i++){let x=tree?65+i*53:55+(i%4)*35+Math.floor(i/4)*9,y=tree?78+Math.abs(i-1)*12:62+Math.floor(i/4)*18+Math.abs(i%4-1.5)*5;if(progress<.18)ground+=`<ellipse cx="${x}" cy="${y}" rx="4" ry="2" fill="#e2c29a"/>`;else if(tree){let h=12+progress*36;ground+=`<path d="M${x} ${y} v-${h}" stroke="#67452b" stroke-width="5"/><ellipse cx="${x}" cy="${y-h}" rx="${9+progress*14}" ry="${8+progress*12}" fill="#466d37"/>`;if(progress>=1)ground+=`<circle cx="${x-6}" cy="${y-h}" r="5" fill="${color}"/><circle cx="${x+8}" cy="${y-h+4}" r="5" fill="${color}"/>`}else{let h=5+progress*19;ground+=`<path d="M${x} ${y} v-${h} m0 6 l-7 -5 m7 1 l7 -5" stroke="#305b32" stroke-width="3" fill="none"/>`;if(progress>=.75)ground+=`<ellipse cx="${x}" cy="${y-h}" rx="5" ry="7" fill="${color}"/>`}}return ground}
