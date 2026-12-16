@@ -93,6 +93,14 @@ function ellipseAt(x,y,rx,ry,color){const q=iso(x,y);ctx.beginPath();ctx.ellipse
 function textAt(x,y,text,font='700 13px system-ui',color='#fff'){
  const p=iso(x,y);ctx.font=font;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=3.5;ctx.strokeStyle='#1b3a36c9';ctx.strokeText(text,p.x,p.y);ctx.fillStyle=color;ctx.fillText(text,p.x,p.y);
 }
+function labelAbove(x,y,z,label){
+ const p=iso(x,y,z);
+ ctx.font='800 13px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+ const w=ctx.measureText(label).width+18;
+ ctx.fillStyle='#15382edb';
+ ctx.beginPath();ctx.roundRect(p.x-w/2,p.y-13,w,24,7);ctx.fill();
+ ctx.fillStyle='#f9efd6';ctx.fillText(label,p.x,p.y-1)
+}
 function grassTile(x,y){
  const color=(x+y)%3===0?'#84b274':(x*3+y)%4===0?'#7cab6b':'#8aba7a';
  const a=iso(x,y),b=iso(x+1,y),c=iso(x+1,y+1),d=iso(x,y+1);
@@ -363,7 +371,7 @@ function miniBuilding(z){
  }else{
   modelBuilding(z,{w:3.7,d:3.3,h:kind==='house'?71:49,wall:'#dec6a6',roof:sampleFarm().house>10?'#895449':'#b76851',style:'cottage'});
  }
- textAt(x+1.6,y+1.55,z.label,'800 12px system-ui','#fff4d7');
+ labelAbove(x+1.7,y+1.6,kind==='factory'?138:kind==='well'?112:kind==='trophy'||kind==='exchange'?139:kind==='house'?139:112,z.label);
  ctx.restore()
 }
 function draw(){
