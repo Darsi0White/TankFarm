@@ -41,3 +41,6 @@
  #tf2Help{font-size:11px;max-width:min(280px,calc(100vw - 20px));bottom:7px;line-height:1.35}
  #tf2Info{bottom:86px}
 }
+
+/* TF2: the heading/degree flag has been retired */
+#tf2Flag{display:none!important}
