@@ -94,3 +94,53 @@
 #tf2Scene.tf2WinterScene{background:radial-gradient(ellipse at 60% 24%,#f6fcff 0,#daeff5 48%,#a1c9d6 100%)}
 #tf2Winter{background:#386b70!important;border-color:#96d4d8!important;color:#eefcff!important}
 #tf2Winter[hidden]{display:none!important}
+
+/* TF2 hangar interior — keep the tank visible and battles expandable on the right */
+.tf2HangarLayout{display:grid;grid-template-columns:minmax(0,1fr) 118px;gap:12px;min-height:min(65vh,610px);width:100%;transition:grid-template-columns .25s ease}
+.tf2HangarLayout.tf2HangarBattlesOpen{grid-template-columns:minmax(0,.95fr) minmax(340px,1.05fr)}
+.tf2HangarVisual{min-width:0;min-height:320px;position:relative;overflow:hidden;border:1px solid #536c60;border-radius:16px;background:#1a2925}
+.tf2HangarRoom{position:relative;width:100%;height:100%;min-height:370px;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 80%,#56685c 0,#263930 58%,#0d1919 100%)}
+.tf2HangarSteel{position:absolute;inset:0;background:repeating-linear-gradient(86deg,transparent 0 42px,#c3d3cc15 44px,#0b171722 47px,transparent 50px 94px);opacity:.85}
+.tf2HangarLamps{position:absolute;inset:1% 0 auto;z-index:2;display:flex;justify-content:space-around;pointer-events:none}
+.tf2HangarLamps i{display:block;width:45px;height:7px;border-radius:9px;background:#f8eabd;box-shadow:0 0 23px 10px #e6e9bb80,0 0 90px 45px #edf5b61a}
+.tf2HangarBackWall{position:absolute;inset:0 0 28%;background:linear-gradient(90deg,#0d1918aa 0%,transparent 20%,transparent 80%,#0d1918aa 100%);border-bottom:5px solid #75867a77}
+.tf2HangarSign{position:absolute;top:17%;left:50%;transform:translateX(-50%);white-space:nowrap;letter-spacing:1px;color:#b8c5b5;font-weight:800;font-size:clamp(11px,1.6vw,19px);text-shadow:0 2px 6px #000b}
+.tf2HangarFloor{position:absolute;inset:70% 0 0;background:linear-gradient(180deg,#526258,#333e36);transform-origin:top;transform:perspective(360px) rotateX(22deg);background-image:repeating-linear-gradient(0deg,#c1cdc21c 0 2px,transparent 2px 60px),repeating-linear-gradient(90deg,#c1cdc21c 0 2px,transparent 2px 75px)}
+.tf2HangarTank{position:absolute;z-index:3;left:2%;bottom:8%;width:96%;height:76%;display:flex;align-items:end;justify-content:center;filter:drop-shadow(0 12px 12px #070d0dbb)}
+.tf2HangarTank svg{display:block;max-height:100%;max-width:100%;width:100%;height:auto;object-fit:contain;animation:tf2TankIdle 5s ease-in-out infinite}
+@keyframes tf2TankIdle{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+.tf2HangarFloorCaption{position:absolute;z-index:4;bottom:13px;left:14px;font-size:12px;font-weight:700;color:#e3ddbd;background:#152a24b9;padding:7px 11px;border:1px solid #92a48e;border-radius:8px}
+.tf2HangarAside{min-width:0;display:flex;align-items:stretch;flex-direction:column;gap:9px}
+#tf2Overlay .tf2HangarBattlesToggle{background:linear-gradient(120deg,#a17b3d,#705021);border:1px solid #f1cf82;color:#ffefb8;font-size:16px;padding:13px 10px;min-height:56px;width:100%;font-weight:900}
+.tf2HangarHint{font-size:12px;line-height:1.55;padding:9px;color:#b8c8b3;border:1px solid #485d4d;border-radius:9px;margin:0}
+.tf2HangarBattlePanel[hidden]{display:none!important}
+.tf2HangarBattlePanel{flex:1;overflow:auto;max-height:calc(100dvh - 220px);padding:10px;border:1px solid #789477;border-radius:12px;background:#172820}
+.tf2HangarBattlePanel #garage{display:block!important;max-width:none!important;margin:0!important}
+.tf2HangarBattlePanel #garage section{padding:9px;margin-bottom:12px}
+.tf2HangarBattlePanel #garage .row{display:flex;gap:6px;flex-wrap:wrap}
+.tf2HangarBattlePanel #garage input,.tf2HangarBattlePanel #garage select{min-width:105px;max-width:100%;flex:1}
+.tf2HangarBattlePanel #garage #list{max-width:100%;overflow-x:auto}
+.tf2HangarBattlePanel #garage table{display:table;min-width:420px;white-space:normal}
+@media(max-width:850px){
+ .tf2HangarLayout,.tf2HangarLayout.tf2HangarBattlesOpen{grid-template-columns:minmax(0,1fr) minmax(110px,.9fr)}
+ .tf2HangarVisual{min-height:310px}
+ .tf2HangarRoom{min-height:310px}
+ .tf2HangarBattlePanel{padding:5px}
+ .tf2HangarBattlePanel #garage section{padding:6px}
+ .tf2HangarHint{font-size:11px;padding:6px}
+}
+@media(max-width:530px){
+ .tf2HangarLayout{grid-template-columns:minmax(0,1fr) 88px;gap:6px}
+ .tf2HangarLayout.tf2HangarBattlesOpen{grid-template-columns:minmax(0,1fr)}
+ .tf2HangarLayout.tf2HangarBattlesOpen .tf2HangarVisual{min-height:235px;max-height:235px}
+ .tf2HangarLayout.tf2HangarBattlesOpen .tf2HangarAside{min-height:250px}
+ .tf2HangarVisual{min-height:340px}
+ .tf2HangarRoom{min-height:340px}
+ .tf2HangarSign{font-size:10px;letter-spacing:0}
+ .tf2HangarTank{left:0;width:100%}
+ .tf2HangarFloorCaption{font-size:10px;padding:6px;max-width:70%}
+ .tf2HangarHint{font-size:10px}
+ .tf2HangarBattlePanel{max-height:none;overflow:visible}
+ .tf2HangarBattlePanel #garage table{min-width:390px}
+}
+@media(prefers-reduced-motion:reduce){.tf2HangarTank svg{animation:none}}
