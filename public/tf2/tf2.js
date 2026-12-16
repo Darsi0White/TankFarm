@@ -26,13 +26,69 @@ function pLine(points,stroke,lw=1){ctx.beginPath();points.forEach((v,i)=>i?ctx.l
 function rectIso(x,y,w,h,top=0,color='#8baa63',stroke='#567756'){
  pPath([iso(x,y,top),iso(x+w,y,top),iso(x+w,y+h,top),iso(x,y+h,top)],color,stroke,1);
 }
-function boxIso(x,y,w,d,h,top='#bba183',side='#7f6b55',front='#9c8569'){
- const a=iso(x,y),b=iso(x+w,y),c=iso(x+w,y+d),dd=iso(x,y+d);
- const az=iso(x,y,h),bz=iso(x+w,y,h),cz=iso(x+w,y+d,h),dz=iso(x,y+d,h);
- pPath([dd,c,cz,dz],front,'#0003',1);
- pPath([b,c,cz,bz],side,'#0003',1);
- pPath([az,bz,cz,dz],top,'#0003',1);
+
+/* Consistent 3-D solids: project every vertex from world coordinates.
+ * Faces are sorted in camera depth, so 360° rotation never detaches a wall. */
+function boxIso(x,y,w,d,h,top='#bba183',side='#7f6b55',front='#9c8569',z=0){
+ const corners=[[x,y],[x+w,y],[x+w,y+d],[x,y+d]];
+ const faces=corners.map((q,i)=>{
+  const t=corners[(i+1)%4];
+  return {mid:depth((q[0]+t[0])/2,(q[1]+t[1])/2),
+   pts:[iso(q[0],q[1],z),iso(t[0],t[1],z),iso(t[0],t[1],z+h),iso(q[0],q[1],z+h)],
+   color:i%2?front:side};
+ });
+ faces.sort((u,v)=>u.mid-v.mid);
+ for(const face of faces)pPath(face.pts,face.color,'#4d46354a',1.2);
+ pPath(corners.map(q=>iso(q[0],q[1],z+h)),top,'#584b334b',1.1)
 }
+function roofIso(x,y,w,d,z,rise=21,color='#ae6350'){
+ const border=[[x-.16,y-.16],[x+w+.16,y-.16],[x+w+.16,y+d+.16],[x-.16,y+d+.16]];
+ const high=iso(x+w/2,y+d/2,z+rise);
+ const triangles=border.map((pt,i)=>{
+  const next=border[(i+1)%4];
+  return {mid:depth((pt[0]+next[0])/2,(pt[1]+next[1])/2),
+   points:[iso(pt[0],pt[1],z),iso(next[0],next[1],z),high],i}
+ }).sort((u,v)=>u.mid-v.mid);
+ triangles.forEach(t=>pPath(t.points,t.i%2?color:shadeHex(color,-16),'#6b4b3b',1.4));
+}
+function shadeHex(col,delta){
+ const h=col.replace('#','');
+ if(h.length!==6)return col;
+ return '#'+[0,2,4].map(i=>Math.max(0,Math.min(255,parseInt(h.slice(i,i+2),16)+delta)).toString(16).padStart(2,'0')).join('')
+}
+function wallDetail(x,y,w,d,h,door='#725344'){
+ // Draw windows and entrance on the most camera-facing wall using the same projected vertices.
+ const faces=[
+  {mid:depth(x+w/2,y),edge:[x,y,x+w,y]},
+  {mid:depth(x+w,y+d/2),edge:[x+w,y,x+w,y+d]},
+  {mid:depth(x+w/2,y+d),edge:[x+w,y+d,x,y+d]},
+  {mid:depth(x,y+d/2),edge:[x,y+d,x,y]}
+ ];
+ faces.sort((a,b)=>b.mid-a.mid);
+ const wall=faces[0].edge;
+ const point=(t,z)=>iso(wall[0]+(wall[2]-wall[0])*t,wall[1]+(wall[3]-wall[1])*t,z);
+ const doorPts=[point(.39,0),point(.61,0),point(.61,h*.57),point(.39,h*.57)];
+ pPath(doorPts,door,'#e1c59c',1.6);
+ const knob=point(.565,h*.23);ctx.beginPath();ctx.arc(knob.x,knob.y,1.8,0,Math.PI*2);ctx.fillStyle='#edc67c';ctx.fill();
+ for(const t of [.15,.85]){
+  pPath([point(t-.065,h*.52),point(t+.065,h*.52),point(t+.065,h*.76),point(t-.065,h*.76)],'#7fc3cb','#f1e7c9',1.5);
+  pLine([point(t,h*.52),point(t,h*.76)],'#f1e7c9',1);
+ }
+}
+function modelBuilding(z,{w=3.35,d=3.2,h=49,wall='#ceb99c',trim='#e7d5b6',roof='#ad654e',z0=0,style='cottage'}={}){
+ const x=z.x,y=z.y;
+ ellipseAt(x+w*.5,y+d*.5,HW(w),HH(d),'#243a2c46');
+ boxIso(x-.12,y-.12,w+.24,d+.24,7,'#c7bea2','#8c8770','#a19a82',z0);
+ boxIso(x,y,w,d,h,trim,shadeHex(wall,-20),wall,z0+7);
+ if(style==='flat'){
+  boxIso(x-.15,y-.15,w+.3,d+.3,5,roof,shadeHex(roof,-25),shadeHex(roof,-12),z0+h+7);
+ }else{
+  roofIso(x,y,w,d,z0+h+7,style==='tower'?33:23,roof)
+ }
+ wallDetail(x,y,w,d,h,style==='stone'?'#555950':'#73503a');
+}
+function HW(w){return Math.max(19,w*19)}
+function HH(d){return Math.max(9,d*9)}
 function ellipseAt(x,y,rx,ry,color){const q=iso(x,y);ctx.beginPath();ctx.ellipse(q.x,q.y,rx,ry,0,0,Math.PI*2);ctx.fillStyle=color;ctx.fill()}
 function textAt(x,y,text,font='700 13px system-ui',color='#fff'){
  const p=iso(x,y);ctx.font=font;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=3.5;ctx.strokeStyle='#1b3a36c9';ctx.strokeText(text,p.x,p.y);ctx.fillStyle=color;ctx.fillText(text,p.x,p.y);
@@ -136,51 +192,95 @@ function hill(x,y,color='#607c63'){
  const a=iso(x-.3,y-.3,14),b=iso(x+1,y+1,60),d=iso(x+2.3,y+2.3,14);
  pPath([a,b,d],'#88967e','#65735f',2)
 }
+
+function lockedBuilding(z){
+ const x=z.x,y=z.y;
+ // All unopened locations have the same neat solid-grey house, not a faded unfinished model.
+ const w=3.25,d=3.1,h=45;
+ ellipseAt(x+1.6,y+1.6,64,21,'#2b43395a');
+ boxIso(x-.12,y-.12,w+.24,d+.24,6,'#a5a9a9','#6e7477','#888d8d');
+ boxIso(x,y,w,d,h,'#b5b9b8','#858d8d','#989fa0',6);
+ roofIso(x,y,w,d,h+6,25,'#747c80');
+ wallDetail(x,y,w,d,h,'#61686d');
+ textAt(x+w/2,y+d/2,'?','900 24px system-ui','#eceff0');
+}
 function miniBuilding(z){
  const x=z.x,y=z.y,kind=z.kind,locked=!availableZone(z);
- ctx.save();if(locked)ctx.globalAlpha=.48;
- if(selectedZone===z){ellipseAt(x+1.5,y+1.6,72,29,'#ffe28b77')}
- const wall=['factory','mine','computer','security'].includes(kind)?'#91a8a2':'#cfb397';
- const roofColor=['market','trophy'].includes(kind)?'#c09355':['collection','computer'].includes(kind)?'#618e92':'#af6955';
- if(kind==='garden'){for(let i=0;i<6;i++)tree(x+(i%3)*1.25,y+Math.floor(i/3)*1.25,.75,i)}
- else if(kind==='field'){
-  boxIso(x-.1,y-.1,4,3.8,5,'#986d46','#765036','#725038');
-  for(let i=0;i<12;i++)cropPlot(x+(i%4)*.95,y+Math.floor(i/4)*1.1,sampleFarm().plots[i],i)
- }else if(kind==='pond'||kind==='fisher'){
-  for(let a=0;a<4;a++)for(let b=0;b<3;b++)rectIso(x+a,y+b,1,1,'#64abb6','#3c8d98');
-  if(kind==='fisher'){boxIso(x+1,y+2,1.5,1.1,17,'#b59a6b');textAt(x+2,y+2.4,'РЫБАЛКА','700 10px system-ui')}
- }else if(kind==='animal'){
-  boxIso(x,y,3.5,3.3,8,'#92b473','#6a9065','#819b69');
-  for(let i=0;i<4;i++){const p=iso(x+.75+i%2*1.5,y+.7+Math.floor(i/2)*1.4,8);ctx.fillStyle=i%2?'#f5f0d7':'#ddd6bd';ctx.beginPath();ctx.ellipse(p.x,p.y-7,9,7,0,0,Math.PI*2);ctx.fill()}
-  for(let i=0;i<3;i++)fence(x+i,y+3.5)
- }else if(kind==='mine'||kind==='dig'){
-  hill(x,y,kind==='mine'?'#777f78':'#9f957f');hill(x+1.4,y+1.2,'#a4a18c');
-  boxIso(x+1,y+2,1.5,.9,14,'#a58b6a');
- }else if(kind==='expansion'){
-  boxIso(x,y,3,3,11,'#b8b08f');textAt(x+1.5,y+1.6,'➜','700 30px system-ui');
- }else if(kind==='well'){
-  boxIso(x,y,2.4,2.4,20,'#b8b8a4','#8d978b','#a1b0a1');
-  ellipseAt(x+1.2,y+1.2,21,12,'#27536a');
-  const q=iso(x+1,y+1,57);pPath([{x:q.x-31,y:q.y},{x:q.x,y:q.y-18},{x:q.x+31,y:q.y}],'#a96b4e','#664a37',2)
- }else if(kind==='factory'){
-  boxIso(x,y,3.7,3.3,62,wall,'#69867b','#819b92');
-  const p=iso(x+3.1,y+.8,86);ctx.fillStyle='#775a4e';ctx.fillRect(p.x-5,p.y-33,11,38);
-  const blade=iso(x+2.2,y+2.1,72);ctx.save();ctx.translate(blade.x,blade.y);ctx.rotate(clock*.24);for(let i=0;i<4;i++){ctx.rotate(Math.PI/2);pPath([{x:-4,y:0},{x:-9,y:-32},{x:9,y:-32},{x:4,y:0}],'#e1cda8','#927b5e',1)}ctx.restore()
- }else{
-  const w=3.4,d=3.1,h=kind==='house'?65:kind==='computer'?65:kind==='trophy'?60:45;
-  boxIso(x,y,w,d,h,'#dbc7a8',wall,'#af987b');
-  const p1=iso(x-.25,y-.25,h),p2=iso(x+w+.25,y-.25,h),p3=iso(x+w+.25,y+d+.25,h),p4=iso(x-.25,y+d+.25,h),peak=iso(x+w/2,y+d/2,h+30);
-  pPath([p1,p2,peak],roofColor,'#754a3b',1.8);
-  pPath([p2,p3,peak],roofColor,'#754a3b',1.8);
-  pPath([p3,p4,peak],roofColor,'#754a3b',1.8);
-  pPath([p4,p1,peak],roofColor,'#754a3b',1.8);
-  const q=iso(x+2.1,y+3,23);ctx.fillStyle='#8fd0d3';ctx.fillRect(q.x-9,q.y-12,18,17);ctx.strokeStyle='#ffedc8';ctx.lineWidth=2;ctx.strokeRect(q.x-9,q.y-12,18,17);
-  if(kind==='trophy'||kind==='exchange'||kind==='collection'){
-   textAt(x+1.8,y+1.6,kind==='collection'?'📖':kind==='trophy'?'★':'✦','800 20px system-ui','#ffefaa')
-  }
+ ctx.save();
+ if(selectedZone===z)ellipseAt(x+1.6,y+1.7,74,25,'#ffe28b8c');
+ if(locked){
+  lockedBuilding(z);
+  textAt(x+1.65,y+3.7,z.label+' 🔒','800 11px system-ui','#eaeff0');
+  ctx.restore();return;
  }
- if(locked)textAt(x+1.7,y+1.5,'🔒','800 20px system-ui');
- textAt(x+1.6,y+3.8,z.label,'800 12px system-ui','#fff3c9');
+ if(kind==='garden'){
+  boxIso(x-.25,y-.25,4.4,4,5,'#b6ad89','#968d73','#a9a182');
+  for(let i=0;i<6;i++)tree(x+.35+(i%3)*1.3,y+.45+Math.floor(i/3)*1.4,.8,i)
+ }else if(kind==='field'){
+  boxIso(x-.2,y-.2,4.4,4,5,'#a38b67','#786346','#886d4b');
+  for(let i=0;i<12;i++)cropPlot(x+(i%4)*.97,y+Math.floor(i/4)*1.12,sampleFarm().plots[i],i)
+ }else if(kind==='pond'||kind==='fisher'){
+  boxIso(x-.18,y-.18,4.4,3.55,5,'#b9d1c5','#6a9c9b','#92b5ad');
+  for(let a=0;a<4;a++)for(let b=0;b<3;b++)rectIso(x+a,y+b,1,1,6,(a+b)%2?'#4daabb':'#7fcbd0','#4b9da7');
+  if(kind==='fisher')modelBuilding({x:x+2,y:y+1.7},{w:1.75,d:1.5,h:24,wall:'#b7aa85',roof:'#a25c44'})
+ }else if(kind==='animal'){
+  boxIso(x-.2,y-.2,4.2,3.9,5,'#a4bf83','#7b9761','#8da56e');
+  modelBuilding({x:x+.15,y:y+.2},{w:2.6,d:1.7,h:28,wall:'#cfb590',roof:'#9f5c46'});
+  for(let i=0;i<3;i++){const p=iso(x+.6+i*.8,y+2.6,10);ctx.beginPath();ctx.ellipse(p.x,p.y-4,7,5,0,0,Math.PI*2);ctx.fillStyle=['#ece4d6','#d7bea0','#fff2d6'][i];ctx.fill()}
+ }else if(kind==='mine'){
+  boxIso(x-.2,y-.2,4,3.9,7,'#aaa694','#767970','#8b8e82');
+  modelBuilding({x:x+.5,y:y+.4},{w:2.5,d:2.5,h:35,wall:'#9f9e96',roof:'#686a68',style:'stone'});
+  const entrance=iso(x+1.7,y+3,10);ctx.fillStyle='#323f3b';ctx.beginPath();ctx.arc(entrance.x,entrance.y-7,14,Math.PI,0);ctx.lineTo(entrance.x+14,entrance.y+8);ctx.lineTo(entrance.x-14,entrance.y+8);ctx.closePath();ctx.fill();
+ }else if(kind==='dig'){
+  boxIso(x-.2,y-.2,4.25,4,7,'#ccb78e','#ad926c','#baa17e');
+  modelBuilding({x:x+.35,y:y+.3},{w:3,d:2.7,h:27,wall:'#b8a78c',roof:'#7b715a'});
+  textAt(x+1.8,y+2.3,'⚒','800 23px system-ui','#e7e0c3')
+ }else if(kind==='well'){
+  boxIso(x+.35,y+.35,2.4,2.4,24,'#c6c5b2','#8b9791','#a5aba0');
+  ellipseAt(x+1.55,y+1.55,20,10,'#276479');
+  roofIso(x+.1,y+.1,2.9,2.9,63,22,'#ac654a')
+ }else if(kind==='factory'){
+  modelBuilding(z,{w:3.8,d:3.4,h:65,wall:'#c0b79b',roof:'#a46d52',style:'flat'});
+  const p=iso(x+2.6,y+2.1,100);ctx.save();ctx.translate(p.x,p.y);ctx.rotate(clock*.24);
+  for(let i=0;i<4;i++){ctx.rotate(Math.PI/2);pPath([{x:-4,y:0},{x:-9,y:-32},{x:9,y:-32},{x:4,y:0}],'#edddb5','#8b765d',1)}ctx.restore()
+ }else if(kind==='market'){
+  modelBuilding(z,{w:3.75,d:3.1,h:39,wall:'#e3c9a0',roof:'#bd8657'});
+  const p=iso(x+1.8,y+3.15,27);ctx.fillStyle='#f6d69d';ctx.fillRect(p.x-25,p.y-3,50,6);
+  for(let i=0;i<5;i++){ctx.fillStyle=i%2?'#d96f55':'#f0e2b9';ctx.fillRect(p.x-25+i*10,p.y-9,10,7)}
+ }else if(kind==='travel'){
+  modelBuilding(z,{w:3.75,d:3.2,h:54,wall:'#bad4d0',roof:'#5b92a4'});
+  textAt(x+1.7,y+1.5,'✈','900 24px system-ui','#f0f9f8');
+ }else if(kind==='trophy'){
+  modelBuilding(z,{w:3.65,d:3.4,h:64,wall:'#dac89f',roof:'#ad894f',style:'tower'});
+  textAt(x+1.6,y+1.5,'★','900 25px system-ui','#ffe6a3');
+ }else if(kind==='collection'){
+  modelBuilding(z,{w:3.4,d:3.1,h:58,wall:'#b5c5b7',roof:'#5a8078'});
+  textAt(x+1.5,y+1.5,'📖','800 22px system-ui');
+ }else if(kind==='exchange'){
+  modelBuilding(z,{w:3.3,d:3.1,h:49,wall:'#dfcf9e',roof:'#a18a4d'});
+  textAt(x+1.6,y+1.5,'✦','900 24px system-ui','#ffe5a0');
+ }else if(kind==='security'){
+  modelBuilding(z,{w:3.3,d:3.2,h:64,wall:'#b1b8ab',roof:'#65786c',style:'tower'});
+  textAt(x+1.6,y+1.5,'🛡','800 22px system-ui');
+ }else if(kind==='computer'){
+  modelBuilding(z,{w:3.4,d:3.1,h:65,wall:'#aecbd0',roof:'#5d859e',style:'flat'});
+  textAt(x+1.6,y+1.6,'⌘','900 24px system-ui','#e4fbff');
+ }else if(kind==='expansion'){
+  modelBuilding(z,{w:3.4,d:3.2,h:40,wall:'#d7c99f',roof:'#8f9b63'});
+  textAt(x+1.6,y+1.7,'➜','900 25px system-ui','#f5e5bb');
+ }else if(kind==='tasks'){
+  modelBuilding(z,{w:3.35,d:3.2,h:43,wall:'#d3c7b2',roof:'#776793'});
+  textAt(x+1.6,y+1.4,'✓','900 24px system-ui','#f3e7d6');
+ }else if(kind==='mail'){
+  modelBuilding(z,{w:3.35,d:3.2,h:42,wall:'#d5b595',roof:'#a36751'});
+  textAt(x+1.6,y+1.4,'✉','900 24px system-ui','#fff0cd');
+ }else if(kind==='garage'){
+  modelBuilding(z,{w:3.75,d:3.3,h:51,wall:'#a0afae',roof:'#586e73',style:'flat'});
+  textAt(x+1.6,y+1.5,'⚙','900 24px system-ui','#f4f4e3');
+ }else{
+  modelBuilding(z,{w:3.7,d:3.3,h:kind==='house'?71:49,wall:'#dec6a6',roof:sampleFarm().house>10?'#895449':'#b76851',style:'cottage'});
+ }
+ textAt(x+1.6,y+3.8,z.label,'800 12px system-ui','#fff4d7');
  ctx.restore()
 }
 function draw(){
@@ -235,7 +335,7 @@ function enterSelected(){
  }
  hide();if(typeof enterZone==='function')enterZone(z.name)
 }
-function clientRotate(delta){view.yaw=(view.yaw+delta+2*Math.PI)%(Math.PI*2);renderOnce();const e=overlay.querySelector('#tf2Angle');if(e)e.textContent='⟳ '+Math.round(view.yaw*180/Math.PI)+'°'}
+function clientRotate(delta){view.yaw=(view.yaw+delta+2*Math.PI)%(Math.PI*2);renderOnce();}
 function renderOnce(){if(prefersReduced&&open)draw()}
 function zoom(f){
  view.zoom=Math.min(3.1,Math.max(.5,view.zoom*f));
@@ -304,13 +404,13 @@ function onPointerEnd(e){
 }
 function onWheel(e){e.preventDefault();zoom(e.deltaY<0?1.12:.89)}
 function setup(){
- const style=document.createElement('link');style.rel='stylesheet';style.href='/tf2/tf2.css?v=20261216-touch2';document.head.append(style);
+ const style=document.createElement('link');style.rel='stylesheet';style.href='/tf2/tf2.css?v=20261216-models4';document.head.append(style);
  const map=document.getElementById('estateMap');
  if(!map)return;
  const header=document.querySelector('#world .row')||map.parentElement;
  launch=document.createElement('button');launch.id='tf2Launch';launch.type='button';launch.textContent='🌿 TankFarm 2.0 Beta';launch.title='Новая изометрическая карта — только тестовая версия';header.append(launch);
  overlay=document.createElement('div');overlay.id='tf2Overlay';overlay.hidden=true;
- overlay.innerHTML='<header id="tf2Top"><div id="tf2Brand">🌿 TANKFARM <span class="tf2Beta">2.0 BETA</span></div><div class="tf2Chip" id="tf2Level">Уровень —</div><div class="tf2Chip" id="tf2Coins">🪙 —</div><div class="tf2Chip" id="tf2XP">⭐ —</div><div id="tf2Controls"><button id="tf2RotateL" title="Повернуть влево">↶</button><button id="tf2RotateR" title="Повернуть вправо">↷</button><button id="tf2ZoomIn" title="Приблизить">＋</button><button id="tf2ZoomOut" title="Отдалить">−</button><button id="tf2Reset">⌖ Центр</button><button id="tf2Close">✕ Вернуться к игре</button></div></header><main id="tf2Scene"><div id="tf2TouchModes" role="group" aria-label="Управление камерой"><button id="tf2ModePan" type="button" class="active" aria-pressed="true">✥ Двигать</button><button id="tf2ModeRotate" type="button" aria-pressed="false">⟳ Вращать</button></div><canvas id="tf2Canvas" aria-label="Изометрическая 2.5D-карта усадьбы"></canvas><div id="tf2Flag"><strong>Усадьба 2.0</strong><span id="tf2Angle">⟳ 0°</span></div><div id="tf2Help">📱 Один палец — перемещение или вращение (переключатель сверху). Два пальца — движение, масштаб и поворот одновременно. Коснись здания, чтобы выбрать.</div><div id="tf2Error"></div><div id="tf2Info"><strong id="tf2Selected">Выберите здание на карте</strong><button id="tf2Enter" disabled>Войти</button></div></main><footer id="tf2Bottom"><span>Все основные здания TankFarm 1.0 · вращение на 360° · выбор зданий</span><span>Только тестовая версия • старая карта сохранена</span></footer>';
+ overlay.innerHTML='<header id="tf2Top"><div id="tf2Brand">🌿 TANKFARM <span class="tf2Beta">2.0 BETA</span></div><div class="tf2Chip" id="tf2Level">Уровень —</div><div class="tf2Chip" id="tf2Coins">🪙 —</div><div class="tf2Chip" id="tf2XP">⭐ —</div><div id="tf2Controls"><button id="tf2RotateL" title="Повернуть влево">↶</button><button id="tf2RotateR" title="Повернуть вправо">↷</button><button id="tf2ZoomIn" title="Приблизить">＋</button><button id="tf2ZoomOut" title="Отдалить">−</button><button id="tf2Reset">⌖ Центр</button><button id="tf2Close">✕ Вернуться к игре</button></div></header><main id="tf2Scene"><div id="tf2TouchModes" role="group" aria-label="Управление камерой"><button id="tf2ModePan" type="button" class="active" aria-pressed="true">✥ Двигать</button><button id="tf2ModeRotate" type="button" aria-pressed="false">⟳ Вращать</button></div><canvas id="tf2Canvas" aria-label="Изометрическая 2.5D-карта усадьбы"></canvas><div id="tf2Help">📱 Один палец — перемещение или вращение (переключатель сверху). Два пальца — движение, масштаб и поворот одновременно. Коснись здания, чтобы выбрать.</div><div id="tf2Error"></div><div id="tf2Info"><strong id="tf2Selected">Выберите здание на карте</strong><button id="tf2Enter" disabled>Войти</button></div></main><footer id="tf2Bottom"><span>Все основные здания TankFarm 1.0 · вращение на 360° · выбор зданий</span><span>Только тестовая версия • старая карта сохранена</span></footer>';
  document.body.append(overlay);scene=overlay.querySelector('#tf2Scene');canvas=overlay.querySelector('#tf2Canvas');ctx=canvas.getContext('2d',{alpha:true});
  if(!ctx){launch.disabled=true;launch.textContent='2.0: Canvas недоступен';return}
  launch.addEventListener('click',show);
