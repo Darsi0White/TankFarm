@@ -338,6 +338,20 @@ function modelPost(z){
 
 /* Hangar reference: curved olive corrugated-steel military shed, full-width arch,
  * deep dark entrance, structural ribs, hazard-striped portal and tank inside. */
+
+/* Automatic garage animation: hold partly visible -> drive inside -> pause
+ * in darkness -> reverse to the same position; no road crossing. */
+function hangarTankOffset(){
+ if(prefersReduced)return {offset:.05,alpha:1};
+ const phase=(performance.now()%11500)/11500;
+ const smooth=t=>t*t*(3-2*t);
+ let offset=.05;
+ if(phase<.22)offset=.05-1.85*smooth(phase/.22);
+ else if(phase<.44)offset=-1.80;
+ else if(phase<.73)offset=-1.80+1.85*smooth((phase-.44)/.29);
+ const alpha=Math.max(0,Math.min(1,(offset+1.60)/.95));
+ return {offset,alpha};
+}
 function modelHangar(z){
  const x=z.x,y=z.y,span=5.35,len=6.2,steps=22;
  const back=x,front=x+len,arch=(t)=>({
@@ -361,14 +375,22 @@ function modelHangar(z){
   const inner=(t)=>({yy:y+.57+(span-1.14)*t,zz:8+19+77*Math.sin(Math.PI*t)});
   const outline=[iso(front+.06,y+.57,8),...Array.from({length:steps+1},(_,i)=>{const q=inner(i/steps);return iso(front+.06,q.yy,q.zz)}),iso(front+.06,y+span-.57,8)];
   pPath(outline,'#182321','#a2aaa0',1.8);
-  // Tank silhouette visible in the opening, constructed as several low-poly solids.
-  const tx=front+.15,ty=y+span*.49;
+  // Tank is animated on the same axis as the garage: in, hidden, then back out.
+  // Clip against the entrance so it does not render through the walls.
+  const motion=hangarTankOffset();
+  const tx=front+motion.offset,ty=y+span*.49;
+  ctx.save();
+  ctx.globalAlpha*=motion.alpha;
+  ctx.beginPath();
+  outline.forEach((v,i)=>i?ctx.lineTo(v.x,v.y):ctx.moveTo(v.x,v.y));
+  ctx.closePath();ctx.clip();
   boxIso(tx-.65,ty-.75,1.35,1.5,12,'#515a47','#2a332c','#454c3f',8);
   boxIso(tx-.7,ty-.78,1.4,.25,12,'#222923','#151c19','#28312c',8);
   boxIso(tx-.7,ty+.52,1.4,.25,12,'#222923','#151c19','#28312c',8);
   boxIso(tx-.34,ty-.43,.72,.86,13,'#6e7960','#3d493c','#59634e',20);
-  pLine([iso(tx,ty,33),iso(tx+1.65,ty,37)],'#3f4b3b',10);
-  pLine([iso(tx+.9,ty,37),iso(tx+1.75,ty,37)],'#222a26',5);
+  pLine([iso(tx,ty,33),iso(tx+.75,ty,37)],'#3f4b3b',10);
+  pLine([iso(tx+.4,ty,37),iso(tx+.85,ty,37)],'#222a26',5);
+  ctx.restore();
   for(let i=0;i<steps;i+=2){
    const t=i/steps,q=inner(t);const p=iso(front+.085,q.yy,q.zz);
    if(i<3||i>steps-3)continue;
