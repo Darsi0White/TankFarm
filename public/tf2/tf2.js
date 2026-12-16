@@ -205,6 +205,97 @@ function lockedBuilding(z){
  wallDetail(x,y,w,d,h,'#61686d');
  textAt(x+w/2,y+d/2,'?','900 24px system-ui','#eceff0');
 }
+
+function roundPool(x,y,r,z,fill,side='#758c80',n=12){
+ const pts=Array.from({length:n},(_,i)=>{const a=i/n*2*Math.PI;return [x+r*Math.cos(a),y+r*Math.sin(a)]});
+ for(let i=0;i<n;i++){
+  const p=pts[i],q=pts[(i+1)%n];
+  pPath([iso(p[0],p[1],0),iso(q[0],q[1],0),iso(q[0],q[1],z),iso(p[0],p[1],z)],side,'#0002',.6)
+ }
+ pPath(pts.map(v=>iso(v[0],v[1],z)),fill,'#52695e',1.8)
+}
+function modelWell(z){
+ const x=z.x,y=z.y;
+ boxIso(x+.15,y+.2,3,3,4,'#c7c5ad','#8c958a','#abb4a2');
+ roundPool(x+1.6,y+1.65,1.08,23,'#304d57','#979c8d');
+ roundPool(x+1.6,y+1.65,.83,24,'#377b91','#7d9e9c');
+ for(const xx of [x+.55,x+2.55]){
+  const a=iso(xx,y+1.65,25),b=iso(xx,y+1.65,77);
+  pLine([a,b],'#835f46',5);
+ }
+ const roofPoints=[[x+.1,y+.15],[x+3.1,y+.15],[x+3.1,y+3.1],[x+.1,y+3.1]];
+ const tip=iso(x+1.6,y+1.65,94);
+ for(let i=0;i<4;i++){
+  const a=roofPoints[i],b=roofPoints[(i+1)%4];
+  pPath([iso(...a,76),iso(...b,76),tip],i%2?'#9b624c':'#b77b57','#654739',1)
+ }
+ const rope=iso(x+1.6,y+1.65,26),top=iso(x+1.6,y+1.65,70);
+ pLine([top,rope],'#c1ad81',2);
+}
+function modelExchange(z){
+ const x=z.x,y=z.y;
+ // Classic currency-exchange office with a monumental gold coin over the entrance.
+ boxIso(x-.2,y-.15,4,3.8,8,'#ccb984','#96835a','#ad9a6d');
+ for(let i=0;i<4;i++){
+  const xx=x+.18+i*.9;
+  boxIso(xx,y+.45,.42,2.4,64,'#dfd0a6','#a99870','#baa882',8)
+ }
+ boxIso(x-.05,y-.05,3.7,3.65,13,'#b3a576','#8b7954','#a89866',73);
+ const p=iso(x+1.8,y+1.9,104);
+ ctx.beginPath();ctx.arc(p.x,p.y,17,0,Math.PI*2);ctx.fillStyle='#ffdc7f';ctx.fill();
+ ctx.strokeStyle='#8c6930';ctx.lineWidth=3;ctx.stroke();
+ ctx.font='900 23px system-ui';ctx.textAlign='center';ctx.fillStyle='#89652e';ctx.fillText('★',p.x,p.y+8)
+}
+function modelMarket(z){
+ const x=z.x,y=z.y;
+ boxIso(x-.15,y-.1,4.2,3.9,7,'#bea47a','#957957','#a58a66');
+ for(let stall=0;stall<3;stall++){
+  const xx=x+.12+stall*1.35;
+  boxIso(xx,y+.45,1.19,2.4,24,'#ccb591','#a98764','#b99770',7);
+  const c=stall%2?'#dfbc6e':'#c36f55';
+  boxIso(xx-.07,y+.35,1.32,2.62,8,c,shadeHex(c,-18),shadeHex(c,-8),33);
+  for(let bin=0;bin<3;bin++){
+   const p=iso(xx+.27+bin*.28,y+2.9,40);
+   ctx.beginPath();ctx.arc(p.x,p.y,4,0,Math.PI*2);
+   ctx.fillStyle=['#a94e39','#e1b654','#7da34f'][bin];ctx.fill()
+  }
+ }
+}
+function modelTrophy(z){
+ const x=z.x,y=z.y;
+ boxIso(x-.2,y-.2,4,3.7,10,'#b6ad91','#827c65','#a59b7e');
+ for(const [xx,yy] of [[x+.25,y+.15],[x+3.1,y+.15],[x+.25,y+2.95],[x+3.1,y+2.95]]){
+  boxIso(xx,yy,.53,.53,67,'#d7c499','#a79570','#bba881',10)
+ }
+ boxIso(x+.5,y+.5,2.7,2.6,14,'#dbc69c','#b3a27c','#cdb68e',77);
+ const p=iso(x+1.85,y+1.75,114);
+ ctx.fillStyle='#f3cb6b';ctx.beginPath();ctx.ellipse(p.x,p.y-11,14,18,0,0,Math.PI*2);ctx.fill();
+ pLine([{x:p.x-12,y:p.y-8},{x:p.x-24,y:p.y-15},{x:p.x-19,y:p.y+2},{x:p.x-8,y:p.y+5}],'#e1ac50',5);
+ pLine([{x:p.x+12,y:p.y-8},{x:p.x+24,y:p.y-15},{x:p.x+19,y:p.y+2},{x:p.x+8,y:p.y+5}],'#e1ac50',5);
+ boxIso(x+1.4,y+1.2,.9,.9,11,'#d1a153','#ad823e','#bd9042',99);
+}
+function modelCollection(z){
+ const x=z.x,y=z.y;
+ // Open book monument and low archive wing, not a reskinned cottage.
+ boxIso(x-.2,y-.2,4,3.7,8,'#b2c3ad','#7e9285','#9eb6a1');
+ boxIso(x+.3,y+.45,3.1,2.5,31,'#afc3b6','#738f85','#95afa0',8);
+ const p=iso(x+1.85,y+1.75,66);
+ pPath([{x:p.x-2,y:p.y},{x:p.x-29,y:p.y-16},{x:p.x-27,y:p.y+9},{x:p.x-2,y:p.y+20}],'#f6ead0','#857760',2);
+ pPath([{x:p.x-2,y:p.y},{x:p.x+27,y:p.y-16},{x:p.x+28,y:p.y+9},{x:p.x-2,y:p.y+20}],'#eee0bc','#857760',2);
+ pLine([{x:p.x-2,y:p.y},{x:p.x-2,y:p.y+20}],'#b48e63',2);
+}
+function modelPost(z){
+ const x=z.x,y=z.y;
+ boxIso(x-.1,y-.1,3.8,3.7,9,'#c9b698','#9b8468','#b6a086');
+ boxIso(x+.4,y+.6,2.8,2.55,49,'#c7a687','#986c58','#b89475',9);
+ roofIso(x+.4,y+.6,2.8,2.55,58,25,'#a55645');
+ const q=iso(x+2,y+2.8,56);
+ ctx.save();ctx.translate(q.x,q.y);
+ ctx.fillStyle='#f0e2bc';ctx.strokeStyle='#765b47';ctx.lineWidth=2;
+ ctx.fillRect(-18,-10,36,23);ctx.strokeRect(-18,-10,36,23);
+ pLine([{x:-17,y:-10},{x:0,y:4},{x:17,y:-10}],'#ad8667',2);
+ ctx.restore()
+}
 function miniBuilding(z){
  const x=z.x,y=z.y,kind=z.kind,locked=!availableZone(z);
  ctx.save();
@@ -236,29 +327,22 @@ function miniBuilding(z){
   modelBuilding({x:x+.35,y:y+.3},{w:3,d:2.7,h:27,wall:'#b8a78c',roof:'#7b715a'});
   textAt(x+1.8,y+2.3,'⚒','800 23px system-ui','#e7e0c3')
  }else if(kind==='well'){
-  boxIso(x+.35,y+.35,2.4,2.4,24,'#c6c5b2','#8b9791','#a5aba0');
-  ellipseAt(x+1.55,y+1.55,20,10,'#276479');
-  roofIso(x+.1,y+.1,2.9,2.9,63,22,'#ac654a')
+  modelWell(z)
  }else if(kind==='factory'){
   modelBuilding(z,{w:3.8,d:3.4,h:65,wall:'#c0b79b',roof:'#a46d52',style:'flat'});
   const p=iso(x+2.6,y+2.1,100);ctx.save();ctx.translate(p.x,p.y);ctx.rotate(clock*.24);
   for(let i=0;i<4;i++){ctx.rotate(Math.PI/2);pPath([{x:-4,y:0},{x:-9,y:-32},{x:9,y:-32},{x:4,y:0}],'#edddb5','#8b765d',1)}ctx.restore()
  }else if(kind==='market'){
-  modelBuilding(z,{w:3.75,d:3.1,h:39,wall:'#e3c9a0',roof:'#bd8657'});
-  const p=iso(x+1.8,y+3.15,27);ctx.fillStyle='#f6d69d';ctx.fillRect(p.x-25,p.y-3,50,6);
-  for(let i=0;i<5;i++){ctx.fillStyle=i%2?'#d96f55':'#f0e2b9';ctx.fillRect(p.x-25+i*10,p.y-9,10,7)}
+  modelMarket(z)
  }else if(kind==='travel'){
   modelBuilding(z,{w:3.75,d:3.2,h:54,wall:'#bad4d0',roof:'#5b92a4'});
   textAt(x+1.7,y+1.5,'✈','900 24px system-ui','#f0f9f8');
  }else if(kind==='trophy'){
-  modelBuilding(z,{w:3.65,d:3.4,h:64,wall:'#dac89f',roof:'#ad894f',style:'tower'});
-  textAt(x+1.6,y+1.5,'★','900 25px system-ui','#ffe6a3');
+  modelTrophy(z)
  }else if(kind==='collection'){
-  modelBuilding(z,{w:3.4,d:3.1,h:58,wall:'#b5c5b7',roof:'#5a8078'});
-  textAt(x+1.5,y+1.5,'📖','800 22px system-ui');
+  modelCollection(z)
  }else if(kind==='exchange'){
-  modelBuilding(z,{w:3.3,d:3.1,h:49,wall:'#dfcf9e',roof:'#a18a4d'});
-  textAt(x+1.6,y+1.5,'✦','900 24px system-ui','#ffe5a0');
+  modelExchange(z)
  }else if(kind==='security'){
   modelBuilding(z,{w:3.3,d:3.2,h:64,wall:'#b1b8ab',roof:'#65786c',style:'tower'});
   textAt(x+1.6,y+1.5,'🛡','800 22px system-ui');
@@ -272,8 +356,7 @@ function miniBuilding(z){
   modelBuilding(z,{w:3.35,d:3.2,h:43,wall:'#d3c7b2',roof:'#776793'});
   textAt(x+1.6,y+1.4,'✓','900 24px system-ui','#f3e7d6');
  }else if(kind==='mail'){
-  modelBuilding(z,{w:3.35,d:3.2,h:42,wall:'#d5b595',roof:'#a36751'});
-  textAt(x+1.6,y+1.4,'✉','900 24px system-ui','#fff0cd');
+  modelPost(z);
  }else if(kind==='garage'){
   modelBuilding(z,{w:3.75,d:3.3,h:51,wall:'#a0afae',roof:'#586e73',style:'flat'});
   textAt(x+1.6,y+1.5,'⚙','900 24px system-ui','#f4f4e3');
