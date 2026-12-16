@@ -6,7 +6,7 @@
 if(location.hostname!=='tankfarm-staging.cvote3.workers.dev')return;
 let open=false, raf=0,canvas,ctx,overlay,scene,launch,resizeObserver;
 let view={x:0,y:0,zoom:1,yaw:0},pointer=new Map(),moving=false,lastPosition=null,lastDistance=0,clock=0;
-const WORLD=57,HALF_X=31,HALF_Y=16;
+let WORLD=30,HALF_X=31,HALF_Y=16;
 const cropColors=['#78ba65','#a0c95e','#e7c45e','#ef9c55','#c69b71','#a5d681'];
 const tiles=[],wood=[];
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -177,17 +177,37 @@ function well(x,y){
 function bush(x,y){ellipseAt(x,y,10,5,'#4e8a4c');ellipseAt(x,y-.05,7,3,'#7dbb60')}
 
 /* Spacious 6×4 districts; no adjacent footprints even at 45-degree rotations. */
+/* Locked areas are absent: grow the visible estate grid only when a zone unlocks.
+ * Mail belongs exclusively to the HUD, never to the terrain. */
 const ZONES=[
- ['garage',4,4,'garage'],['Почта',14,4,'mail'],['Задания',24,4,'tasks'],
- ['Дом',34,4,'house'],['Рынок',44,4,'market'],
- ['Сад',4,17,'garden'],['Поле',14,17,'field'],['Животные',24,17,'animal'],
- ['Колодец',34,17,'well'],['Обменная',44,17,'exchange'],
- ['Акваферма',4,30,'pond'],['Производство',14,30,'factory'],
- ['Шахта',24,30,'mine'],['Раскопки',34,30,'dig'],['Коллекции',44,30,'collection'],
- ['Рыбак',4,43,'fisher'],['Путешествия',14,43,'travel'],
- ['Трофейная',24,43,'trophy'],['Охрана',34,43,'security'],
- ['Компьютерный центр',44,43,'computer'],['Заречье',51,43,'expansion']
-].map(([name,x,y,kind])=>({name,x,y,kind,label:name==='garage'?'Танки':name}));
+ ['garage','garage'],['Дом','house'],['Поле','field'],['Рынок','market'],
+ ['Обменная','exchange'],['Животные','animal'],['Сад','garden'],
+ ['Акваферма','pond'],['Колодец','well'],['Производство','factory'],
+ ['Задания','tasks'],['Шахта','mine'],['Раскопки','dig'],
+ ['Коллекции','collection'],['Трофейная','trophy'],['Путешествия','travel'],
+ ['Рыбак','fisher'],['Охрана','security'],['Компьютерный центр','computer'],
+ ['Заречье','expansion']
+].map(([name,kind])=>({name,kind,x:0,y:0,label:name==='garage'?'Танки':name}));
+let visibleZones=[],worldCols=3,worldRows=2,worldSignature='';
+function rebuildWorld(force=false){
+ const active=ZONES.filter(availableZone);
+ const signature=active.map(z=>z.name).join('|');
+ if(!force&&signature===worldSignature)return false;
+ const old=worldSignature;worldSignature=signature;
+ worldCols=Math.min(5,Math.max(2,Math.ceil(Math.sqrt(active.length*1.35))));
+ worldRows=Math.max(1,Math.ceil(active.length/worldCols));
+ const spacing=10;
+ WORLD=Math.max(24,Math.max(worldCols,worldRows)*spacing+6);
+ active.forEach((z,i)=>{
+  const col=i%worldCols,row=Math.floor(i/worldCols);
+  const xStart=(WORLD-(worldCols-1)*spacing-6)/2;
+  const yStart=(WORLD-(worldRows-1)*spacing-6)/2;
+  z.x=xStart+col*spacing;z.y=yStart+row*spacing
+ });
+ visibleZones=active;
+ if(old&&old!==signature){view.x=0;view.y=0;view.zoom=1}
+ return true
+}
 let selectedZone=null,dragged=false,downPosition=null;
 let interiorActive=false,originalPositions=new Map();
 let touchMode='pan',gesture=null,ignoreTap=false;
@@ -374,10 +394,7 @@ function miniBuilding(z){
  const x=z.x,y=z.y,kind=z.kind,locked=!availableZone(z);
  ctx.save();
  if(selectedZone===z)ellipseAt(x+1.6,y+1.7,74,25,'#ffe28b8c');
- if(locked){
-  lockedBuilding(z);
-  ctx.restore();return;
- }
+ if(locked){ctx.restore();return;}
  if(kind==='garage'){modelHangar(z)}
  else if(kind==='garden'){
   boxIso(x-.25,y-.25,4.4,4,5,'#b6ad89','#968d73','#a9a182');
@@ -441,22 +458,32 @@ function miniBuilding(z){
 function draw(){
  if(!open)return;
  if(interiorActive){if(!prefersReduced)raf=requestAnimationFrame(draw);return}
+ rebuildWorld();
  const w=scene.clientWidth,h=scene.clientHeight;
  const dpr=Math.min(window.devicePixelRatio||1,2);
  if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
  ctx.save();
- const scale=view.zoom*Math.min(w/1700,h/900,1.12);
+ const scale=view.zoom*Math.min(w/(WORLD*47),h/(WORLD*30),1.25);
  ctx.translate(w*.50+view.x,h*.49+view.y);ctx.scale(scale,scale);
  pPath([iso(-.75,-.75,-4),iso(WORLD+.75,-.75,-4),iso(WORLD+.75,WORLD+.75,-4),iso(-.75,WORLD+.75,-4)],'#5d8a64','#3d7653',2);
- for(let row=0;row<WORLD;row+=2)for(let col=0;col<WORLD;col+=2)rectIso(col,row,Math.min(2,WORLD-col),Math.min(2,WORLD-row),0,(row+col)%6===0?'#84b676':'#8aba7a','#5d91503a');
- for(let x=1;x<WORLD-1;x++)for(let y of [13,26,39])road(x,y);
- for(let y=1;y<WORLD-1;y++)for(let x of [11,21,31,41,51])road(x,y);
+ for(let row=0;row<WORLD;row+=2)for(let col=0;col<WORLD;col+=2)
+  rectIso(col,row,Math.min(2,WORLD-col),Math.min(2,WORLD-row),0,(row+col)%6===0?'#84b676':'#8aba7a','#5d91503a');
+ // Roads follow current rows/columns, never reserve space for unopened buildings.
+ for(let row=0;row<worldRows;row++){
+  const y=visibleZones[row*worldCols]?.y+5.4;
+  if(y!==undefined)for(let x=2;x<WORLD-2;x+=2)rectIso(x,y,2,1.2,0,'#cfb793','#b19c77');
+ }
+ for(let col=0;col<worldCols;col++){
+  const z=visibleZones[col];if(!z)continue;
+  const x=z.x+5.5;
+  for(let y=2;y<WORLD-2;y+=2)rectIso(x,y,1.2,2,0,'#d7c09a','#b19c77')
+ }
  const drawables=[
-  ...ZONES.map(z=>({depth:depth(z.x+2.6,z.y+2.6),draw:()=>miniBuilding(z)})),
-  ...Array.from({length:20},(_,i)=>({depth:depth(1+(i*13)%54,1+(i*17)%54),draw:()=>{
-   const x=1+(i*13)%54,y=1+(i*17)%54;
-   if(ZONES.some(z=>Math.abs(z.x-x)<7&&Math.abs(z.y-y)<7))return;
+  ...visibleZones.map(z=>({depth:depth(z.x+2.6,z.y+2.6),draw:()=>miniBuilding(z)})),
+  ...Array.from({length:10},(_,i)=>({depth:depth(1+(i*13)%(WORLD-2),1+(i*17)%(WORLD-2)),draw:()=>{
+   const x=1+(i*13)%(WORLD-2),y=1+(i*17)%(WORLD-2);
+   if(visibleZones.some(z=>Math.abs(z.x-x)<7&&Math.abs(z.y-y)<7))return;
    tree(x,y,.6+(i%3)*.07,i)
   }}))
  ].sort((a,b)=>a.depth-b.depth);
@@ -465,14 +492,14 @@ function draw(){
  if(!prefersReduced){clock+=.016;raf=requestAnimationFrame(draw)}
 }
 function zoneScreenPosition(z){
- const w=scene.clientWidth,h=scene.clientHeight,s=view.zoom*Math.min(w/1700,h/900,1.12);
+ const w=scene.clientWidth,h=scene.clientHeight,s=view.zoom*Math.min(w/(WORLD*47),h/(WORLD*30),1.25);
  const p=iso(z.x+(z.kind==='garage'?3.2:1.6),z.y+(z.kind==='garage'?2.7:1.6),z.kind==='garage'?72:40);
  const r=scene.getBoundingClientRect();
  return {x:r.left+w*.5+view.x+p.x*s,y:r.top+h*.49+view.y+p.y*s}
 }
 function pickZone(e){
  let best=null,dist=Infinity;
- for(const z of ZONES){const p=zoneScreenPosition(z),d=Math.hypot(p.x-e.clientX,p.y-e.clientY);if(d<dist){dist=d;best=z}}
+ for(const z of visibleZones){const p=zoneScreenPosition(z),d=Math.hypot(p.x-e.clientX,p.y-e.clientY);if(d<dist){dist=d;best=z}}
  return dist<Math.max(38,60*view.zoom)?best:null
 }
 
@@ -543,11 +570,7 @@ function hide(){if(!open)return;closeInterior();open=false;overlay.hidden=true;c
 function show(){
  if(open)return;
  open=true;overlay.hidden=false;overlay.dataset.prevOverflow=document.body.style.overflow;document.body.style.overflow='hidden';
- const f=sampleFarm();
- overlay.querySelector('#tf2Level').textContent='Уровень '+format(f.zoneCount);
- overlay.querySelector('#tf2Coins').textContent='🪙 '+format(f.coins);
- overlay.querySelector('#tf2XP').textContent='⭐ '+format(f.xp);
- requestAnimationFrame(draw)
+ rebuildWorld(true);refreshViewData();requestAnimationFrame(draw)
 }
 
 function onPointerDown(e){
