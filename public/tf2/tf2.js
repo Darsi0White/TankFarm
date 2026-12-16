@@ -704,7 +704,16 @@ function setup(){
  scene.addEventListener('dblclick',e=>e.preventDefault());
  document.addEventListener('keydown',e=>{if(open&&e.key==='Escape')hide()});
  resizeObserver=new ResizeObserver(()=>renderOnce());resizeObserver.observe(scene);
- window.tankFarm2Beta={open:show,close:hide};
+ window.tankFarm2Beta={open:show,close:hide,refresh(){
+ if(!open)return;
+ rebuildWorld();refreshViewData();renderOnce()
+},navigate(name){
+ if(!open)return false;
+ const z=ZONES.find(x=>x.name===name);
+ if(z&&availableZone(z)){openInterior(z);return true}
+ if(name==='Почта'){openInterior({name:'Почта',kind:'mail',label:'Почта'});return true}
+ return false
+}};
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup,{once:true});else setup();
 })();
