@@ -6,7 +6,7 @@
 if(location.hostname!=='tankfarm-staging.cvote3.workers.dev')return;
 let open=false, raf=0,canvas,ctx,overlay,scene,launch,resizeObserver;
 let view={x:0,y:0,zoom:1,yaw:0},pointer=new Map(),moving=false,lastPosition=null,lastDistance=0,clock=0;
-let WORLD=30,HALF_X=31,HALF_Y=16;
+let WORLD_X=37,WORLD_Y=26,HALF_X=31,HALF_Y=16;
 const cropColors=['#78ba65','#a0c95e','#e7c45e','#ef9c55','#c69b71','#a5d681'];
 const tiles=[],wood=[];
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -18,7 +18,7 @@ function sampleFarm(){
  }catch{return {coins:0,xp:0,house:1,plots:[],zoneCount:1}}
 }
 function format(n){return Math.floor(n).toLocaleString('ru-RU')}
-function rotated(x,y){const a=view.yaw,c=Math.cos(a),s=Math.sin(a),xx=x-WORLD/2,yy=y-WORLD/2;return {x:xx*c-yy*s,y:xx*s+yy*c}}
+function rotated(x,y){const a=view.yaw,c=Math.cos(a),s=Math.sin(a),xx=x-WORLD_X/2,yy=y-WORLD_Y/2;return {x:xx*c-yy*s,y:xx*s+yy*c}}
 function iso(x,y,z=0){const p=rotated(x,y);return {x:(p.x-p.y)*HALF_X,y:(p.x+p.y)*HALF_Y-z}}
 function depth(x,y){const p=rotated(x,y);return p.x+p.y}
 function pPath(points,fill,stroke,lw=1){ctx.beginPath();points.forEach((v,i)=>i?ctx.lineTo(v.x,v.y):ctx.moveTo(v.x,v.y));ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke()}}
@@ -199,7 +199,10 @@ function rebuildWorld(force=false){
  worldCols=3;
  worldRows=Math.max(1,Math.ceil(active.length/worldCols));
  const spacing=11;
- WORLD=Math.max(37,12+worldRows*spacing);
+ // Each lot measures up to 6.6×6 units (the hangar is the largest).
+ // Streets are in the free 4-unit corridor between 11-unit lot centers.
+ WORLD_X=5+(worldCols-1)*spacing+10;
+ WORLD_Y=5+(worldRows-1)*spacing+10;
  active.forEach((z,i)=>{
   z.x=5+(i%worldCols)*spacing;
   z.y=5+Math.floor(i/worldCols)*spacing;
@@ -455,6 +458,14 @@ function miniBuilding(z){
  labelAbove(x+(kind==='garage'?3.2:1.7),y+(kind==='garage'?2.7:1.6),kind==='garage'?162:kind==='factory'?138:kind==='well'?112:kind==='trophy'||kind==='exchange'?139:kind==='house'?139:112,z.label);
  ctx.restore()
 }
+function fitScale(w,h){
+ // Fit the REAL rectangular estate at the current rotation, not an imaginary square.
+ const corners=[iso(0,0),iso(WORLD_X,0),iso(WORLD_X,WORLD_Y),iso(0,WORLD_Y)];
+ const xs=corners.map(v=>v.x),ys=corners.map(v=>v.y);
+ const spanX=Math.max(...xs)-Math.min(...xs);
+ const spanY=Math.max(...ys)-Math.min(...ys);
+ return Math.min((w-32)/Math.max(spanX+110,150),(h-80)/Math.max(spanY+170,150),1.4);
+}
 function draw(){
  if(!open)return;
  if(interiorActive){if(!prefersReduced)raf=requestAnimationFrame(draw);return}
@@ -464,25 +475,25 @@ function draw(){
  if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
  ctx.save();
- const scale=view.zoom*Math.min(w/(WORLD*47),h/(WORLD*30),1.25);
+ const scale=view.zoom*fitScale(w,h);
  ctx.translate(w*.50+view.x,h*.49+view.y);ctx.scale(scale,scale);
- pPath([iso(-.75,-.75,-4),iso(WORLD+.75,-.75,-4),iso(WORLD+.75,WORLD+.75,-4),iso(-.75,WORLD+.75,-4)],'#5d8a64','#3d7653',2);
- for(let row=0;row<WORLD;row+=2)for(let col=0;col<WORLD;col+=2)
-  rectIso(col,row,Math.min(2,WORLD-col),Math.min(2,WORLD-row),0,(row+col)%6===0?'#84b676':'#8aba7a','#5d91503a');
+ pPath([iso(-.75,-.75,-4),iso(WORLD_X+.75,-.75,-4),iso(WORLD_X+.75,WORLD_Y+.75,-4),iso(-.75,WORLD_Y+.75,-4)],'#5d8a64','#3d7653',2);
+ for(let row=0;row<WORLD_Y;row+=2)for(let col=0;col<WORLD_X;col+=2)
+  rectIso(col,row,Math.min(2,WORLD_X-col),Math.min(2,WORLD_Y-row),0,(row+col)%6===0?'#84b676':'#8aba7a','#5d91503a');
  // Roads follow current rows/columns, never reserve space for unopened buildings.
  for(let row=0;row<worldRows;row++){
-  const y=visibleZones[row*worldCols]?.y+5.4;
-  if(y!==undefined)for(let x=2;x<WORLD-2;x+=2)rectIso(x,y,2,1.2,0,'#cfb793','#b19c77');
+  const y=visibleZones[row*worldCols]?.y+8.1;
+  if(y!==undefined)for(let x=1;x<WORLD_X-1;x+=2)rectIso(x,y,Math.min(2,WORLD_X-1-x),1.2,0,'#cfb793','#b19c77');
  }
  for(let col=0;col<worldCols;col++){
   const z=visibleZones[col];if(!z)continue;
-  const x=z.x+5.5;
-  for(let y=2;y<WORLD-2;y+=2)rectIso(x,y,1.2,2,0,'#d7c09a','#b19c77')
+  const x=z.x+8.1;
+  for(let y=1;y<WORLD_Y-1;y+=2)rectIso(x,y,1.2,Math.min(2,WORLD_Y-1-y),0,'#d7c09a','#b19c77')
  }
  const drawables=[
   ...visibleZones.map(z=>({depth:depth(z.x+2.6,z.y+2.6),draw:()=>miniBuilding(z)})),
-  ...Array.from({length:10},(_,i)=>({depth:depth(1+(i*13)%(WORLD-2),1+(i*17)%(WORLD-2)),draw:()=>{
-   const x=1+(i*13)%(WORLD-2),y=1+(i*17)%(WORLD-2);
+  ...Array.from({length:10},(_,i)=>({depth:depth(1+(i*13)%(WORLD_X-2),1+(i*17)%(WORLD_Y-2)),draw:()=>{
+   const x=1+(i*13)%(WORLD_X-2),y=1+(i*17)%(WORLD_Y-2);
    if(visibleZones.some(z=>Math.abs(z.x-x)<7&&Math.abs(z.y-y)<7))return;
    tree(x,y,.6+(i%3)*.07,i)
   }}))
@@ -492,7 +503,7 @@ function draw(){
  if(!prefersReduced){clock+=.016;raf=requestAnimationFrame(draw)}
 }
 function zoneScreenPosition(z){
- const w=scene.clientWidth,h=scene.clientHeight,s=view.zoom*Math.min(w/(WORLD*47),h/(WORLD*30),1.25);
+ const w=scene.clientWidth,h=scene.clientHeight,s=view.zoom*fitScale(w,h);
  const p=iso(z.x+(z.kind==='garage'?3.2:1.6),z.y+(z.kind==='garage'?2.7:1.6),z.kind==='garage'?72:40);
  const r=scene.getBoundingClientRect();
  return {x:r.left+w*.5+view.x+p.x*s,y:r.top+h*.49+view.y+p.y*s}
