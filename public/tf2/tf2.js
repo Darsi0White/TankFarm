@@ -122,6 +122,10 @@ const ZONES=[
  ['Компьютерный центр',27,23,'computer'],['Заречье',28,16,'expansion']
 ].map(([name,x,y,kind])=>({name,x,y,kind,label:name==='garage'?'Танки':name}));
 let selectedZone=null,dragged=false,downPosition=null;
+let touchMode='pan',gesture=null,ignoreTap=false;
+function position(e){return {x:e.clientX,y:e.clientY}}
+function touchGesture(){const a=[...pointer.values()];if(a.length<2)return null;return {cx:(a[0].x+a[1].x)/2,cy:(a[0].y+a[1].y)/2,dist:Math.hypot(a[1].x-a[0].x,a[1].y-a[0].y),angle:Math.atan2(a[1].y-a[0].y,a[1].x-a[0].x)}}
+function setTouchMode(mode){touchMode=mode;const a=overlay.querySelector('#tf2ModePan'),b=overlay.querySelector('#tf2ModeRotate');if(a){a.classList.toggle('active',mode==='pan');a.setAttribute('aria-pressed',String(mode==='pan'))}if(b){b.classList.toggle('active',mode==='rotate');b.setAttribute('aria-pressed',String(mode==='rotate'))}}
 function availableZone(z){
  try{if(z.kind==='expansion')return typeof expansionOpen==='function'&&expansionOpen();
   return z.name==='garage'||(typeof zoneOpen==='function'&&zoneOpen(z.name));
@@ -238,7 +242,7 @@ function zoom(f){
  renderOnce()
 }
 function reset(){view={x:0,y:0,zoom:1,yaw:0};renderOnce();clientRotate(0)}
-function hide(){if(!open)return;open=false;overlay.hidden=true;cancelAnimationFrame(raf);raf=0;pointer.clear();moving=false;document.body.style.overflow=overlay.dataset.prevOverflow||''}
+function hide(){if(!open)return;open=false;overlay.hidden=true;cancelAnimationFrame(raf);raf=0;pointer.clear();gesture=null;moving=false;document.body.style.overflow=overlay.dataset.prevOverflow||''}
 function show(){
  if(open)return;
  open=true;overlay.hidden=false;overlay.dataset.prevOverflow=document.body.style.overflow;document.body.style.overflow='hidden';
@@ -248,28 +252,65 @@ function show(){
  overlay.querySelector('#tf2XP').textContent='⭐ '+format(f.xp);
  requestAnimationFrame(draw)
 }
+
 function onPointerDown(e){
- if(!open)return;scene.setPointerCapture(e.pointerId);pointer.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(pointer.size===1){lastPosition={x:e.clientX,y:e.clientY};downPosition={x:e.clientX,y:e.clientY};dragged=false;moving=true;scene.classList.add('dragging')}
- if(pointer.size===2)lastDistance=distance()
+ if(!open)return;
+ if(e.cancelable)e.preventDefault();
+ try{scene.setPointerCapture(e.pointerId)}catch{}
+ pointer.set(e.pointerId,position(e));
+ if(pointer.size===1){
+  lastPosition=position(e);downPosition=position(e);dragged=false;ignoreTap=false;
+  moving=true;gesture=null;scene.classList.add('dragging')
+ }else{
+  gesture=touchGesture();lastPosition=null;dragged=true;ignoreTap=true;
+ }
 }
-function distance(){let a=[...pointer.values()];return a.length<2?0:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)}
+function distance(){const g=touchGesture();return g?g.dist:0}
 function onPointerMove(e){
- if(!pointer.has(e.pointerId))return;pointer.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(pointer.size===1&&lastPosition){const dx=e.clientX-lastPosition.x,dy=e.clientY-lastPosition.y;if(Math.hypot(e.clientX-downPosition.x,e.clientY-downPosition.y)>8)dragged=true;if(e.buttons===2||e.shiftKey){view.x+=dx;view.y+=dy}else{clientRotate(dx*.009);view.y+=dy*.28}lastPosition={x:e.clientX,y:e.clientY}}
- else if(pointer.size===2){let newD=distance();if(lastDistance>0&&newD>0)zoom(newD/lastDistance);lastDistance=newD;lastPosition=null}
+ if(!pointer.has(e.pointerId))return;
+ if(e.cancelable)e.preventDefault();
+ const previous=pointer.get(e.pointerId);pointer.set(e.pointerId,position(e));
+ if(pointer.size===1){
+  if(!lastPosition){lastPosition=position(e);return}
+  const dx=e.clientX-lastPosition.x,dy=e.clientY-lastPosition.y;
+  if(downPosition&&Math.hypot(e.clientX-downPosition.x,e.clientY-downPosition.y)>8)dragged=true;
+  const pan=e.pointerType==='touch'||e.pointerType==='pen' ? touchMode==='pan' : (e.buttons===2||e.shiftKey||touchMode==='pan');
+  if(pan){view.x+=dx;view.y+=dy}
+  else {clientRotate(dx*.009);view.y+=dy*.24}
+  lastPosition=position(e)
+ }else if(pointer.size>=2){
+  const next=touchGesture();
+  if(next&&gesture){
+   // Two fingers move the view, pinch it, and twist it simultaneously.
+   view.x+=next.cx-gesture.cx;view.y+=next.cy-gesture.cy;
+   if(gesture.dist>8&&next.dist>8)zoom(next.dist/gesture.dist);
+   let da=next.angle-gesture.angle;
+   if(da>Math.PI)da-=Math.PI*2;
+   if(da<-Math.PI)da+=Math.PI*2;
+   if(Math.abs(da)>.002)clientRotate(da);
+  }
+  gesture=next;
+ }
  renderOnce()
 }
-function onPointerEnd(e){if(pointer.size===1&&!dragged)selectZone(pickZone(e));pointer.delete(e.pointerId);lastPosition=pointer.size===1?[...pointer.values()][0]:null;if(pointer.size<2)lastDistance=0;if(!pointer.size){moving=false;scene.classList.remove('dragging')}renderOnce()}
+function onPointerEnd(e){
+ if(!pointer.has(e.pointerId))return;
+ if(pointer.size===1&&!dragged&&!ignoreTap&&e.type!=='pointercancel')selectZone(pickZone(e));
+ pointer.delete(e.pointerId);
+ if(pointer.size>=2){gesture=touchGesture();lastPosition=null}
+ else if(pointer.size===1){lastPosition=[...pointer.values()][0];downPosition=null;gesture=null;ignoreTap=true}
+ else{lastPosition=null;downPosition=null;gesture=null;lastDistance=0;moving=false;scene.classList.remove('dragging')}
+ renderOnce()
+}
 function onWheel(e){e.preventDefault();zoom(e.deltaY<0?1.12:.89)}
 function setup(){
- const style=document.createElement('link');style.rel='stylesheet';style.href='/tf2/tf2.css?v=3';document.head.append(style);
+ const style=document.createElement('link');style.rel='stylesheet';style.href='/tf2/tf2.css?v=20261216-touch2';document.head.append(style);
  const map=document.getElementById('estateMap');
  if(!map)return;
  const header=document.querySelector('#world .row')||map.parentElement;
  launch=document.createElement('button');launch.id='tf2Launch';launch.type='button';launch.textContent='🌿 TankFarm 2.0 Beta';launch.title='Новая изометрическая карта — только тестовая версия';header.append(launch);
  overlay=document.createElement('div');overlay.id='tf2Overlay';overlay.hidden=true;
- overlay.innerHTML='<header id="tf2Top"><div id="tf2Brand">🌿 TANKFARM <span class="tf2Beta">2.0 BETA</span></div><div class="tf2Chip" id="tf2Level">Уровень —</div><div class="tf2Chip" id="tf2Coins">🪙 —</div><div class="tf2Chip" id="tf2XP">⭐ —</div><div id="tf2Controls"><button id="tf2RotateL" title="Повернуть влево">↶</button><button id="tf2RotateR" title="Повернуть вправо">↷</button><button id="tf2ZoomIn" title="Приблизить">＋</button><button id="tf2ZoomOut" title="Отдалить">−</button><button id="tf2Reset">⌖ Центр</button><button id="tf2Close">✕ Вернуться к игре</button></div></header><main id="tf2Scene"><canvas id="tf2Canvas" aria-label="Изометрическая 2.5D-карта усадьбы"></canvas><div id="tf2Flag"><strong>Усадьба 2.0</strong><span id="tf2Angle">⟳ 0°</span></div><div id="tf2Help">🖱 Один палец / левая кнопка — вращение. Shift + мышь / правая кнопка — перемещение. Два пальца — масштаб. Нажми здание для входа.</div><div id="tf2Error"></div><div id="tf2Info"><strong id="tf2Selected">Выберите здание на карте</strong><button id="tf2Enter" disabled>Войти</button></div></main><footer id="tf2Bottom"><span>Все основные здания TankFarm 1.0 · вращение на 360° · выбор зданий</span><span>Только тестовая версия • старая карта сохранена</span></footer>';
+ overlay.innerHTML='<header id="tf2Top"><div id="tf2Brand">🌿 TANKFARM <span class="tf2Beta">2.0 BETA</span></div><div class="tf2Chip" id="tf2Level">Уровень —</div><div class="tf2Chip" id="tf2Coins">🪙 —</div><div class="tf2Chip" id="tf2XP">⭐ —</div><div id="tf2Controls"><button id="tf2RotateL" title="Повернуть влево">↶</button><button id="tf2RotateR" title="Повернуть вправо">↷</button><button id="tf2ZoomIn" title="Приблизить">＋</button><button id="tf2ZoomOut" title="Отдалить">−</button><button id="tf2Reset">⌖ Центр</button><button id="tf2Close">✕ Вернуться к игре</button></div></header><main id="tf2Scene"><div id="tf2TouchModes" role="group" aria-label="Управление камерой"><button id="tf2ModePan" type="button" class="active" aria-pressed="true">✥ Двигать</button><button id="tf2ModeRotate" type="button" aria-pressed="false">⟳ Вращать</button></div><canvas id="tf2Canvas" aria-label="Изометрическая 2.5D-карта усадьбы"></canvas><div id="tf2Flag"><strong>Усадьба 2.0</strong><span id="tf2Angle">⟳ 0°</span></div><div id="tf2Help">📱 Один палец — перемещение или вращение (переключатель сверху). Два пальца — движение, масштаб и поворот одновременно. Коснись здания, чтобы выбрать.</div><div id="tf2Error"></div><div id="tf2Info"><strong id="tf2Selected">Выберите здание на карте</strong><button id="tf2Enter" disabled>Войти</button></div></main><footer id="tf2Bottom"><span>Все основные здания TankFarm 1.0 · вращение на 360° · выбор зданий</span><span>Только тестовая версия • старая карта сохранена</span></footer>';
  document.body.append(overlay);scene=overlay.querySelector('#tf2Scene');canvas=overlay.querySelector('#tf2Canvas');ctx=canvas.getContext('2d',{alpha:true});
  if(!ctx){launch.disabled=true;launch.textContent='2.0: Canvas недоступен';return}
  launch.addEventListener('click',show);
@@ -277,6 +318,9 @@ function setup(){
  overlay.querySelector('#tf2ZoomIn').addEventListener('click',()=>zoom(1.2));
  overlay.querySelector('#tf2ZoomOut').addEventListener('click',()=>zoom(1/1.2));
  overlay.querySelector('#tf2Reset').addEventListener('click',reset);
+ overlay.querySelector('#tf2ModePan').addEventListener('click',()=>setTouchMode('pan'));
+ overlay.querySelector('#tf2ModeRotate').addEventListener('click',()=>setTouchMode('rotate'));
+ setTouchMode('pan');
  overlay.querySelector('#tf2RotateL').addEventListener('click',()=>clientRotate(-Math.PI/4));
  overlay.querySelector('#tf2RotateR').addEventListener('click',()=>clientRotate(Math.PI/4));
  overlay.querySelector('#tf2Enter').addEventListener('click',enterSelected);
