@@ -460,8 +460,60 @@ function drawExpansion(){
  }
  secondary.style.width=(mapZoom*100)+'%';normal.style.width=(mapZoom*100)+'%';
 }
+
+/* Hangar 2.0 progression lives in the same farm save as all other buildings. */
+const TF2_HANGAR_TANKS=[
+ {name:'МС-1',price:0},
+ {name:'Т-26',price:2500},
+ {name:'БТ-7',price:6500},
+ {name:'Т-34',price:15000},
+ {name:'ИС-2',price:35000}
+];
+const TF2_HANGAR_DECOR={
+ shelves:{name:'Полочки',costs:[500,1200,2600]},
+ gears:{name:'Шестерёнки',costs:[600,1500,3000]},
+ lamps:{name:'Освещение',costs:[700,1700,3600]},
+ tools:{name:'Верстак',costs:[850,2000,4200]}
+};
+function tf2HangarState(){
+ const h=farm.hangar2??={stage:0,unlocked:[0],decor:{}};
+ h.stage=Math.max(0,Math.min(TF2_HANGAR_TANKS.length-1,Math.floor(Number(h.stage)||0)));
+ if(!Array.isArray(h.unlocked))h.unlocked=[0];
+ h.unlocked=[...new Set([0,...h.unlocked.filter(n=>Number.isSafeInteger(n)&&n>=0&&n<TF2_HANGAR_TANKS.length)])].sort((a,b)=>a-b);
+ h.decor??={};
+ for(const k of Object.keys(TF2_HANGAR_DECOR))h.decor[k]=Math.max(0,Math.min(3,Math.floor(Number(h.decor[k])||0)));
+ if(!h.unlocked.includes(h.stage))h.stage=Math.max(...h.unlocked);
+ return h
+}
+function tf2HangarSummary(){
+ const h=tf2HangarState();
+ return {stage:h.stage,models:TF2_HANGAR_TANKS.map((t,i)=>({name:t.name,price:t.price,index:i,unlocked:h.unlocked.includes(i)})),
+ decor:Object.entries(TF2_HANGAR_DECOR).map(([id,t])=>({id,name:t.name,level:h.decor[id],max:3,nextCost:t.costs[h.decor[id]]||null})),
+ coins:farm.coins,testing:!!devSnapshot};
+}
+function tf2HangarUpgrade(kind,id){
+ const h=tf2HangarState();
+ if(kind==='tank'){
+  const target=h.stage+1;
+  if(target>=TF2_HANGAR_TANKS.length)return {ok:false,error:'Все модели танков уже открыты'};
+  const price=TF2_HANGAR_TANKS[target].price;
+  if(farm.coins<price)return {ok:false,error:'Не хватает монет: нужно '+price};
+  farm.coins-=price;h.stage=target;h.unlocked.push(target);
+ }else if(kind==='decor'){
+  const type=TF2_HANGAR_DECOR[id];
+  if(!type)return {ok:false,error:'Неизвестное улучшение'};
+  const level=h.decor[id]||0;
+  if(level>=type.costs.length)return {ok:false,error:'Максимальный уровень'};
+  const price=type.costs[level];
+  if(farm.coins<price)return {ok:false,error:'Не хватает монет: нужно '+price};
+  farm.coins-=price;h.decor[id]=level+1;
+ }else return {ok:false,error:'Неизвестное действие'};
+ save();return {ok:true,summary:tf2HangarSummary()}
+}
 /* Explicit TF2 state bridge: avoids stale or inaccessible cross-script globals. */
 window.TF2EstateBridge={
+ hangar:()=>tf2HangarSummary(),
+ upgradeHangar:(kind,id)=>tf2HangarUpgrade(kind,id),
  zoneStatus(name){
   if(name==='garage')return {open:true,level:level()};
   if(name==='Заречье')return {open:expansionOpen(),level:level()};
