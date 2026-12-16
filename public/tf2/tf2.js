@@ -529,11 +529,55 @@ function closeInterior(){
  scene.hidden=false;
  refreshViewData();renderOnce()
 }
+
+function openSocial(kind){
+ if(typeof window.openTankFarmSocial==='function')window.openTankFarmSocial(kind);
+}
+function getProfileData(){
+ try{
+  const f=farm;
+  const levelNow=typeof level==='function'?level():1;
+  const currentXP=Math.max(0,Number(f.xp)||0);
+  const lo=Math.ceil(10.052331033722023*Math.pow(levelNow-1,1/.65));
+  const hi=Math.ceil(10.052331033722023*Math.pow(levelNow,1/.65));
+  const medalWinter=Object.entries(f.newYearSeasons||{}).filter(([,v])=>v?.medal).map(([y])=>Number(y)+1);
+  const medalLove=Object.entries(f.valentineYears||{}).filter(([,v])=>v?.medal).map(([y])=>Number(y));
+  if(f.newYear2027?.medal&&!medalWinter.includes(2027))medalWinter.push(2027);
+  if(f.valentine2027?.medal&&!medalLove.includes(2027))medalLove.push(2027);
+  return {name:window.__TANKFARM_ONLINE__?.tankNickname||f.nick||document.getElementById('playerNick')?.value||'Игрок TankFarm',
+   level:levelNow,xp:currentXP,current:Math.max(0,currentXP-lo),required:Math.max(1,hi-lo),
+   battles:Number(f.totals?.battles)||0,house:f.house,medalWinter,medalLove}
+ }catch{return {name:'Игрок TankFarm',level:1,xp:0,current:0,required:1,battles:0,medalWinter:[],medalLove:[]}}
+}
+function profileOpen(){
+ const p=getProfileData(),panel=overlay.querySelector('#tf2Profile'),body=overlay.querySelector('#tf2ProfileBody');
+ body.replaceChildren();
+ const add=(tag,content)=>{const e=document.createElement(tag);e.textContent=content;body.append(e);return e};
+ add('h3','👤 '+p.name);
+ add('p','⭐ Усадьба • уровень '+p.level);
+ const meter=add('progress','');meter.max=p.required;meter.value=p.current;
+ add('small',format(p.current)+' / '+format(p.required)+' опыта до следующего уровня');
+ add('p','Всего опыта: '+format(p.xp));
+ add('p','Дом: '+p.house+' · Сыграно боёв: '+format(p.battles));
+ add('h4','🏅 Медали и достижения');
+ const medals=[];
+ for(const y of p.medalWinter)medals.push('🎄 Новогодняя медаль '+y);
+ for(const y of p.medalLove)medals.push('💘 Стрелок Купидона '+y);
+ if(medals.length)for(const m of medals)add('p',m);
+ else add('p','Пока нет праздничных медалей');
+ panel.hidden=false
+}
+function refreshHudMail(){
+ const mail=overlay.querySelector('#tf2Mail');
+ if(mail){const n=window.TF2EstateBridge?.mailCount?.()??0;mail.textContent='✉ Почта ('+n+')'}
+}
 function refreshViewData(){
  const f=sampleFarm();
  overlay.querySelector('#tf2Level').textContent='Уровень '+format(f.zoneCount);
  overlay.querySelector('#tf2Coins').textContent='🪙 '+format(f.coins);
  overlay.querySelector('#tf2XP').textContent='⭐ '+format(f.xp);
+ const button=overlay.querySelector('#tf2ProfileButton');if(button)button.textContent='⭐ Усадьба · уровень '+format(f.zoneCount);
+ refreshHudMail();
 }
 function openInterior(z){
  if(!z||!availableZone(z))return;
@@ -624,13 +668,13 @@ function onPointerEnd(e){
 }
 function onWheel(e){e.preventDefault();zoom(e.deltaY<0?1.12:.89)}
 function setup(){
- const style=document.createElement('link');style.rel='stylesheet';style.href='/tf2/tf2.css?v=20261216-interior1';document.head.append(style);
+ const style=document.createElement('link');style.rel='stylesheet';style.href='/tf2/tf2.css?v=20261216-growing-map';document.head.append(style);
  const map=document.getElementById('estateMap');
  if(!map)return;
  const header=document.querySelector('#world .row')||map.parentElement;
  launch=document.createElement('button');launch.id='tf2Launch';launch.type='button';launch.textContent='🌿 TankFarm 2.0 Beta';launch.title='Новая изометрическая карта — только тестовая версия';header.append(launch);
  overlay=document.createElement('div');overlay.id='tf2Overlay';overlay.hidden=true;
- overlay.innerHTML='<header id="tf2Top"><div id="tf2Brand">🌿 TANKFARM <span class="tf2Beta">2.0 BETA</span></div><div class="tf2Chip" id="tf2Level">Уровень —</div><div class="tf2Chip" id="tf2Coins">🪙 —</div><div class="tf2Chip" id="tf2XP">⭐ —</div><div id="tf2Controls"><button id="tf2RotateL" title="Повернуть влево">↶</button><button id="tf2RotateR" title="Повернуть вправо">↷</button><button id="tf2ZoomIn" title="Приблизить">＋</button><button id="tf2ZoomOut" title="Отдалить">−</button><button id="tf2Reset">⌖ Центр</button><button id="tf2Close">✕ Вернуться к игре</button></div></header><main id="tf2Scene"><div id="tf2TouchModes" role="group" aria-label="Управление камерой"><button id="tf2ModePan" type="button" class="active" aria-pressed="true">✥ Двигать</button><button id="tf2ModeRotate" type="button" aria-pressed="false">⟳ Вращать</button></div><canvas id="tf2Canvas" aria-label="Изометрическая 2.5D-карта усадьбы"></canvas><div id="tf2Help">📱 Один палец — перемещение или вращение (переключатель сверху). Два пальца — движение, масштаб и поворот одновременно. Коснись здания, чтобы выбрать.</div><div id="tf2Error"></div></main><section id="tf2Interior" hidden><div id="tf2InteriorBar"><button id="tf2BackToMap">← К карте 2.0</button><strong id="tf2InteriorName">Раздел</strong></div><div id="tf2InteriorContent"></div></section><footer id="tf2Bottom"><span>Все основные здания TankFarm 1.0 · вращение на 360° · выбор зданий</span><span>Только тестовая версия • старая карта сохранена</span></footer>';
+ overlay.innerHTML='<header id="tf2Top"> <div id="tf2Brand">🌿 TANKFARM <span class="tf2Beta">2.0 BETA</span></div> <button id="tf2ProfileButton" type="button" title="Открыть профиль усадьбы">⭐ Усадьба · уровень —</button> <span class="tf2Chip" id="tf2Coins">🪙 —</span><span class="tf2Chip tf2HiddenXP" id="tf2XP">⭐ —</span> <div id="tf2Community"> <button id="tf2Mail" type="button">✉ Почта</button> <button id="tf2Friends" type="button">👥 Друзья</button> <button id="tf2Messages" type="button">💬 Сообщения</button> <button id="tf2Rating" type="button">🏆 Рейтинг</button> </div> <div id="tf2Controls"> <button id="tf2RotateL" title="Повернуть влево">↶</button><button id="tf2RotateR" title="Повернуть вправо">↷</button> <button id="tf2ZoomIn" title="Приблизить">＋</button><button id="tf2ZoomOut" title="Отдалить">−</button> <button id="tf2Reset">⌖ Центр</button><button id="tf2Close">✕ Вернуться к игре</button> </div></header> <main id="tf2Scene"> <div id="tf2TouchModes" role="group" aria-label="Управление камерой"><button id="tf2ModePan" type="button" class="active" aria-pressed="true">✥ Двигать</button><button id="tf2ModeRotate" type="button" aria-pressed="false">⟳ Вращать</button></div> <canvas id="tf2Canvas" aria-label="Изометрическая 2.5D-карта усадьбы"></canvas> <div id="tf2Help">📱 Одним пальцем перемещай или вращай карту, двумя — приближай и поворачивай. Открытые постройки появляются при развитии усадьбы.</div> <div id="tf2Error"></div> </main> <section id="tf2Interior" hidden><div id="tf2InteriorBar"><button id="tf2BackToMap">← К карте 2.0</button><strong id="tf2InteriorName">Раздел</strong></div><div id="tf2InteriorContent"></div></section> <div id="tf2Profile" hidden><div id="tf2ProfileCard"><div class="tf2ProfileHeading"><strong>Профиль усадьбы</strong><button id="tf2ProfileClose">✕</button></div><div id="tf2ProfileBody"></div></div></div> <footer id="tf2Bottom"><span>Усадьба расширяется по мере открытия построек</span><span>Тестовая версия • сохранения не затрагиваются</span></footer>';
  document.body.append(overlay);scene=overlay.querySelector('#tf2Scene');canvas=overlay.querySelector('#tf2Canvas');ctx=canvas.getContext('2d',{alpha:true});
  if(!ctx){launch.disabled=true;launch.textContent='2.0: Canvas недоступен';return}
  launch.addEventListener('click',show);
@@ -638,6 +682,13 @@ function setup(){
  overlay.querySelector('#tf2ZoomIn').addEventListener('click',()=>zoom(1.2));
  overlay.querySelector('#tf2ZoomOut').addEventListener('click',()=>zoom(1/1.2));
  overlay.querySelector('#tf2Reset').addEventListener('click',reset);
+ overlay.querySelector('#tf2Mail').addEventListener('click',()=>openInterior({name:'Почта',kind:'mail',label:'Почта'}));
+ overlay.querySelector('#tf2Friends').addEventListener('click',()=>openSocial('friends'));
+ overlay.querySelector('#tf2Messages').addEventListener('click',()=>openSocial('messages'));
+ overlay.querySelector('#tf2Rating').addEventListener('click',()=>openSocial('rating'));
+ overlay.querySelector('#tf2ProfileButton').addEventListener('click',profileOpen);
+ overlay.querySelector('#tf2ProfileClose').addEventListener('click',()=>overlay.querySelector('#tf2Profile').hidden=true);
+ overlay.querySelector('#tf2Profile').addEventListener('click',e=>{if(e.target.id==='tf2Profile')e.currentTarget.hidden=true});
  overlay.querySelector('#tf2ModePan').addEventListener('click',()=>setTouchMode('pan'));
  overlay.querySelector('#tf2ModeRotate').addEventListener('click',()=>setTouchMode('rotate'));
  setTouchMode('pan');
