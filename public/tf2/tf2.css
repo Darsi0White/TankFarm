@@ -89,3 +89,8 @@
  #tf2Top .tf2Chip{font-size:10px}
  #tf2Top{gap:5px}
 }
+
+/* Winter events are visible in TF2, without changing the saved farm state. */
+#tf2Scene.tf2WinterScene{background:radial-gradient(ellipse at 60% 24%,#f6fcff 0,#daeff5 48%,#a1c9d6 100%)}
+#tf2Winter{background:#386b70!important;border-color:#96d4d8!important;color:#eefcff!important}
+#tf2Winter[hidden]{display:none!important}
