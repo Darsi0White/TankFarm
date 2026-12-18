@@ -43,13 +43,26 @@ export async function mountHangar3D(host,options={}){
    if(!data||new DataView(data).getUint32(0,true)!==0x46546c67)throw Error('Not a valid binary glTF asset');
    const gltf=await loader.parseAsync(data,'');
    const obj=gltf.scene;
-   const box3=new THREE.Box3().setFromObject(obj);
-   if(box3.isEmpty())throw Error('Empty GLB scene');
-   const extent=box3.getSize(new THREE.Vector3()),middle=box3.getCenter(new THREE.Vector3());
-   const scale=4.55/Math.max(extent.x,extent.z,1);
-   obj.scale.setScalar(scale);
-   obj.position.set(-middle.x*scale,-box3.min.y*scale,-middle.z*scale);
-   obj.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+   obj.updateMatrixWorld(true);
+   const originalBounds=new THREE.Box3().setFromObject(obj);
+   if(originalBounds.isEmpty())throw Error('Empty MS-1 GLB mesh');
+   const originalSize=originalBounds.getSize(new THREE.Vector3());
+   // The supplied MS-1 is longitudinal along Z, unlike the prototype's X axis.
+   // Always rotate it to face the hangar's +X direction.
+   if(originalSize.z>originalSize.x*1.12)obj.rotation.y=Math.PI/2;
+   obj.updateMatrixWorld(true);
+   const orientedBounds=new THREE.Box3().setFromObject(obj);
+   const size=orientedBounds.getSize(new THREE.Vector3());
+   const scale=4.55/Math.max(size.x,size.z,.01);
+   obj.scale.multiplyScalar(scale);
+   obj.updateMatrixWorld(true);
+   const fitted=new THREE.Box3().setFromObject(obj);
+   const center=fitted.getCenter(new THREE.Vector3());
+   obj.position.x-=center.x;
+   obj.position.y-=fitted.min.y;
+   obj.position.z-=center.z;
+   obj.updateMatrixWorld(true);
+   obj.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=true}});
    realTank=obj;
    if(!disposed){scene.add(obj);tank.visible=false;modelStatus('loaded')}
   }catch(err){
