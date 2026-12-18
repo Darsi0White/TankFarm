@@ -1108,7 +1108,7 @@ function onPointerEnd(e){
 }
 function onWheel(e){e.preventDefault();zoom(e.deltaY<0?1.12:.89)}
 function setup(){
- const style=document.createElement('link');style.rel='stylesheet';style.href='/tf2/tf2.css?v=20261218-pwa-orbit3';document.head.append(style);
+ const style=document.createElement('link');style.rel='stylesheet';style.href='/tf2/tf2.css?v=20261218-real-user-model1';document.head.append(style);
  const map=document.getElementById('estateMap');
  if(!map)return;
  const header=document.querySelector('#world .row')||map.parentElement;
