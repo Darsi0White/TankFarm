@@ -132,6 +132,8 @@ function draw(){
  headline('Дом и интерьер');
  let h=line(panel),house=input(h,farm.house,1,150);
  button(h,'Установить дом',()=>{setHouse(house.value);refresh()});
+ let hv=line(panel),houses=node(hv,'select');for(let i=1;i<=150;i++){const o=node(houses,'option',i+' • '+houseStage(i).name);o.value=String(i)}houses.value=String(farm.house);
+ button(hv,'Показать дом',()=>{setHouse(houses.value);opened=false;panel.hidden=true;refresh();if(!window.tankFarm2Beta?.isOpen?.())window.tankFarm2Beta?.open?.();window.tankFarm2Beta?.navigate?.('Дом')});
  button(line(panel),'Улучшить весь интерьер текущего дома',()=>{fillInterior();refresh()});
  headline('Валюта и материалы');
  let c=line(panel),coins=input(c,farm.coins,0,1000000000);

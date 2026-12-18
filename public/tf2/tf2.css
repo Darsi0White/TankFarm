@@ -293,3 +293,17 @@ font-size:clamp(10px,1.3vw,13px);line-height:1.35;color:#edf9e9;font-weight:800;
 #tf2Overlay .tf2FurnitureRoomLabel{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:7px 0;font-size:11px;color:#cbdcc7}
 #tf2Overlay .tf2FurnitureOtherRoom{border-color:#617b67}
 @media(max-width:670px){#tf2Overlay .tf2RoomTabs{gap:5px}#tf2Overlay .tf2RoomTabs button{font-size:12px;padding:8px}#tf2Overlay .tf2RoomTools{gap:6px}#tf2Overlay .tf2RoomTools select{min-width:0;max-width:100%;font-size:12px}#tf2Overlay .tf2RoomStatus{flex-basis:100%}}
+/* Shared three-dimensional estate interiors */
+.tf2ZoneOverview{display:block;width:100%;max-width:760px;aspect-ratio:640/460;object-fit:contain;margin:0 auto 12px;border:1px solid #a798774d;border-radius:12px;background:radial-gradient(ellipse at 50% 50%,#879b79,#3c5a50 75%,#293f39);box-shadow:inset 0 0 42px #20352f66}
+.fieldboard>.tf2ZoneOverview{grid-column:1/-1}
+.tf2AnimalTabs{display:flex;flex-wrap:wrap;gap:7px;margin:9px 0}
+.tf2AnimalTabs button{flex:0 1 auto;padding:8px 13px;border-radius:8px}
+.tf2AnimalGrid,.tf2AnimalShop{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin:12px 0}
+.tf2AnimalCard,.tf2AnimalShop article{display:flex;flex-direction:column;gap:5px;padding:10px;border:1px solid #a7987755;border-radius:10px;background:#1f3a32aa;min-width:0}
+.tf2AnimalCard small,.tf2AnimalShop small{display:block;font-size:12px}
+.tf2AssetIcon{display:block;object-fit:contain;width:100%;height:105px;background:radial-gradient(ellipse,#657f5a66,#243f3166);border-radius:8px;margin-bottom:6px;color:#c0ccb8;font-size:12px}
+.marketList .tf2AssetIcon{height:110px}
+.marketList:has(.tf2AssetIcon){display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.marketList:has(.tf2AssetIcon)>article{min-width:0;display:block;padding:10px;border-radius:10px}
+.marketList:has(.tf2AssetIcon)>article .row{flex-wrap:wrap}
+@media(max-width:600px){.tf2AnimalGrid,.tf2AnimalShop{grid-template-columns:repeat(2,minmax(0,1fr))}.tf2AnimalTabs button{font-size:12px;padding:7px 9px}.tf2ZoneOverview{margin-bottom:8px}.marketList:has(.tf2AssetIcon){grid-template-columns:repeat(2,minmax(0,1fr))}.marketList .tf2AssetIcon{height:90px}}

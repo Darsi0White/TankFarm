@@ -158,7 +158,7 @@ export async function createHouseRenderer(){
   canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);canvas.addEventListener('lostpointercapture',end);
   canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.70,Math.min(1.65,zoom*Math.exp(e.deltaY*.0012)));schedule()},{passive:false});
   canvas.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();yaw+=(e.key==='ArrowLeft'?-.20:.20);schedule()}else if(e.key.toLowerCase()==='r'){e.preventDefault();resetView()}});reset.onclick=resetView;render();
-  return {host,dispose(){dead=true;cancelAnimationFrame(raf);pointers.clear()}}
+  return {host,reset:resetView,dispose(){dead=true;cancelAnimationFrame(raf);pointers.clear()}}
  }
  function mountRoom(host,info,items,positions,savePose,options={}){
   if(disposed)return null;
@@ -183,8 +183,42 @@ export async function createHouseRenderer(){
    const v=positions[it.name],col=objects.length%6,row=Math.floor(objects.length/6);
    p.position.set(v?.x??(-3.1+col*1.24),.036,v?.z??(-2.6+row*1.02));p.rotation.y=v?.rotation||0;root.add(p);objects.push(p);byName.set(it.name,p);
    // A slightly padded invisible picking volume also handles stools, narrow lamps and flat rugs.
+   p.userData.footprint={size:dim.clone(),center:box.getCenter(new T.Vector3())};
    p.userData.pickLocal={size:new T.Vector3(Math.max(.45,dim.x+.12),Math.max(.27,dim.y+.08),Math.max(.45,dim.z+.12)),center:box.getCenter(new T.Vector3())};
    let opt=document.createElement('option');opt.value=it.name;opt.textContent=it.name;choose.append(opt)
+  }
+  // The actual projected furniture footprint is checked at every step. A blocked
+  // drag slides along the free axis instead of jumping through other furniture.
+  function footprint(o,x=o.position.x,z=o.position.z,angle=o.rotation.y){
+   const f=o.userData.footprint,sc=o.scale.x,c=Math.cos(angle),sn=Math.sin(angle),xx=x+(f.center.x*c+f.center.z*sn)*sc,zz=z+(-f.center.x*sn+f.center.z*c)*sc;
+   const hx=(Math.abs(c)*f.size.x+Math.abs(sn)*f.size.z)*sc/2,hz=(Math.abs(sn)*f.size.x+Math.abs(c)*f.size.z)*sc/2;
+   return {x1:xx-hx,x2:xx+hx,z1:zz-hz,z2:zz+hz}
+  }
+  function fits(o,x,z,angle=o.rotation.y,others=objects){
+   const a=footprint(o,x,z,angle),gap=.035;
+   if(a.x1< -3.90||a.x2>3.90||a.z1< -3.12||a.z2>3.12)return false;
+   return !others.some(p=>{if(p===o)return false;const b=footprint(p);return a.x1<b.x2+gap&&a.x2>b.x1-gap&&a.z1<b.z2+gap&&a.z2>b.z1-gap})
+  }
+  const placed=[],repairs={};
+  for(const obj of objects){
+   if(!fits(obj,obj.position.x,obj.position.z,obj.rotation.y,placed)){
+    let best=null,dist=Infinity;
+    for(let z=-2.8;z<=2.8001;z+=.20)for(let x=-3.55;x<=3.5501;x+=.20)if(fits(obj,x,z,obj.rotation.y,placed)){let d=(x-obj.position.x)**2+(z-obj.position.z)**2;if(d<dist){dist=d;best={x,z}}}
+    if(!best){ // Dense legacy rooms: reduce this display scale only until a valid location exists.
+     for(let q=0;q<5&&!best;q++){obj.scale.multiplyScalar(.86);for(let z=-2.8;z<=2.8001;z+=.20)for(let x=-3.55;x<=3.5501;x+=.20)if(fits(obj,x,z,obj.rotation.y,placed)){let d=(x-obj.position.x)**2+(z-obj.position.z)**2;if(d<dist){dist=d;best={x,z}}}}
+    }
+    if(best){obj.position.x=best.x;obj.position.z=best.z;repairs[obj.userData.name]={room,x:best.x,z:best.z,rotation:obj.rotation.y}}
+   }placed.push(obj)
+  }
+  if(Object.keys(repairs).length&&typeof options.repair==='function'){const result=options.repair(repairs);if(result?.ok)Object.assign(positions,repairs)}
+  function moveSafely(o,x,z){
+   x=Math.max(-3.55,Math.min(3.55,x));z=Math.max(-2.8,Math.min(2.8,z));
+   const sx=o.position.x,sz=o.position.z,n=Math.max(1,Math.ceil(Math.hypot(x-sx,z-sz)/.07));
+   for(let j=1;j<=n;j++){const xx=sx+(x-sx)*j/n,zz=sz+(z-sz)*j/n;
+    if(Math.abs(xx-o.position.x)<=.09&&Math.abs(zz-o.position.z)<=.09&&fits(o,xx,zz)){o.position.x=xx;o.position.z=zz}
+    else {if(Math.abs(xx-o.position.x)<=.09&&fits(o,xx,o.position.z))o.position.x=xx;if(Math.abs(zz-o.position.z)<=.09&&fits(o,o.position.x,zz))o.position.z=zz}
+   }
+   o.updateMatrixWorld(true);return Math.abs(o.position.x-sx)+Math.abs(o.position.z-sz)>.0001
   }
   let selected=null,drag=null,dirty=true,dead=false,raf=0;
   const markerG=new T.RingGeometry(.43,.48,32),marker=new T.Mesh(markerG,M(0xe2bc63));marker.rotation.x=-Math.PI/2;marker.position.y=.045;marker.visible=false;root.add(marker);
@@ -205,19 +239,20 @@ export async function createHouseRenderer(){
   function down(e){if(dead||drag||e.button!==0&&e.pointerType==='mouse')return;e.preventDefault();e.stopPropagation();canvas.focus({preventScroll:true});if(!rayAt(e))return;const picked=pick();
    if(!picked){select(null);return}select(picked);const pt=ray.ray.intersectPlane(plane,new T.Vector3());if(!pt)return;drag={id:e.pointerId,obj:picked,x:picked.position.x-pt.x,z:picked.position.z-pt.z,before:picked.position.clone(),moved:false};try{canvas.setPointerCapture(e.pointerId)}catch{}
   }
-  function move(e){if(!drag||drag.id!==e.pointerId)return;e.preventDefault();if(!rayAt(e))return;const pt=ray.ray.intersectPlane(plane,new T.Vector3());if(!pt)return;const o=drag.obj;o.position.x=Math.max(-3.55,Math.min(3.55,pt.x+drag.x));o.position.z=Math.max(-2.80,Math.min(2.80,pt.z+drag.z));o.updateMatrixWorld(true);marker.position.x=o.position.x;marker.position.z=o.position.z;drag.moved=true;requestDraw()}
+  function move(e){if(!drag||drag.id!==e.pointerId)return;e.preventDefault();if(!rayAt(e))return;const pt=ray.ray.intersectPlane(plane,new T.Vector3());if(!pt)return;const o=drag.obj;const moved=moveSafely(o,pt.x+drag.x,pt.z+drag.z);marker.position.x=o.position.x;marker.position.z=o.position.z;drag.moved=drag.moved||moved;if(!moved)label.textContent='Занято — перемести предмет в свободное место';requestDraw()}
   function up(e){if(!drag||drag.id!==e.pointerId)return;const state=drag;drag=null; // Clear first, including capture loss, before save callbacks refresh UI.
    if(canvas.hasPointerCapture?.(e.pointerId))try{canvas.releasePointerCapture(e.pointerId)}catch{}
    if(e.type==='pointercancel'){state.obj.position.copy(state.before);state.obj.updateMatrixWorld(true);select(state.obj)}
    else if(state.moved){state.obj.updateMatrixWorld(true);commit(state.obj);requestDraw()}
   }
-  function turn(){if(!selected||drag)return;selected.rotation.y=(selected.rotation.y+Math.PI/4)%(2*Math.PI);selected.updateMatrixWorld(true);requestDraw();commit(selected)}
+  function turn(){if(!selected||drag)return false;const angle=(selected.rotation.y+Math.PI/4)%(2*Math.PI);if(!fits(selected,selected.position.x,selected.position.z,angle)){label.textContent='Недостаточно места для поворота';return false}selected.rotation.y=angle;selected.updateMatrixWorld(true);requestDraw();commit(selected);return true}
+  function nudge(dx,dz){if(!selected||drag)return false;if(!moveSafely(selected,selected.position.x+dx,selected.position.z+dz)){label.textContent='Это место занято';return false}marker.position.x=selected.position.x;marker.position.z=selected.position.z;requestDraw();commit(selected);return true}
   choose.onchange=()=>select(byName.get(choose.value)||null);
   moveTo.onchange=()=>{if(!selected||!moveTo.value)return;const dest=Number(moveTo.value),r=options.transfer?.(selected.userData.name,dest);if(!r?.ok){label.textContent=r?.error||'Не удалось перенести';moveTo.value=''}};
   canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('lostpointercapture',up);
-  canvas.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='r'){e.preventDefault();turn()}else if(selected&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();selected.position.x=Math.max(-3.55,Math.min(3.55,selected.position.x+(e.key==='ArrowLeft'?-.12:e.key==='ArrowRight'?.12:0)));selected.position.z=Math.max(-2.8,Math.min(2.8,selected.position.z+(e.key==='ArrowUp'?-.12:e.key==='ArrowDown'?.12:0)));marker.position.x=selected.position.x;marker.position.z=selected.position.z;selected.updateMatrixWorld(true);requestDraw();commit(selected)}});
+  canvas.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const k=e.code||e.key;if(k==='KeyR'||e.key.toLowerCase()==='r'){e.preventDefault();turn()}else if(selected&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();nudge(e.key==='ArrowLeft'?-.12:e.key==='ArrowRight'?.12:0,e.key==='ArrowUp'?-.12:e.key==='ArrowDown'?.12:0)}});
   rotate.onclick=turn;redraw();if(!objects.length)select(null);
-  return {host,redraw,dispose(){dead=true;cancelAnimationFrame(raf);drag=null;sun.shadow.map?.dispose();markerG.dispose();scene.clear()}}
+  return {host,redraw,turn,nudge,dispose(){dead=true;cancelAnimationFrame(raf);drag=null;sun.shadow.map?.dispose();markerG.dispose();scene.clear()}}
  }
  return {logicalSize,exterior,card,mountExterior,mountRoom,dispose(){if(disposed)return;disposed=true;clearExt();extSun.shadow.map?.dispose();cardSun.shadow.map?.dispose();for(const r of owned)r.dispose?.();renderer.dispose()}}
 }
