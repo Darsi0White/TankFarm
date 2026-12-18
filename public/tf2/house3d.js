@@ -128,38 +128,96 @@ export async function createHouseRenderer(){
  function card(i,n,t){if(!n||disposed)return null;const key=[i,n,t].join(':');if(cardCache.has(key))return cardCache.get(key);
   cardRoot.clear();cardRoot.add(furniture(i,n,t));setSize(360,220);renderer.render(cardScene,cardCam);const img=renderer.domElement.toDataURL('image/png');cardCache.set(key,img);cardRoot.clear();if(cardCache.size>100)cardCache.delete(cardCache.keys().next().value);return img
  }
- function mountRoom(host,info,items,positions,savePose){
+ function mountExterior(host,info,winter=false){
   if(disposed)return null;
+  let dead=false,raf=0,yaw=.78,pitch=.50,zoom=1,drag=null,pinch=0;
+  const pointers=new Map(),canvas=document.createElement('canvas');canvas.width=960;canvas.height=600;canvas.className='tf2HousePreview tf2HouseOrbit';canvas.tabIndex=0;
+  canvas.setAttribute('aria-label','Осмотр дома: перетаскивание для поворота, колесо для приближения');
+  const controls=document.createElement('div');controls.className='tf2HouseOrbitControls';
+  const reset=document.createElement('button');reset.type='button';reset.textContent='⟳ Сбросить вид';
+  const hint=document.createElement('span');hint.textContent='Потяни дом для вращения · колесо или два пальца для масштаба';
+  controls.append(reset,hint);host.replaceChildren(canvas,controls);
+  const g=canvas.getContext('2d'),cam=new T.PerspectiveCamera(35,960/600,.1,120);
+  const refreshModel=()=>{const key=info.stage+':'+info.wall+':'+info.roof;if(key!==extKey){external(info,winter);extKey=key;extYaw=NaN}extSnow.visible=winter;extWinter=winter};
+  function render(){raf=0;if(dead||disposed||!host.isConnected)return;refreshModel();extRoot.updateMatrixWorld(true);
+   const bounds=new T.Box3().setFromObject(extRoot),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());center.y*=.87;
+   const radius=Math.max(2.4,Math.hypot(size.x,size.y,size.z)*.5),dist=radius/(Math.tan(cam.fov*Math.PI/360))*1.12*zoom;
+   cam.position.set(center.x+dist*Math.cos(pitch)*Math.sin(yaw),center.y+dist*Math.sin(pitch),center.z+dist*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(center);cam.updateMatrixWorld(true);
+   setSize(960,600);renderer.render(extScene,cam);g.clearRect(0,0,960,600);g.drawImage(renderer.domElement,0,0)
+  }
+  function schedule(){if(!raf&&!dead)raf=requestAnimationFrame(render)}
+  function resetView(){yaw=.78;pitch=.50;zoom=1;schedule()}
+  function down(e){if(e.pointerType==='mouse'&&e.button!==0&&e.button!==2)return;e.preventDefault();e.stopPropagation();canvas.focus({preventScroll:true});pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   try{canvas.setPointerCapture(e.pointerId)}catch{};drag=pointers.size===1?{id:e.pointerId,x:e.clientX,y:e.clientY}:null;if(pointers.size===2){let [a,b]=pointers.values();pinch=Math.hypot(a.x-b.x,a.y-b.y)}}
+  function move(e){if(!pointers.has(e.pointerId))return;e.preventDefault();pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   if(pointers.size>=2){let [a,b]=pointers.values(),dist=Math.hypot(a.x-b.x,a.y-b.y);if(pinch>8&&dist>8)zoom=Math.max(.70,Math.min(1.65,zoom*pinch/dist));pinch=dist}
+   else if(drag){yaw-=(e.clientX-drag.x)*.012;pitch=Math.max(.15,Math.min(1.24,pitch+(e.clientY-drag.y)*.009));drag.x=e.clientX;drag.y=e.clientY}
+   schedule()
+  }
+  function end(e){if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);if(canvas.hasPointerCapture?.(e.pointerId))try{canvas.releasePointerCapture(e.pointerId)}catch{};if(pointers.size===1){const [id,p]=pointers.entries().next().value;drag={id,...p}}else drag=null;pinch=0}
+  canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);canvas.addEventListener('lostpointercapture',end);
+  canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.70,Math.min(1.65,zoom*Math.exp(e.deltaY*.0012)));schedule()},{passive:false});
+  canvas.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();yaw+=(e.key==='ArrowLeft'?-.20:.20);schedule()}else if(e.key.toLowerCase()==='r'){e.preventDefault();resetView()}});reset.onclick=resetView;render();
+  return {host,dispose(){dead=true;cancelAnimationFrame(raf);pointers.clear()}}
+ }
+ function mountRoom(host,info,items,positions,savePose,options={}){
+  if(disposed)return null;
+  const room=Math.max(1,Math.min(3,Number(options.room)||1)),count=Math.max(room,Math.min(3,Number(options.count)||room));
   const scene=new T.Scene(),root=new T.Group();scene.add(root);const sun=lighting(scene,6);
-  const type=info.type|0,wall=M(info.wall||'#a99880',type<4?woodMap:plasterMap),floor=M(type<5?0x997450:0xc2a37d,woodMap),trim=M(0x6c523e,woodMap);
+  const type=info.type|0,wall=M(room===1?(info.wall||'#a99880'):room===2?0xa9b8a0:0xc2b09b,type<4?woodMap:plasterMap),floor=M(room===2?0xb7a17c:room===3?0x967851:type<5?0x997450:0xc2a37d,woodMap),trim=M(0x6c523e,woodMap);
   B(root,8.0,.22,6.5,0,-.11,0,soil);B(root,8.0,.035,6.5,0,.006,0,floor);for(let j=0;j<25;j++)B(root,8.0,.008,.015,0,.03,-3.18+j*.26,trim);
-  // Cutaway walls leave the camera-facing edges open for unhindered placement.
-  B(root,8,.95,.15,0,.475,-3.25,wall);B(root,.15,.95,6.5,-4,.475,0,wall);B(root,8,.07,.22,0,.99,-3.25,trim);B(root,.22,.07,6.5,-4,.99,0,trim);B(root,8,.11,.10,0,.055,-3.14,trim);
-  for(const x of [-2,1.7])windowAt(root,x,.54,-3.14,0,.75,.50,white,false);
-  const objects=[],byName=new Map(),canvas=document.createElement('canvas');canvas.width=960;canvas.height=600;canvas.className='tf2RoomCanvas';canvas.tabIndex=0;canvas.setAttribute('aria-label','Перетаскивайте установленные предметы внутри комнаты');host.append(canvas);const g=canvas.getContext('2d');
+  B(root,8,1.12,.15,0,.56,-3.25,wall);B(root,.15,1.12,6.5,-4,.56,0,wall);B(root,8,.07,.22,0,1.16,-3.25,trim);B(root,.22,.07,6.5,-4,1.16,0,trim);B(root,8,.11,.10,0,.055,-3.14,trim);
+  for(const x of [-2,1.7])windowAt(root,x,.63,-3.14,0,.75,.53,white,false);
+  // Architectural doorway and trim distinguish the additional rooms.
+  if(room>1){B(root,.78,1.06,.08,2.95,.56,-3.14,trim);B(root,.62,.94,.045,2.95,.51,-3.08,M(0xa18562,woodMap));C(root,.028,.04,3.15,.58,-3.03,brass,Math.PI/2)}
+  const objects=[],byName=new Map(),canvas=document.createElement('canvas');canvas.width=960;canvas.height=600;canvas.className='tf2RoomCanvas';canvas.tabIndex=0;canvas.setAttribute('aria-label','Комната '+room+'. Перетащите установленный предмет, чтобы изменить положение.');host.append(canvas);const g=canvas.getContext('2d');
   const label=document.createElement('p');label.textContent='Выбери предмет и перетащи его. R — повернуть.';label.className='tf2RoomStatus';
-  const controls=document.createElement('div');controls.className='tf2RoomTools';const rotate=document.createElement('button');rotate.type='button';rotate.textContent='⟳ Повернуть предмет';rotate.disabled=true;controls.append(rotate,label);host.append(controls);
+  const controls=document.createElement('div');controls.className='tf2RoomTools';const rotate=document.createElement('button');rotate.type='button';rotate.textContent='⟳ Повернуть предмет';rotate.disabled=true;
+  const choose=document.createElement('select');choose.setAttribute('aria-label','Выбрать предмет');let placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Выбрать предмет';choose.append(placeholder);
+  const moveTo=document.createElement('select');moveTo.setAttribute('aria-label','Перенести выбранный предмет');let empty=document.createElement('option');empty.value='';empty.textContent='Перенести в комнату…';moveTo.append(empty);
+  for(let i=1;i<=count;i++)if(i!==room){let opt=document.createElement('option');opt.value=String(i);opt.textContent='Комната '+i;moveTo.append(opt)}
+  moveTo.disabled=true;controls.append(choose,rotate);if(count>1)controls.append(moveTo);controls.append(label);host.append(controls);
   const cam=new T.OrthographicCamera(-6.20,6.20,3.875,-3.875,.1,60);cam.position.set(10,12,12);cam.lookAt(0,.22,0);cam.updateMatrixWorld(true);
   for(const it of items){if(!it.level)continue;const p=furniture(it.index,it.level,type);p.userData.name=it.name;
-   const box=new T.Box3().setFromObject(p),dim=box.getSize(new T.Vector3()),max=Math.max(dim.x,dim.z,dim.y*.7),scale=Math.min(1,.99/max)*(items.length>20?.78:1);p.scale.setScalar(scale);
-   const v=positions[it.name],col=it.index%6,row=Math.floor(it.index/6);
-   p.position.set(v?.x??(-3.1+col*1.24),.036,v?.z??(-2.6+row*1.02));p.rotation.y=v?.rotation||0;root.add(p);objects.push(p);byName.set(it.name,p)
+   const box=new T.Box3().setFromObject(p),dim=box.getSize(new T.Vector3()),max=Math.max(dim.x,dim.z,dim.y*.7),scale=Math.min(1,1.13/Math.max(.05,max));p.scale.setScalar(scale);
+   const v=positions[it.name],col=objects.length%6,row=Math.floor(objects.length/6);
+   p.position.set(v?.x??(-3.1+col*1.24),.036,v?.z??(-2.6+row*1.02));p.rotation.y=v?.rotation||0;root.add(p);objects.push(p);byName.set(it.name,p);
+   // A slightly padded invisible picking volume also handles stools, narrow lamps and flat rugs.
+   p.userData.pickLocal={size:new T.Vector3(Math.max(.45,dim.x+.12),Math.max(.27,dim.y+.08),Math.max(.45,dim.z+.12)),center:box.getCenter(new T.Vector3())};
+   let opt=document.createElement('option');opt.value=it.name;opt.textContent=it.name;choose.append(opt)
   }
-  let selected=null,drag=null,dirty=true,dead=false;
-  const marker=new T.Mesh(track(new T.RingGeometry(.43,.48,32)),M(0xe2bc63));marker.rotation.x=-Math.PI/2;marker.position.y=.045;marker.visible=false;root.add(marker);
-  function redraw(){if(dead||disposed||!host.isConnected||!dirty)return;dirty=false;setSize(960,600);renderer.render(scene,cam);g.clearRect(0,0,960,600);g.drawImage(renderer.domElement,0,0)}
-  function select(o){selected=o;marker.visible=!!o;rotate.disabled=!o;if(o){marker.position.x=o.position.x;marker.position.z=o.position.z;label.textContent=o.userData.name+' — перетащи или поверни'}else label.textContent='Выбери предмет и перетащи его. R — повернуть.';dirty=true;redraw()}
+  let selected=null,drag=null,dirty=true,dead=false,raf=0;
+  const markerG=new T.RingGeometry(.43,.48,32),marker=new T.Mesh(markerG,M(0xe2bc63));marker.rotation.x=-Math.PI/2;marker.position.y=.045;marker.visible=false;root.add(marker);
+  function redraw(){raf=0;if(dead||disposed||!host.isConnected||!dirty)return;dirty=false;scene.updateMatrixWorld(true);cam.updateMatrixWorld(true);setSize(960,600);renderer.render(scene,cam);g.clearRect(0,0,960,600);g.drawImage(renderer.domElement,0,0)}
+  function requestDraw(){dirty=true;if(!raf)raf=requestAnimationFrame(redraw)}
+  function select(o){selected=o;marker.visible=!!o;rotate.disabled=!o;moveTo.disabled=!o;moveTo.value='';choose.value=o?.userData.name||'';
+   if(o){marker.position.x=o.position.x;marker.position.z=o.position.z;label.textContent=o.userData.name+' — перетащи или поверни'}else label.textContent=objects.length?'Выбери предмет и перетащи его. R — повернуть.':'Комната пока пуста. Установи предмет или перенеси его из другой комнаты.';requestDraw()}
   const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),-.035);
-  function rayAt(e){const r=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1)),cam)}
-  function commit(){if(!selected)return;const value={x:selected.position.x,z:selected.position.z,rotation:selected.rotation.y};const r=savePose(selected.userData.name,value);label.textContent=r?.ok?selected.userData.name+' · расположение сохранено':r?.error||'Не удалось сохранить';}
-  function down(e){if(e.button!==0&&e.pointerType==='mouse')return;e.preventDefault();canvas.focus();rayAt(e);const hits=ray.intersectObjects(objects,true);let picked=hits[0]?.object;while(picked&&!picked.userData.name)picked=picked.parent;
-   if(!picked||!byName.has(picked.userData.name)){select(null);return}select(picked);const pt=ray.ray.intersectPlane(plane,new T.Vector3());if(!pt)return;drag={id:e.pointerId,x:picked.position.x-pt.x,z:picked.position.z-pt.z,before:picked.position.clone()};try{canvas.setPointerCapture(e.pointerId)}catch{}
+  function rayAt(e){const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return false;scene.updateMatrixWorld(true);cam.updateMatrixWorld(true);ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1)),cam);return true}
+  function pick(){
+   for(const hit of ray.intersectObjects(objects,true)){let obj=hit.object;while(obj&&!objects.includes(obj))obj=obj.parent;if(obj)return obj}
+   let best=null,dist=Infinity;
+   for(const obj of objects){const local=obj.userData.pickLocal,inv=new T.Matrix4().copy(obj.matrixWorld).invert(),localRay=ray.ray.clone().applyMatrix4(inv),half=local.size.clone().multiplyScalar(.5),box=new T.Box3(local.center.clone().sub(half),local.center.clone().add(half));
+    const hit=localRay.intersectBox(box,new T.Vector3());if(hit){const world=hit.applyMatrix4(obj.matrixWorld),d=world.distanceTo(ray.ray.origin);if(d<dist){best=obj;dist=d}}
+   }return best
   }
-  function move(e){if(!drag||drag.id!==e.pointerId||!selected)return;e.preventDefault();rayAt(e);const pt=ray.ray.intersectPlane(plane,new T.Vector3());if(!pt)return;selected.position.x=Math.max(-3.55,Math.min(3.55,pt.x+drag.x));selected.position.z=Math.max(-2.80,Math.min(2.80,pt.z+drag.z));marker.position.x=selected.position.x;marker.position.z=selected.position.z;dirty=true;redraw()}
-  function up(e){if(!drag||drag.id!==e.pointerId)return;if(e.type==='pointercancel'){selected.position.copy(drag.before);select(selected)}else commit();drag=null}
-  function turn(){if(!selected)return;selected.rotation.y+=Math.PI/4;dirty=true;redraw();commit()}
-  canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='r'){e.preventDefault();turn()}});rotate.onclick=turn;redraw();
-  return {host,redraw,dispose(){dead=true;sun.shadow.map?.dispose();scene.clear()}}
+  function commit(obj){if(!obj||dead)return;const value={room,x:obj.position.x,z:obj.position.z,rotation:obj.rotation.y};const result=savePose(obj.userData.name,value);if(result?.ok){positions[obj.userData.name]=result.pose||value;label.textContent=obj.userData.name+' · расположение сохранено. Можно двигать снова.'}else label.textContent=result?.error||'Не удалось сохранить';}
+  function down(e){if(dead||drag||e.button!==0&&e.pointerType==='mouse')return;e.preventDefault();e.stopPropagation();canvas.focus({preventScroll:true});if(!rayAt(e))return;const picked=pick();
+   if(!picked){select(null);return}select(picked);const pt=ray.ray.intersectPlane(plane,new T.Vector3());if(!pt)return;drag={id:e.pointerId,obj:picked,x:picked.position.x-pt.x,z:picked.position.z-pt.z,before:picked.position.clone(),moved:false};try{canvas.setPointerCapture(e.pointerId)}catch{}
+  }
+  function move(e){if(!drag||drag.id!==e.pointerId)return;e.preventDefault();if(!rayAt(e))return;const pt=ray.ray.intersectPlane(plane,new T.Vector3());if(!pt)return;const o=drag.obj;o.position.x=Math.max(-3.55,Math.min(3.55,pt.x+drag.x));o.position.z=Math.max(-2.80,Math.min(2.80,pt.z+drag.z));o.updateMatrixWorld(true);marker.position.x=o.position.x;marker.position.z=o.position.z;drag.moved=true;requestDraw()}
+  function up(e){if(!drag||drag.id!==e.pointerId)return;const state=drag;drag=null; // Clear first, including capture loss, before save callbacks refresh UI.
+   if(canvas.hasPointerCapture?.(e.pointerId))try{canvas.releasePointerCapture(e.pointerId)}catch{}
+   if(e.type==='pointercancel'){state.obj.position.copy(state.before);state.obj.updateMatrixWorld(true);select(state.obj)}
+   else if(state.moved){state.obj.updateMatrixWorld(true);commit(state.obj);requestDraw()}
+  }
+  function turn(){if(!selected||drag)return;selected.rotation.y=(selected.rotation.y+Math.PI/4)%(2*Math.PI);selected.updateMatrixWorld(true);requestDraw();commit(selected)}
+  choose.onchange=()=>select(byName.get(choose.value)||null);
+  moveTo.onchange=()=>{if(!selected||!moveTo.value)return;const dest=Number(moveTo.value),r=options.transfer?.(selected.userData.name,dest);if(!r?.ok){label.textContent=r?.error||'Не удалось перенести';moveTo.value=''}};
+  canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('lostpointercapture',up);
+  canvas.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='r'){e.preventDefault();turn()}else if(selected&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();selected.position.x=Math.max(-3.55,Math.min(3.55,selected.position.x+(e.key==='ArrowLeft'?-.12:e.key==='ArrowRight'?.12:0)));selected.position.z=Math.max(-2.8,Math.min(2.8,selected.position.z+(e.key==='ArrowUp'?-.12:e.key==='ArrowDown'?.12:0)));marker.position.x=selected.position.x;marker.position.z=selected.position.z;selected.updateMatrixWorld(true);requestDraw();commit(selected)}});
+  rotate.onclick=turn;redraw();if(!objects.length)select(null);
+  return {host,redraw,dispose(){dead=true;cancelAnimationFrame(raf);drag=null;sun.shadow.map?.dispose();markerG.dispose();scene.clear()}}
  }
- return {logicalSize,exterior,card,mountRoom,dispose(){if(disposed)return;disposed=true;clearExt();extSun.shadow.map?.dispose();cardSun.shadow.map?.dispose();for(const r of owned)r.dispose?.();renderer.dispose()}}
+ return {logicalSize,exterior,card,mountExterior,mountRoom,dispose(){if(disposed)return;disposed=true;clearExt();extSun.shadow.map?.dispose();cardSun.shadow.map?.dispose();for(const r of owned)r.dispose?.();renderer.dispose()}}
 }

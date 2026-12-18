@@ -272,3 +272,24 @@ font-size:clamp(10px,1.3vw,13px);line-height:1.35;color:#edf9e9;font-weight:800;
 #tf2Overlay .tf2RoomStatus{margin:0;color:#e8dfbe;font-size:13px}
 #tf2Overlay .tf2FurniturePreview{display:block;width:100%;height:auto;max-height:180px;object-fit:contain}
 @media(max-width:670px){#tf2LayoutNotice{top:68px;font-size:11px;padding:7px}#tf2Overlay .tf2RoomCanvas{max-height:360px}}
+
+/* Canvas CSS must preserve the actual pixel ratio: letterboxing changes the
+   coordinate returned by getBoundingClientRect and broke repeated ray picking. */
+#tf2Overlay .tf2HousePreview.tf2HouseOrbit,#tf2Overlay .tf2RoomCanvas{
+ display:block;width:100%;max-width:960px;height:auto;max-height:none;aspect-ratio:8/5;object-fit:fill;margin-inline:auto;touch-action:none;cursor:grab;
+ background:radial-gradient(ellipse at 50% 62%,#d1d9be 0,#91aa8d 42%,#506f60 82%,#375247 100%);border-radius:8px;
+}
+#tf2Overlay .tf2HousePreview.tf2HouseOrbit:active,#tf2Overlay .tf2RoomCanvas:active{cursor:grabbing}
+#tf2Overlay .tf2OrbitHost{max-height:none!important;height:auto!important;display:block;padding:8px!important;overflow:visible!important}
+#tf2Overlay .tf2HouseOrbitControls{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:9px 0 2px;color:#cbd9c8;font-size:12px}
+#tf2Overlay .tf2HouseOrbitControls button{width:auto;min-width:110px}
+#tf2Overlay .tf2RoomTabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#tf2Overlay .tf2RoomTabs button{border:1px solid #6f8b70;border-radius:10px;padding:9px 13px;background:#344d3c;color:#e5efdc;font-weight:600}
+#tf2Overlay .tf2RoomTabs button.chosen{background:#d6b66e;border-color:#e4cc92;color:#26382d}
+#tf2Overlay .tf2RoomTabs button:disabled{opacity:.52}
+#tf2Overlay .tf2RoomTools select,#tf2Overlay .tf2FurnitureRoomLabel select{max-width:100%;padding:7px 8px;color:#e8f0df;background:#294436;border:1px solid #749277;border-radius:7px}
+#tf2Overlay .tf2RoomTools select{width:auto;min-width:135px}
+#tf2Overlay .tf2RoomStatus{flex:1;min-width:160px;margin:0;color:#e2edda;font-size:13px}
+#tf2Overlay .tf2FurnitureRoomLabel{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:7px 0;font-size:11px;color:#cbdcc7}
+#tf2Overlay .tf2FurnitureOtherRoom{border-color:#617b67}
+@media(max-width:670px){#tf2Overlay .tf2RoomTabs{gap:5px}#tf2Overlay .tf2RoomTabs button{font-size:12px;padding:8px}#tf2Overlay .tf2RoomTools{gap:6px}#tf2Overlay .tf2RoomTools select{min-width:0;max-width:100%;font-size:12px}#tf2Overlay .tf2RoomStatus{flex-basis:100%}}
