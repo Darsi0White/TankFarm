@@ -828,6 +828,37 @@ function tf2VehicleSvg(stage){
  +'<g fill="#e1e4d7" opacity=".6"><circle cx="266" cy="91" r="3"/><circle cx="293" cy="79" r="3"/><circle cx="356" cy="72" r="3"/><circle cx="400" cy="105" r="3"/></g>'
  +'</svg>'
 }
+/* A user-provided GLB is cached in IndexedDB for repeat visits on this device.
+ * The app first attempts the hosted /tf2/assets/MS-1.glb; users can also pick a file.
+ */
+function tf2ModelDB(){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open('TankFarm3DModels',1);
+  req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('models'))req.result.createObjectStore('models')};
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error||Error('Не удалось открыть хранилище моделей'));
+ })
+}
+async function tf2ModelGet(){
+ const db=await tf2ModelDB();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('models','readonly'),req=tx.objectStore('models').get('MS-1');
+  req.onsuccess=()=>{resolve(req.result||null);db.close()};
+  req.onerror=()=>{reject(req.error);db.close()}
+ })
+}
+async function tf2ModelSave(blob){
+ if(blob.size>40*1024*1024)throw Error('Максимальный размер файла — 40 МБ');
+ const magic=await blob.slice(0,12).arrayBuffer(),v=new DataView(magic);
+ if(v.byteLength<12||v.getUint32(0,true)!==0x46546c67||v.getUint32(4,true)!==2)throw Error('Выбери модель в формате GLB версии 2');
+ const db=await tf2ModelDB();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('models','readwrite');
+  tx.objectStore('models').put(blob,'MS-1');
+  tx.oncomplete=()=>{db.close();resolve(true)};
+  tx.onerror=()=>{db.close();reject(tx.error)}
+ })
+}
 function hangarSceneMarkup(stage,decor={}){
  const shelves=decor.shelves||0,gears=decor.gears||0,lamps=decor.lamps||0,tools=decor.tools||0;
  const extras=
@@ -850,6 +881,21 @@ function initializeHangarInterior(panel){
  const room=document.createElement('div');room.className='tf2HangarVisual';
  const aside=document.createElement('aside');aside.className='tf2HangarAside';
  const desc=document.createElement('p');desc.className='tf2HangarHint';desc.textContent='Развивай ангар, улучшай танк и сохраняй прежние модели в коллекции.';
+ const upload=document.createElement('label');
+ upload.className='tf2HangarUpload';
+ upload.textContent='📦 Загрузить МС-1 (.glb)';
+ const filePicker=document.createElement('input');
+ filePicker.type='file';filePicker.accept='.glb,model/gltf-binary,application/octet-stream';
+ upload.appendChild(filePicker);
+ filePicker.addEventListener('change',async()=>{
+  if(!filePicker.files?.[0])return;
+  try{
+   await tf2ModelSave(filePicker.files[0]);
+   refreshScene(0);
+   message.textContent='✓ Оригинальная модель МС-1 сохранена на устройстве';
+  }catch(err){message.textContent='Ошибка модели: '+err.message}
+ });
+
  const sections=[
   ['battles','⚔ Бои'],['upgrades','⚙ Улучшения'],['collection','🏛 Коллекция танков']
  ];
@@ -865,32 +911,37 @@ function initializeHangarInterior(panel){
   aside.append(button,area);
  }
  const message=document.createElement('p');message.className='tf2HangarFeedback';message.setAttribute('role','status');
- aside.append(desc,message);
+ aside.append(upload,desc,message);
  function refreshScene(stage=null){
   disposeHangar3D();
-  const s=getHangarState();const decor=Object.fromEntries((s.decor||[]).map(d=>[d.id,d.level]));
+  const s=getHangarState(),decor=Object.fromEntries((s.decor||[]).map(d=>[d.id,d.level]));
   const shown=stage===null?s.stage:stage;
   room.classList.remove('tf2Hangar3DReady');
   room.innerHTML=hangarSceneMarkup(shown,decor);
-  if(shown!==0)return; // Only the MS-1 has a real 3D model so far.
+  if(shown!==0)return;
   const sceneHost=document.createElement('div');sceneHost.className='tf2Hangar3DViewport';
-  sceneHost.setAttribute('aria-label','3D танк МС-1. Перемещай пальцем для вращения, своди два пальца для масштаба.');
+  sceneHost.setAttribute('aria-label','3D модель МС-1. Вращай пальцем или мышью; двумя пальцами меняй масштаб.');
   room.querySelector('.tf2HangarRoom').appendChild(sceneHost);
   const requestId=++hangar3DRequest;
-  import('/tf2/hangar3d.js?v=20261218-ms1-silhouette4')
-   .then(module=>module.mountHangar3D(sceneHost,{decor}))
-   .then(controller=>{
-    if(requestId!==hangar3DRequest||!sceneHost.isConnected){controller.dispose();return}
-    currentHangar3D=controller;
-    room.classList.add('tf2Hangar3DReady')
-   })
-   .catch(err=>{
-    console.warn('TankFarm 3D unavailable; showing SVG tank instead',err);
-    if(requestId===hangar3DRequest){
-     sceneHost.remove();
-     room.classList.remove('tf2Hangar3DReady');
-    }
-   });
+  Promise.all([
+   import('/tf2/hangar3d.js?v=20261218-real-user-model1'),
+   tf2ModelGet().catch(()=>null)
+  ]).then(async([module,blob])=>module.mountHangar3D(sceneHost,{
+   decor,
+   glbData:blob?await blob.arrayBuffer():null,
+   onModelStatus:(status,err)=>{
+    if(requestId!==hangar3DRequest)return;
+    const label=room.querySelector('.tf2HangarFloorCaption');
+    if(status==='loaded'){if(label)label.textContent='МС-1 · загружена оригинальная 3D-модель'}
+    else if(status==='fallback'&&label)label.textContent='МС-1 · временная модель (загрузи GLB)'
+   }
+  })).then(controller=>{
+   if(requestId!==hangar3DRequest||!sceneHost.isConnected){controller.dispose();return}
+   currentHangar3D=controller;room.classList.add('tf2Hangar3DReady')
+  }).catch(err=>{
+   console.warn('TankFarm 3D unavailable; showing SVG',err);
+   if(requestId===hangar3DRequest){sceneHost.remove();room.classList.remove('tf2Hangar3DReady')}
+  })
  }
  function refreshUpgrades(){
   const s=getHangarState(),area=panels.get('upgrades');area.replaceChildren();
