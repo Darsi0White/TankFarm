@@ -197,3 +197,7 @@ body.tfValentine #tf2Overlay .tf2HangarRoom{background:radial-gradient(ellipse a
 .tf2Hangar3DReady .tf2HangarProp{display:none!important}
 .tf2Hangar3DReady .tf2HangarFloorCaption{z-index:8;pointer-events:none}
 @media(max-width:530px){.tf2Hangar3DViewport{inset:0}}
+
+/* Staging-only PWA install action. */
+#tf2Install{background:linear-gradient(115deg,#b38a3b,#806b34)!important;border-color:#e4c176!important;color:#fff4ce!important;font-weight:800!important}
+#tf2Install[hidden]{display:none!important}
