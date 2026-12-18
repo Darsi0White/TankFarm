@@ -3,7 +3,7 @@
  * Three.js MIT, pinned version. No fetched unlicensed tank assets.
  */
 export async function mountHangar3D(host,options={}){
- const THREE=await import('https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.js');
+ const THREE=await import('/tf2/three.module.js');
  if(!host?.isConnected)throw Error('3D container removed');
  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.8));
