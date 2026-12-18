@@ -183,3 +183,17 @@ body.tfValentine #tf2Overlay .tf2HangarRoom{background:radial-gradient(ellipse a
  #tf2Overlay .tf2HangarUpgradeRow button{min-width:110px}
  #tf2Overlay .tf2HangarHint{display:none}
 }
+
+/* A true WebGL MS-1 takes over the SVG fallback without changing gameplay panels. */
+.tf2HangarRoom{isolation:isolate}
+.tf2Hangar3DViewport{position:absolute;inset:0;z-index:5;overflow:hidden;background:#1a2625;touch-action:none;cursor:grab}
+.tf2Hangar3DViewport:active{cursor:grabbing}
+.tf2Hangar3DCanvas{display:block;width:100%!important;height:100%!important;touch-action:none;outline:0}
+.tf2Hangar3DReady .tf2HangarSteel,
+.tf2Hangar3DReady .tf2HangarLamps,
+.tf2Hangar3DReady .tf2HangarBackWall,
+.tf2Hangar3DReady .tf2HangarFloor,
+.tf2Hangar3DReady .tf2HangarTank,
+.tf2Hangar3DReady .tf2HangarProp{display:none!important}
+.tf2Hangar3DReady .tf2HangarFloorCaption{z-index:8;pointer-events:none}
+@media(max-width:530px){.tf2Hangar3DViewport{inset:0}}
