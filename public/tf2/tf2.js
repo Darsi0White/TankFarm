@@ -826,8 +826,8 @@ function hangarSceneMarkup(stage,decor={}){
  const shelves=decor.shelves||0,gears=decor.gears||0,lamps=decor.lamps||0,tools=decor.tools||0;
  const extras=
  (shelves?'<div class="tf2HangarProp tf2HangarShelves">▤ '+(shelves>1?'▣ ':'')+(shelves>2?'▣':'')+'</div>':'')
- +(gears?'<div class="tf2HangarProp tf2HangarGears">⚙'+(gears>1?' ⚙':'')+(gears>2?' ⚙':'')+'</div>':'')
- +(tools?'<div class="tf2HangarProp tf2HangarWorkbench">▥ '+(tools>1?'🔧':'')+(tools>2?' ⚒':'')+'</div>':'');
+ +(gears?'<div class="tf2HangarProp tf2HangarEquipment" aria-label="Ремонтное оборудование"><i class="tf2EquipmentCart"></i>'+(gears>1?'<i class="tf2EquipmentWelder"></i>':'')+(gears>2?'<i class="tf2EquipmentEngine"></i>':'')+'</div>':'')
+ +'<div class="tf2HangarProp tf2HangarWorkbench tf2BenchTier'+Math.max(0,Math.min(3,tools))+'" aria-label="Верстак"><i></i><b></b></div>';
  return '<div class="tf2HangarRoom '+(lamps?'tf2HangarLighting'+lamps:'')+'" aria-label="Интерьер танкового ангара">'
   +'<div class="tf2HangarSteel"></div>'
   +'<div class="tf2HangarLamps"><i></i><i></i><i></i></div>'
@@ -884,7 +884,7 @@ function initializeHangarInterior(panel){
    const retry=document.createElement('button');retry.type='button';retry.textContent='Повторить';retry.onclick=()=>refreshScene(shown);
    state.append(message,retry)
   }
-  import('/tf2/hangar3d.js?v=20261218-detail-hangar1')
+  import('/tf2/hangar3d.js?v=20261218-hangar-workshop2')
   .then(module=>{if(!active())return null;return module.mountHangar3D(sceneHost,{
    decor,modelUrl,
    onModelStatus:(status,err)=>{
@@ -909,7 +909,16 @@ function initializeHangarInterior(panel){
   upgradeBtn.addEventListener('click',()=>purchase('tank'));area.append(upgradeBtn);
   for(const d of s.decor){
    const line=document.createElement('div');line.className='tf2HangarUpgradeRow';
-   const label=document.createElement('span');label.textContent=d.name+' · '+d.level+'/'+d.max;
+   const label=document.createElement('span');
+   const decorNames={gears:'Ремонтное оборудование',lamps:'Освещение',tools:'Верстаки'};
+   const decorStages={
+    gears:['Нет оборудования','Тележка с инструментами','Сварочный пост','Двигатель на стенде'],
+    lamps:['Подвесные лампы','Трубчатые светильники','Направленные прожекторы','LED-панели и подсветка пола'],
+    tools:['Деревянный стол','Металлический верстак','Станция с инструментами','Диагностический комплекс']
+   };
+   label.textContent=(decorNames[d.id]||d.name)+' · '+d.level+'/'+d.max;
+   if(decorStages[d.id]){const detail=document.createElement('small');detail.className='tf2HangarUpgradeDetail';detail.textContent=decorStages[d.id][d.level]||'';label.append(detail)}
+
    const button=document.createElement('button');button.type='button';
    button.disabled=d.level>=d.max||s.coins<d.nextCost;
    button.textContent=d.nextCost===null?'Максимум':'Улучшить · '+d.nextCost.toLocaleString('ru-RU')+' 🪙';
@@ -1064,7 +1073,7 @@ function onPointerEnd(e){
 }
 function onWheel(e){e.preventDefault();zoom(e.deltaY<0?1.12:.89)}
 function setup(){
- const style=document.createElement('link');style.rel='stylesheet';style.href='/tf2/tf2.css?v=20261218-detail-hangar1';document.head.append(style);
+ const style=document.createElement('link');style.rel='stylesheet';style.href='/tf2/tf2.css?v=20261218-hangar-workshop2';document.head.append(style);
  const map=document.getElementById('estateMap');
  if(!map)return;
  const header=document.querySelector('#world .row')||map.parentElement;

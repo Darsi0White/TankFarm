@@ -25,6 +25,8 @@ export async function mountHangar3D(host,options={}){
  let az=.91,el=.32,dist=9.0,disposed=false,frame=0,lastPinch=0,dirty=true;
  const status=options.onModelStatus||(()=>{});
  const upgrades=options.decor||{};
+ const level=id=>Math.max(0,Math.min(3,Math.floor(Number(upgrades[id])||0)));
+ const lampLevel=level('lamps'),toolLevel=level('tools');
  const resources=new Set();
  const track=r=>(resources.add(r),r);
  const material=(color,metalness=0,roughness=.8,extra={})=>track(new THREE.MeshStandardMaterial({color,metalness,roughness,...extra}));
@@ -84,6 +86,11 @@ export async function mountHangar3D(host,options={}){
  const yellow=material(0xc5a24a,.26,.7), ivory=material(0xc6c8b7,.25,.64);
  const wood=material(0xffffff,.02,.91,{map:woodMap,bumpMap:woodMap,bumpScale:.025});
  const emissive=material(0xffebce,.05,.35,{emissive:0xffe6bc,emissiveIntensity:2});
+ const coolLight=material(0xdcecf2,.05,.35,{emissive:0xc0e6ff,emissiveIntensity:2});
+ const neutralLight=material(0xf8f5e8,.05,.35,{emissive:0xfff3d9,emissiveIntensity:2});
+ const screen=material(0x244b4b,.18,.4,{emissive:0x227e73,emissiveIntensity:.75});
+ const screenLines=material(0x9fe5c6,.1,.5,{emissive:0x4ca584,emissiveIntensity:.9});
+ const rubber=material(0x222522,.02,.92);
  const glass=material(0x9caeb1,.22,.33,{emissive:0x788e96,emissiveIntensity:.32});
  const geometryCache=new Map();
  function geometry(key,make){if(!geometryCache.has(key))geometryCache.set(key,track(make()));return geometryCache.get(key)}
@@ -207,11 +214,52 @@ export async function mountHangar3D(host,options={}){
  const ducts=new THREE.Group();roof.add(ducts);
  beam(ducts,[-6.3,5.51,-6.45],[6.3,5.51,-6.45],.31,galvanized,20);
  for(let x=-6;x<=6;x+=1.4)cyl(ducts,.33,.06,x,5.51,-6.45,rusty,0,0,Math.PI/2,20);
- for(let z of [-4.6,0,4.6])for(let x of [-3.4,3.4]){
-  beam(roof,[x,6.02,z],[x,5.37,z],.025,dark);
-  box(roof,1.95,.13,.47,x,5.34,z,dark);
-  box(roof,1.78,.025,.32,x,5.255,z,emissive,0,0,0,false);
-  for(let dx of [-.60,0,.60])box(roof,.035,.06,.47,x+dx,5.27,z,galvanized);
+ // Each lighting upgrade has distinct physical fixtures and a matching light rig.
+ const lampPoints=[],spotPoints=[];
+ function strip(p,x,y,z,w,d,m,rot=0){
+  box(p,w,.12,d,x,y,z,dark,0,rot);
+  box(p,w-.12,.026,d-.09,x,y-.075,z,m,0,rot,0,false);
+ }
+ for(const z of [-4.6,0,4.6])for(const x of [-3.4,3.4]){
+  if(lampLevel===0){
+   beam(roof,[x,6.03,z],[x,5.48,z],.025,dark);
+   const shade=geometry('pendantShade',()=>new THREE.CylinderGeometry(.13,.41,.30,24));
+   instance(roof,shade,frameMat,x,5.36,z,1,1,1);
+   cyl(roof,.36,.025,x,5.19,z,emissive,0,0,0,24);
+   lampPoints.push([x,4.96,z,0xffd69a,27]);
+  }else if(lampLevel===1){
+   beam(roof,[x,6.03,z],[x,5.52,z],.025,dark);
+   box(roof,2.1,.13,.52,x,5.45,z,galvanized);
+   for(const dz of [-.14,.14])cyl(roof,.043,1.92,x,5.35,z+dz,neutralLight,0,0,Math.PI/2,12);
+   for(const dx of [-.85,.85])box(roof,.09,.13,.52,x+dx,5.37,z,frameMat);
+   lampPoints.push([x,5.10,z,0xfff3d9,25]);
+  }else if(lampLevel===2){
+   box(roof,2.05,.10,.15,x,5.75,z,frameMat);
+   for(const dx of [-.48,.48]){
+    const px=x+dx,tilt=x>0?-.47:.47;
+    box(roof,.12,.19,.12,px,5.62,z,galvanized);
+    cyl(roof,.16,.36,px,5.39,z,dark,0,0,tilt,20);
+    const lensX=px+.19*Math.sin(tilt),lensY=5.39-.19*Math.cos(tilt);
+    cyl(roof,.125,.026,lensX,lensY,z,neutralLight,0,0,tilt,20);
+    spotPoints.push([lensX,lensY,z,x>0?1.1:-1.1,.55,z*.5,0xfff0d7,30,.56]);
+   }
+  }else{
+   // Flush LED banks are wider, cooler, and split into luminous panels.
+   box(roof,2.46,.15,.86,x,5.68,z,galvanized);
+   for(const dz of [-.27,0,.27])strip(roof,x,5.55,z+dz,2.24,.19,coolLight);
+   lampPoints.push([x,5.26,z,0xd1e9ff,23]);
+  }
+ }
+ if(lampLevel===3){
+  // Low guide lights frame the maintenance lane rather than raising ambient exposure.
+  for(const z of [-2.26,2.26])for(const x of [-2.4,0,2.4]){
+   box(scene,1.45,.025,.095,x,.018,z,frameMat,0,0,0,false);
+   box(scene,1.21,.018,.042,x,.037,z,coolLight,0,0,0,false);
+  }
+  for(const wall of walls)for(const x of [-4.65,4.65]){
+   box(wall,.12,1.5,.11,x,3.03,-W+.33,frameMat);
+   box(wall,.055,1.37,.04,x,3.03,-W+.407,coolLight,0,0,0,false);
+  }
  }
  // Overhead travelling crane and hoist.
  box(roof,.23,.31,14, -4.85,5.75,0,frameMat);
@@ -249,24 +297,158 @@ export async function mountHangar3D(host,options={}){
   for(const dx of [-.45,-.08,.28])cyl(p,.13,.30,x+dx,1.85,z,enamel,0,0,0,16);
   box(p,.49,.28,.40,x+.33,2.58,z,red)
  }
- function workbench(p,x,z){
-  box(p,2.03,.12,.76,x,1.06,z,wood);
-  for(const dx of [-.88,.88])for(const dz of [-.29,.29])box(p,.09,.99,.09,x+dx,.5,z+dz,frameMat);
-  box(p,1.78,.055,.60,x,.23,z,paintedSteel);
-  // Toolbox with drawers, pull handles, vise, spanners and work light.
-  box(p,.74,.40,.57,x-.55,1.32,z,red);
-  for(let i=0;i<3;i++){box(p,.69,.09,.025,x-.55,1.20+i*.115,z+.3,frameMat);box(p,.27,.025,.05,x-.55,1.20+i*.115,z+.33,galvanized)}
-  box(p,.30,.15,.29,x+.68,1.20,z,galvanized);
-  box(p,.28,.18,.10,x+.68,1.36,z+.08,dark);box(p,.28,.18,.10,x+.68,1.36,z-.08,dark);
-  beam(p,[x+.55,1.29,z],[x+.85,1.29,z],.034,galvanized);
-  for(let i=0;i<4;i++){const px=x-.08+i*.13;beam(p,[px,1.135,z-.20],[px+.08,1.135,z+.16],.018,galvanized);cyl(p,.04,.023,px+.08,1.14,z+.16,dark,0,0,0,10)}
-  beam(p,[x+.91,1.1,z-.26],[x+.91,1.83,z-.26],.03,frameMat);
-  beam(p,[x+.91,1.83,z-.26],[x+.59,1.94,z-.23],.025,frameMat);
-  box(p,.25,.10,.30,x+.51,1.91,z-.18,emissive,0,0,.17,false)
+ function drawer(p,x,y,z,w,h,m){
+  box(p,w,h,.045,x,y,z,m);
+  box(p,w*.37,.034,.055,x,y+.015,z+.047,galvanized);
+ }
+ function vise(p,x,y,z){
+  box(p,.28,.09,.29,x,y+.045,z,galvanized);
+  box(p,.28,.17,.10,x,y+.17,z+.085,dark);
+  box(p,.28,.17,.10,x,y+.17,z-.085,dark);
+  beam(p,[x-.19,y+.105,z],[x+.19,y+.105,z],.028,galvanized);
+  cyl(p,.031,.20,x+.19,y+.10,z,galvanized,Math.PI/2,0,0,10);
+ }
+ function wrench(p,x,y,z,vertical=false){
+  if(vertical){
+   beam(p,[x,y-.15,z],[x,y+.11,z],.017,galvanized);
+   instance(p,geometry('wrenchRing',()=>new THREE.TorusGeometry(.045,.013,6,12)),galvanized,x,y-.16,z,1,1,1);
+   for(const dx of [-.036,.036])box(p,.024,.073,.028,x+dx,y+.13,z,galvanized,0,0,dx>0?-.25:.25);
+  }else{
+   beam(p,[x-.13,y,z-.06],[x+.12,y,z+.08],.018,galvanized);
+   instance(p,geometry('wrenchRing',()=>new THREE.TorusGeometry(.045,.013,6,12)),galvanized,x+.12,y,z+.08,1,1,1,Math.PI/2);
+  }
+ }
+ function workbench(p,x,z,tier=0){
+  if(tier===0){
+   // Timber repair table, hand tools and a worn lower shelf.
+   box(p,2.03,.12,.76,x,1.06,z,wood);
+   for(const dx of [-.88,.88])for(const dz of [-.29,.29])box(p,.115,.99,.105,x+dx,.5,z+dz,wood);
+   box(p,1.78,.07,.63,x,.23,z,wood);
+   crate(p,x-.50,.27,z,.63,.46,.49);
+   vise(p,x+.65,1.12,z);
+   for(let i=0;i<3;i++)wrench(p,x-.42+i*.24,1.14,z-.08+i*.08);
+   return;
+  }
+  if(tier===1){
+   // Enamel cabinet bench: drawers, a bench grinder and steel vise.
+   box(p,2.03,.10,.80,x,1.075,z,galvanized);
+   for(const dx of [-.62,.62]){
+    box(p,.73,.96,.67,x+dx,.52,z,enamel);
+    for(let i=0;i<4;i++)drawer(p,x+dx,.18+i*.22,z+.35,.65,.182,paintedSteel);
+    box(p,.75,.07,.70,x+dx,.04,z,black);
+   }
+   vise(p,x+.66,1.13,z+.06);
+   box(p,.48,.07,.35,x-.61,1.16,z,frameMat);
+   cyl(p,.115,.34,x-.61,1.32,z,enamel,0,0,Math.PI/2);
+   for(const dx of [-.21,.21]){
+    cyl(p,.17,.095,x-.61+dx,1.32,z,dark,0,0,Math.PI/2,20);
+    cyl(p,.138,.10,x-.61+dx,1.32,z,galvanized,0,0,Math.PI/2,20);
+   }
+   wrench(p,x+.02,1.14,z);
+   return;
+  }
+  if(tier===2){
+   // Industrial service station: pegboard, tools, task light, open worktop.
+   box(p,2.03,.10,.80,x,1.08,z,wood);
+   for(const dx of [-.88,.88])for(const dz of [-.29,.29])box(p,.09,1,.09,x+dx,.5,z+dz,frameMat);
+   box(p,.72,.83,.62,x-.54,.55,z,red);
+   for(let i=0;i<4;i++)drawer(p,x-.54,.24+i*.19,z+.34,.64,.16,dark);
+   box(p,.86,.06,.6,x+.48,.24,z,paintedSteel);
+   crate(p,x+.48,.27,z,.56,.45,.50);
+   box(p,1.98,.83,.08,x,1.60,z-.32,galvanized);
+   for(let row=0;row<6;row++)for(let col=0;col<13;col++)cyl(p,.012,.01,x-.84+col*.14,1.24+row*.14,z-.271,black,Math.PI/2,0,0,6);
+   for(let i=0;i<5;i++)wrench(p,x-.75+i*.22,1.59+(i%2)*.10,z-.245,true);
+   for(const dx of [.44,.61,.78]){
+    beam(p,[x+dx,1.38,z-.23],[x+dx,1.68,z-.23],.013,galvanized);
+    cyl(p,.04,.14,x+dx,1.36,z-.23,dx===.61?yellow:red,0,0,0,12);
+   }
+   box(p,2.02,.08,.28,x,2.06,z-.19,frameMat);
+   strip(p,x,2.00,z-.19,1.62,.18,neutralLight);
+   vise(p,x+.68,1.13,z+.11);
+   return;
+  }
+  // Diagnostic workcell: console, articulated inspection arm, lower machines.
+  box(p,2.03,.13,.81,x,1.09,z,galvanized);
+  box(p,1.97,.94,.71,x,.51,z,dark);
+  for(const dx of [-.63,.65]){
+   box(p,.63,.83,.055,x+dx,.52,z+.38,enamel);
+   box(p,.27,.045,.045,x+dx,.82,z+.43,galvanized);
+   for(let i=0;i<5;i++)box(p,.35,.025,.03,x+dx,.26+i*.065,z+.42,black);
+  }
+  for(let i=0;i<3;i++)drawer(p,x,.28+i*.23,z+.38,.50,.19,paintedSteel);
+  box(p,.80,.08,.37,x-.53,1.20,z-.14,frameMat);
+  box(p,.84,.57,.10,x-.53,1.58,z-.24,dark,0,0,0);
+  box(p,.73,.46,.025,x-.53,1.58,z-.177,screen,0,0,0,false);
+  for(let i=0;i<5;i++)box(p,.09+i*.075,.024,.009,x-.80+(i*.075)/2,1.43+i*.073,z-.16,screenLines,0,0,0,false);
+  for(let i=0;i<5;i++)box(p,.082,.026,.07,x-.75+i*.10,1.18,z+.20,i===0?red:i===4?screenLines:ivory);
+  cyl(p,.15,.10,x+.71,1.20,z-.21,frameMat);
+  const pts=[[x+.71,1.25,z-.21],[x+.71,1.78,z-.21],[x+.34,1.96,z-.13],[x+.18,1.58,z+.04]];
+  for(let i=1;i<pts.length;i++){
+   beam(p,pts[i-1],pts[i],.065,i===2?yellow:galvanized);
+   cyl(p,.09,.12,...pts[i],dark,Math.PI/2,0,0,12);
+  }
+  box(p,.28,.11,.21,x+.18,1.53,z+.04,frameMat);
+  box(p,.19,.025,.15,x+.18,1.46,z+.04,coolLight,0,0,0,false);
+  vise(p,x+.65,1.16,z+.13);
+ }
+ // Three tangible upgrades replace the decorative gears. All stand clear of the tank lane.
+ function serviceCart(p,x,z){
+  for(const dx of [-.38,.38])for(const dz of [-.26,.26]){
+   cyl(p,.10,.065,x+dx,.105,z+dz,rubber,Math.PI/2,0,0,16);
+   cyl(p,.045,.073,x+dx,.105,z+dz,galvanized,Math.PI/2,0,0,12);
+  }
+  box(p,.91,.72,.65,x,.57,z,red);
+  box(p,.95,.08,.69,x,.97,z,black);
+  for(let i=0;i<4;i++)drawer(p,x,.31+i*.165,z+.34,.80,.139,paintedSteel);
+  beam(p,[x-.46,.91,z-.23],[x-.63,.91,z-.23],.035,galvanized);
+  beam(p,[x-.63,.91,z-.23],[x-.63,.91,z+.23],.035,galvanized);
+  beam(p,[x-.63,.91,z+.23],[x-.46,.91,z+.23],.035,galvanized);
+  for(let i=0;i<3;i++)wrench(p,x-.2+i*.19,1.02,z-.12+i*.07);
+ }
+ function weldStation(p,x,z){
+  box(p,1.17,.10,.67,x,.14,z,frameMat);
+  for(const dx of [-.47,.47])cyl(p,.14,.075,x+dx,.12,z+.31,rubber,Math.PI/2,0,0,16);
+  for(const [dx,h,m] of [[-.35,1.13,enamel],[0,.91,red]]){
+   cyl(p,.145,h,x+dx,.21+h/2,z,m,0,0,0,20);
+   cyl(p,.102,.11,x+dx,.21+h+.04,z,m,0,0,0,16);
+   cyl(p,.052,.11,x+dx,.21+h+.14,z,galvanized,0,0,0,12);
+   cyl(p,.057,.032,x+dx,.21+h+.15,z+.05,ivory,Math.PI/2,0,0,16);
+   box(p,.29,.065,.30,x+dx,.73,z,frameMat);
+  }
+  box(p,.45,.47,.56,x+.41,.43,z,yellow);
+  box(p,.35,.32,.035,x+.41,.45,z+.30,dark);
+  for(const dx of [-.08,.08])cyl(p,.045,.03,x+.41+dx,.51,z+.33,galvanized,Math.PI/2,0,0,12);
+  const hose=[[x+.41,.29,z+.32],[x+.62,.18,z+.46],[x+.62,.08,z+.13],[x+.28,.08,z-.22],[x,.60,z-.14],[x,1.18,z]];
+  for(let i=1;i<hose.length;i++)beam(p,hose[i-1],hose[i],.026,rubber);
+ }
+ function engineStand(p,x,z){
+  // Steel wheeled frame with a serviceable six-cylinder engine, plumbing and belts.
+  for(const dx of [-.61,.61]){
+   box(p,.11,.11,.78,x+dx,.14,z,yellow);
+   for(const dz of [-.34,.34])cyl(p,.11,.08,x+dx,.11,z+dz,rubber,Math.PI/2,0,0,16);
+   box(p,.10,.80,.13,x+dx,.58,z-.22,frameMat);
+   beam(p,[x+dx,.20,z+.30],[x+dx,.91,z-.22],.048,galvanized);
+  }
+  box(p,1.30,.12,.12,x,.25,z-.22,frameMat);
+  box(p,1.12,.41,.56,x,.84,z,paintedSteel);
+  box(p,1.01,.22,.52,x,1.13,z,enamel);
+  box(p,.98,.12,.48,x,1.29,z,galvanized);
+  for(let i=0;i<6;i++){
+   const px=x-.42+i*.168;
+   box(p,.055,.22,.60,px,1.11,z,frameMat);
+   box(p,.11,.045,.30,px,1.36,z,galvanized);
+   beam(p,[px,1.21,z+.28],[px,.94,z+.42],.031,rusty);
+   beam(p,[px,.94,z+.42],[px,.84,z+.39],.035,rusty);
+  }
+  beam(p,[x-.48,.84,z+.39],[x+.48,.84,z+.39],.058,rusty);
+  cyl(p,.26,.13,x+.62,.88,z,dark,0,0,Math.PI/2,24);
+  cyl(p,.16,.14,x+.69,.88,z,galvanized,0,0,Math.PI/2,20);
+  cyl(p,.07,.15,x+.70,.88,z,frameMat,0,0,Math.PI/2,12);
+  cyl(p,.10,.36,x-.29,.68,z+.34,red,0,0,0,16);
  }
  const props=new THREE.Group();scene.add(props);
  // Rear service aisle: equipment is visible even at upgrade level zero.
- shelf(rear,-5.7,-6.58);workbench(rear,4.78,-6.55);
+ shelf(rear,-5.7,-6.58);workbench(rear,4.78,-6.55,toolLevel);
  barrel(rear,6.75,-6.38,red);barrel(rear,6.73,-5.59,enamel);
  crate(rear,-3.84,0,-6.9);crate(rear,-3.84,.68,-6.9,.76,.53,.65);
  panel(rear,1.45,.75,4.7,2.1,-W+.47,sign('МАСТЕРСКАЯ','ИНСТРУМЕНТЫ','#353e3c'));
@@ -282,15 +464,13 @@ export async function mountHangar3D(host,options={}){
  }
  for(let i=0;i<2;i++)barrel(cabinet,4.8+i*.77,-6.64,i?enamel:red);
  // Improve props as before: saved upgrades now add detailed workshop modules.
- for(let i=0;i<Math.min(3,upgrades.shelves||0);i++)shelf(walls[2],-5+i*2.02,-6.5);
- for(let i=0;i<Math.min(3,upgrades.tools||0);i++)workbench(walls[3],-1.6+i*2.25,-6.51);
- const gearMat=material(0x777e7a,.76,.45);
- for(let i=0;i<Math.min(3,upgrades.gears||0);i++){
-  const x=2.3+i*.72,z=-6.93, y=1.18;
-  cyl(walls[2],.29,.12,x,y,z,gearMat,Math.PI/2,0,0,20);
-  cyl(walls[2],.10,.14,x,y,z+.03,dark,Math.PI/2,0,0,16);
-  for(let k=0;k<12;k++){let a=k*Math.PI/6;box(walls[2],.12,.12,.14,x+.29*Math.cos(a),y+.29*Math.sin(a),z,gearMat,0,0,a)}
- }
+ for(let i=0;i<level('shelves');i++)shelf(walls[2],-5+i*2.02,-6.5);
+ // Additional benches are different generations, never cloned copies.
+ for(let i=0;i<toolLevel;i++)workbench(walls[3],-1.6+i*2.25,-6.51,i);
+ const equipmentLevel=level('gears'); // Retain original save key for compatibility.
+ if(equipmentLevel>=1)serviceCart(walls[2],1.28,-6.55);
+ if(equipmentLevel>=2)weldStation(walls[2],3.18,-6.56);
+ if(equipmentLevel>=3)engineStand(walls[2],5.24,-6.46);
  // Keep an extra obstacle-free border around the central tank position.
  for(const x of [-5.8,5.8])for(const z of [-5.2,5.2]){
   box(props,.56,.045,.56,x,.025,z,frameMat);
@@ -303,21 +483,37 @@ export async function mountHangar3D(host,options={}){
   m.castShadow=shadow;m.receiveShadow=true;m.computeBoundingSphere();parent.add(m)
  }
  batches.clear();
- // Directional key simulates diffuse skylights. Warm overhead fixtures and blue
- // bounce from the windows reveal shape, rivets and material without flat lighting.
- scene.add(new THREE.HemisphereLight(0xd5e4ed,0x6a6251,1.85));
- const key=new THREE.DirectionalLight(0xffead1,3.6);
- key.position.set(3.2,9.4,4.8);key.castShadow=true;
+ // Match the lighting to the fixture type with comparable exposure across tiers.
+ const rig=[
+  {sky:0xe6e1d4,ground:0x6a6251,ambient:1.75,key:0xffe6c6,keyPower:3.1,keyPos:[3.2,9.4,4.8],fill:0xa6cde2,fillPower:1.25},
+  {sky:0xe3e6e5,ground:0x676863,ambient:1.65,key:0xfff3df,keyPower:3.0,keyPos:[.5,9.4,4.8],fill:0xc0d9eb,fillPower:1.35},
+  {sky:0xd9e4ec,ground:0x62625b,ambient:1.46,key:0xffeacb,keyPower:3.0,keyPos:[-3.8,8.5,3.9],fill:0xb6d5eb,fillPower:1.20},
+  {sky:0xd5e9f6,ground:0x676b66,ambient:1.72,key:0xf5f9ff,keyPower:2.9,keyPos:[2.2,9.4,-3.6],fill:0xb1cfe5,fillPower:1.30}
+ ][lampLevel];
+ scene.add(new THREE.HemisphereLight(rig.sky,rig.ground,rig.ambient));
+ const key=new THREE.DirectionalLight(rig.key,rig.keyPower);
+ key.position.set(...rig.keyPos);key.castShadow=true;
  const shadowSize=mobile?1024:2048;
  key.shadow.mapSize.set(shadowSize,shadowSize);
  Object.assign(key.shadow.camera,{left:-8,right:8,top:8,bottom:-8,near:.5,far:25});
  key.shadow.normalBias=.025;key.shadow.bias=-.00015;key.shadow.radius=3;
  scene.add(key);
- const fill=new THREE.DirectionalLight(0xa6cde2,1.30);fill.position.set(-5,5,-4);scene.add(fill);
- const lampLevel=Math.min(3,upgrades.lamps||0);
- for(let i=0;i<2+lampLevel;i++){
-  const light=new THREE.PointLight(0xffe0b0,28+lampLevel*6,12,2);
-  light.position.set(i%2?-3.4:3.4,4.9,i<2?0:(i%2?-4.6:4.6));scene.add(light)
+ const fill=new THREE.DirectionalLight(rig.fill,rig.fillPower);fill.position.set(-5,5,-4);scene.add(fill);
+ for(const [x,y,z,color,power] of lampPoints){
+  const light=new THREE.PointLight(color,power,12,2);
+  light.position.set(x,y,z);scene.add(light);
+ }
+ // One spotlight per track bank on mobile (six maximum); visual paired heads remain.
+ for(let i=0;i<spotPoints.length;i+=mobile?2:1){
+  const [x,y,z,tx,ty,tz,color,power,angle]=spotPoints[i];
+  const light=new THREE.SpotLight(color,power*(mobile?2:1),13,angle,.45,2);
+  light.position.set(x,y,z);light.target.position.set(tx,ty,tz);scene.add(light,light.target);
+ }
+ if(lampLevel===3){
+  for(const z of [-2.4,2.4]){
+   const light=new THREE.PointLight(0xb7e6ff,2.8,3,2);
+   light.position.set(0,.35,z);scene.add(light);
+  }
  }
  let model=null,loadAbort=new AbortController();
  function freeModel(obj){
