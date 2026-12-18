@@ -595,8 +595,12 @@ function restoreOriginalPanels(){
  if(elFarm)elFarm.hidden=true;
  if(elGarage)elGarage.hidden=true;
 }
+let currentHangar3D=null;
+let hangar3DRequest=0;
+function disposeHangar3D(){hangar3DRequest++;if(currentHangar3D){currentHangar3D.dispose();currentHangar3D=null}}
 function closeInterior(){
  if(!interiorActive)return;
+ disposeHangar3D();
  interiorActive=false;restoreOriginalPanels();
  overlay.querySelector('#tf2Interior').hidden=true;
  overlay.querySelector('#tf2InteriorContent').replaceChildren();
@@ -863,8 +867,30 @@ function initializeHangarInterior(panel){
  const message=document.createElement('p');message.className='tf2HangarFeedback';message.setAttribute('role','status');
  aside.append(desc,message);
  function refreshScene(stage=null){
+  disposeHangar3D();
   const s=getHangarState();const decor=Object.fromEntries((s.decor||[]).map(d=>[d.id,d.level]));
-  room.innerHTML=hangarSceneMarkup(stage===null?s.stage:stage,decor);
+  const shown=stage===null?s.stage:stage;
+  room.classList.remove('tf2Hangar3DReady');
+  room.innerHTML=hangarSceneMarkup(shown,decor);
+  if(shown!==0)return; // Only the MS-1 has a real 3D model so far.
+  const sceneHost=document.createElement('div');sceneHost.className='tf2Hangar3DViewport';
+  sceneHost.setAttribute('aria-label','3D танк МС-1. Перемещай пальцем для вращения, своди два пальца для масштаба.');
+  room.querySelector('.tf2HangarRoom').appendChild(sceneHost);
+  const requestId=++hangar3DRequest;
+  import('/tf2/hangar3d.js?v=20261218-ms1-real3d1')
+   .then(module=>module.mountHangar3D(sceneHost,{decor}))
+   .then(controller=>{
+    if(requestId!==hangar3DRequest||!sceneHost.isConnected){controller.dispose();return}
+    currentHangar3D=controller;
+    room.classList.add('tf2Hangar3DReady')
+   })
+   .catch(err=>{
+    console.warn('TankFarm 3D unavailable; showing SVG tank instead',err);
+    if(requestId===hangar3DRequest){
+     sceneHost.remove();
+     room.classList.remove('tf2Hangar3DReady');
+    }
+   });
  }
  function refreshUpgrades(){
   const s=getHangarState(),area=panels.get('upgrades');area.replaceChildren();
@@ -1031,7 +1057,7 @@ function onPointerEnd(e){
 }
 function onWheel(e){e.preventDefault();zoom(e.deltaY<0?1.12:.89)}
 function setup(){
- const style=document.createElement('link');style.rel='stylesheet';style.href='/tf2/tf2.css?v=20261216-cupid-hangar2';document.head.append(style);
+ const style=document.createElement('link');style.rel='stylesheet';style.href='/tf2/tf2.css?v=20261218-hangar-real3d1';document.head.append(style);
  const map=document.getElementById('estateMap');
  if(!map)return;
  const header=document.querySelector('#world .row')||map.parentElement;
