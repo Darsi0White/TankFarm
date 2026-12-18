@@ -41,7 +41,11 @@ css.textContent=[
 '.tfLoveMedal{padding:12px;border:1px solid #e584aa;background:#f8ccdd;border-radius:10px;font-size:23px}',
 '.tfLoveHazard{position:absolute;z-index:4;display:grid;place-items:center;padding:0!important;border:2px solid #9c526f!important;border-radius:8px;background:repeating-linear-gradient(45deg,#c36585,#c36585 9px,#f3b4cd 9px,#f3b4cd 18px)!important;color:#fff!important;font-size:23px;box-shadow:0 2px 6px #8e365b66;cursor:crosshair;touch-action:manipulation}',
 '.tfLoveHazard:focus-visible{outline:3px solid #82244c}',
-'.tfLoveArena .tfLoveTarget{color:#e74b8f!important}'
+'.tfLoveArena .tfLoveTarget{color:#e74b8f!important;text-shadow:0 3px 4px #71374d66,0 0 11px #fff0ef;filter:drop-shadow(0 3px 3px #88436588)}',
+'.tfLoveArena{background:radial-gradient(ellipse at 50% 12%,#fff5ed 0%,#f2d5dc 40%,#c9a4b7 100%);box-shadow:inset 0 0 42px #8c4a6b55,0 4px 16px #874a592b;border:4px solid #d8a2ac;isolation:isolate}',
+'.tfLoveArena::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 12% 18%,#fff9 0 3px,transparent 4px),radial-gradient(circle at 70% 72%,#fff9 0 2px,transparent 3px),linear-gradient(transparent 65%,#90a58b60 65%,#7d978988);background-size:50px 50px,72px 72px,100% 100%}',
+'.tfLovePanel{background:linear-gradient(150deg,#fff1f4,#f2d5e0);box-shadow:0 8px 26px #77384d33;border-color:#d6a5af}',
+'.tfLoveHazard{background:repeating-linear-gradient(45deg,#79516d,#79516d 9px,#ba829a 9px,#ba829a 18px)!important;border-color:#efc4b8!important}'
 ].join('\n');
 // Developer date controls are now exposed to the unified staging developer panel.
 const eventStatus=()=>({now:now(),mode:season(),simulated:offset!==null,
@@ -55,7 +59,23 @@ if(stagingDev)window.tankFarmSeasonalDev={
   if(!Number.isFinite(t))return false;
   offset=t-Date.now();refresh(true);return true;
  },
- resetDate(){offset=null;refresh(true)}
+ resetDate(){offset=null;refresh(true)},
+ cupidStatus(){
+  const s=state();
+  return {active:season()==='love',level:Math.max(1,Math.min(50,Math.floor(Number(s.level)||1))),medal:!!s.medal};
+ },
+ skipCupidLevel(){
+  if(!stagingDev||season()!=='love')return false; // Sandbox check is performed by the developer panel's ensureActive().
+  const s=state();
+  if(s.medal)return false;
+  const current=Math.max(1,Math.min(50,Math.floor(Number(s.level)||1)));
+  stop();
+  if(current===50){s.level=51;s.medal=true;s.awardedAt=now()}
+  else s.level=current+1;
+  save();
+  if(farmPage==='День всех влюблённых')renderFarm();
+  return true;
+ }
 };
 function stop(){if(timer)clearInterval(timer);timer=null;playing=false}
 function cleanup(){document.body.classList.remove('tfValentine');id('tfHearts')?.remove();id('tfCupid')?.remove();id('tfLoveGround')?.remove()}
@@ -77,7 +97,7 @@ function format(ms){let n=Math.max(0,Math.floor(ms/1000)),d=Math.floor(n/86400),
 function lovePage(root){
  const s=state(),p=elem('div',root,undefined,'tfLovePanel');
  elem('h2',p,'💘 День всех влюблённых');
- const back=elem('button',p,'← На карту');back.onclick=()=>{stop();farmPage='Поле';showWorld()};
+ const back=elem('button',p,'← На карту');back.onclick=()=>{stop();farmPage='Поле';if(window.tankFarm2Beta?.isOpen?.()){window.tankFarm2Beta.backToMap();return}showWorld()};window.TF2MountZoneOverview?.(p,'love');
  elem('p',p,'14 февраля '+eventYear()+' года, с 00:01 до 23:59 включительно (UTC+4)');
  if(s.medal){elem('p',p,'💗 День всех влюблённых — медаль получена! +1 процентный пункт удачи в колодце.','tfLoveMedal');return}
  if(season()!=='love'){elem('p',p,'Ивент завершён. Оформление снова зелёное.');return}
@@ -217,6 +237,14 @@ function lovePage(root){
  }
  button.onclick=begin;
 }
+// The same Valentine event is available in the second-generation estate.
+window.TF2SeasonalBridge={
+ active:()=>season()==='love',
+ mode:()=>season(),
+ eventYear,
+ level:()=>state().level,
+ leave(){stop()},open(){farmPage='День всех влюблённых';renderFarm()}
+};
 const oldRender=renderFarm;renderFarm=function(){if(farmPage==='День всех влюблённых'){const root=id('farm');root.replaceChildren();lovePage(root);return}oldRender()};
 const oldWorld=showWorld;showWorld=function(){stop();oldWorld();refresh(true)};
 const oldSwitch=switchEstateMap;switchEstateMap=function(side){oldSwitch(side);refresh(true)};
@@ -225,6 +253,7 @@ function refresh(force){
  // Preview status is displayed inside the developer panel, not as a floating window.
  if(force||mode!==s+':'+eventYear()){mode=s+':'+eventYear();if(s==='love'){document.body.classList.add('tfValentine');hearts();cupid()}else cleanup();window.tankFarmRefreshHoliday?.();if(farmPage==='День всех влюблённых'){stop();renderFarm()}}
  if(s==='love'){document.body.classList.add('tfValentine');cupid()}
+ window.tankFarm2Beta?.refresh?.();
 }
 refresh(true);setInterval(()=>refresh(false),1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh(true)});
 })();

@@ -1,3 +1,73 @@
+
+/* PWA icons: small indexed-color PNGs rendered on-demand.
+ * No binaries or external CDN are required; all icons stay same-origin. */
+function tankFarmIconPng(size){
+ if(size!==192&&size!==512)throw Error('Unsupported icon size');
+ const rowBytes=1+Math.ceil(size/2),raw=new Uint8Array(rowBytes*size);
+ function pixel(x,y){
+  const u=(x+.5)/size,v=(y+.5)/size;
+  const inside=(a,b,c,d)=>u>=a&&u<=c&&v>=b&&v<=d;
+  const ellipse=(cx,cy,rx,ry)=>((u-cx)/rx)**2+((v-cy)/ry)**2<=1;
+  const poly=points=>{let b=false;for(let i=0,j=points.length-1;i<points.length;j=i++){const [xi,yi]=points[i],[xj,yj]=points[j];if((yi>v)!==(yj>v)&&u<(xj-xi)*(v-yi)/(yj-yi)+xi)b=!b}return b};
+  // Sky, hills and perspective rows, instead of a gold silhouette on flat green.
+  let color=v<.57?1:5;
+  if(v<.30)color=2;
+  if(v>.43+.068*Math.sin(u*9)&&v<.63)color=3;
+  if(v>.56+.028*Math.sin(u*12))color=4;
+  if(v>=.67){color=5;const row=Math.abs((u-.5)/(v-.42)*3.1-Math.round((u-.5)/(v-.42)*3.1));if(row<.10)color=6;if(row>.37)color=14}
+  // A tiny armoured shoot emerges from the earth: half-buried tracks, hull and turret.
+  if(ellipse(.49,.715,.36,.076))color=11;
+  if(poly([[.16,.60],[.78,.60],[.84,.65],[.77,.74],[.20,.74],[.13,.68]]))color=9;
+  for(const cx of [.25,.38,.51,.64,.75])if(ellipse(cx,.68,.054,.047))color=10;
+  if(poly([[.16,.53],[.22,.47],[.72,.47],[.82,.54],[.77,.64],[.18,.64]]))color=7;
+  if(poly([[.22,.47],[.72,.47],[.76,.50],[.24,.52]]))color=8;
+  if(poly([[.33,.47],[.35,.35],[.42,.30],[.61,.30],[.67,.35],[.68,.47]]))color=7;
+  if(poly([[.35,.35],[.42,.30],[.61,.30],[.65,.34],[.39,.38]]))color=8;
+  if(inside(.59,.365,.90,.416))color=9;
+  if(inside(.62,.372,.89,.400))color=8;
+  if(inside(.87,.355,.92,.422))color=7;
+  if(inside(.43,.279,.55,.31))color=7;
+  if(inside(.26,.555,.65,.581))color=8;
+  // Soil mound partially covers the running gear; young leaves grow around the emerging tank.
+  if(poly([[.11,.75],[.23,.70],[.36,.74],[.50,.70],[.65,.73],[.78,.70],[.91,.76],[.91,.81],[.11,.81]]))color=14;
+  if(poly([[.12,.79],[.23,.76],[.38,.79],[.50,.74],[.65,.78],[.79,.76],[.91,.81],[.91,.84],[.12,.84]]))color=5;
+  if(poly([[.20,.77],[.18,.58],[.22,.58],[.25,.78]])||poly([[.75,.79],[.80,.60],[.84,.59],[.79,.81]]))color=13;
+  if(poly([[.21,.67],[.11,.63],[.075,.52],[.18,.55],[.23,.61]]))color=12;
+  if(poly([[.21,.64],[.25,.52],[.33,.49],[.30,.59],[.24,.67]]))color=13;
+  if(poly([[.80,.70],[.71,.66],[.69,.55],[.77,.60],[.81,.65]]))color=13;
+  if(poly([[.81,.67],[.86,.55],[.94,.52],[.91,.62],[.83,.71]]))color=12;
+  // A few light soil seeds and the narrow dark border keep the design legible at 16 px.
+  if(ellipse(.40,.86,.025,.014)||ellipse(.59,.89,.026,.014)||ellipse(.28,.92,.025,.014))color=15;
+  if(u<.025||u>.975||v<.025||v>.975)color=0;
+  return color
+ }
+ for(let y=0;y<size;y++){
+  const start=y*rowBytes;raw[start]=0;
+  for(let x=0;x<size;x++){
+   const off=start+1+(x>>1),shift=x%2?0:4;
+   raw[off]|=pixel(x,y)<<shift
+  }
+ }
+ const adler=arr=>{let s1=1,s2=0;for(let i=0;i<arr.length;i++){s1=(s1+arr[i])%65521;s2=(s2+s1)%65521}return (s2*65536+s1)>>>0};
+ const u32=n=>[(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255];
+ const z=[0x78,0x01];for(let p=0;p<raw.length;){
+  const len=Math.min(65535,raw.length-p),end=p+len===raw.length;
+  z.push(end?1:0,len&255,(len>>>8)&255,(~len)&255,((~len)>>>8)&255);
+  for(let i=p;i<p+len;i++)z.push(raw[i]);
+  p+=len
+ }
+ z.push(...u32(adler(raw)));
+ const crc32=arr=>{let c=0xffffffff;for(let i=0;i<arr.length;i++){c^=arr[i];for(let j=0;j<8;j++)c=c&1?(c>>>1)^0xedb88320:c>>>1}return (c^0xffffffff)>>>0};
+ const chunk=(type,data)=>{
+  const t=[...type].map(ch=>ch.charCodeAt(0)),body=[...t,...data];
+  return [...u32(data.length),...body,...u32(crc32(body))]
+ };
+ const ihdr=[...u32(size),...u32(size),4,3,0,0,0];
+ const palette=[0x20,0x34,0x31, 0x9c,0xd2,0xd3, 0xc3,0xe2,0xd9, 0x79,0xa5,0x68, 0x78,0x9d,0x49, 0x8c,0x58,0x35, 0x59,0x38,0x2a, 0x96,0x9b,0x58, 0xc8,0xc4,0x86, 0x2c,0x37,0x2e, 0x73,0x78,0x65, 0x51,0x3e,0x29, 0x9d,0xd6,0x61, 0x4e,0x87,0x37, 0xb7,0x80,0x4b, 0xe9,0xc4,0x80];
+ const out=new Uint8Array([137,80,78,71,13,10,26,10,...chunk('IHDR',ihdr),...chunk('PLTE',palette),...chunk('IDAT',z),...chunk('IEND',[])]);
+ return out
+}
+
 const enc=new TextEncoder();
 const json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...headers}});
 function fail(code,message){return Object.assign(new Error(message),{code})}
@@ -132,8 +202,17 @@ async function serveGame(req,env){
 const me=await requireUser(req,env),save=await get(env.DB,'SELECT game,revision FROM saves WHERE user_id=?',me.id),identity=await get(env.DB,'SELECT tank_nickname FROM users WHERE id=?',me.id);if(!save)throw fail(404,'Сохранение отсутствует');
 const u=new URL(req.url);u.pathname='/legacy.html';const asset=await env.ASSETS.fetch(new Request(u.toString()));if(!asset.ok)throw fail(500,'Игровой файл не найден');
 let html=await asset.text(),serialized=JSON.stringify({game:JSON.parse(save.game),revision:save.revision,userId:me.id,tankNickname:identity?.tank_nickname||null}).replace(/</g,'\\u003c');
-const inject='<script>window.__TANKFARM_ONLINE__='+serialized+';'+"(function(){try{\nconst uid=window.__TANKFARM_ONLINE__.userId;\nconst ownerKey='tankfarm-cloud-owner',priorOwner=localStorage.getItem(ownerKey);\nconst raw=localStorage.getItem('tankfarm-v1');\nif(raw&&(!priorOwner||priorOwner===uid)){\n const old=JSON.parse(raw),incoming=window.__TANKFARM_ONLINE__.game.data;\n if(Array.isArray(old)&&Array.isArray(incoming)){\n  const allIds=new Set(incoming.flatMap(t=>(t.replayIds&&t.replayIds[1])||[]));\n  const missing=old.reduce((n,t)=>n+((t.replayIds&&t.replayIds[1])||[]).filter(id=>!allIds.has(id)).length,0);\n  const oldCount=old.reduce((n,t)=>n+(t.modes&&t.modes[1]||[]).length,0);\n  const cloudCount=incoming.reduce((n,t)=>n+(t.modes&&t.modes[1]||[]).length,0);\n  if(missing>0||(oldCount>cloudCount&&missing===0)){\n   const key='tankfarm-replay-recovery-'+uid;\n   const earlier=localStorage.getItem(key);\n   const earlierCount=earlier?JSON.parse(earlier).data.reduce((n,t)=>n+(t.modes&&t.modes[1]||[]).length,0):0;\n   if(!earlier||oldCount>earlierCount)localStorage.setItem(key,JSON.stringify({data:old,farm:JSON.parse(localStorage.getItem('tankfarm-farm')||'{}'),savedAt:new Date().toISOString(),missingAtStartup:missing,previousOwnerKnown:!!priorOwner}));\n   window.__TANKFARM_RECOVERY_ALERT__=true;\n  }\n }\n}\nlocalStorage.setItem(ownerKey,uid);\n}catch(e){window.__TANKFARM_RECOVERY_ERROR__=String(e)}})();"+';localStorage.setItem("tankfarm-v1",JSON.stringify(window.__TANKFARM_ONLINE__.game.data));localStorage.setItem("tankfarm-farm",JSON.stringify(window.__TANKFARM_ONLINE__.game.farm));</script><script defer src="/game-bridge.js"></script><script defer src="/game-ui.js"></script><script defer src="/social-ui.js"></script><script defer src="/newyear2027.js?v=20261212-ornament-level-fix-main"></script><script defer src="/seasonal-events.js?v=20261211-yearly-valentine2"></script>';
+const inject='<script>window.__TANKFARM_ONLINE__='+serialized+';'+"(function(){try{\nconst uid=window.__TANKFARM_ONLINE__.userId;\nconst ownerKey='tankfarm-cloud-owner',priorOwner=localStorage.getItem(ownerKey);\nconst raw=localStorage.getItem('tankfarm-v1');\nif(raw&&(!priorOwner||priorOwner===uid)){\n const old=JSON.parse(raw),incoming=window.__TANKFARM_ONLINE__.game.data;\n if(Array.isArray(old)&&Array.isArray(incoming)){\n  const allIds=new Set(incoming.flatMap(t=>(t.replayIds&&t.replayIds[1])||[]));\n  const missing=old.reduce((n,t)=>n+((t.replayIds&&t.replayIds[1])||[]).filter(id=>!allIds.has(id)).length,0);\n  const oldCount=old.reduce((n,t)=>n+(t.modes&&t.modes[1]||[]).length,0);\n  const cloudCount=incoming.reduce((n,t)=>n+(t.modes&&t.modes[1]||[]).length,0);\n  if(missing>0||(oldCount>cloudCount&&missing===0)){\n   const key='tankfarm-replay-recovery-'+uid;\n   const earlier=localStorage.getItem(key);\n   const earlierCount=earlier?JSON.parse(earlier).data.reduce((n,t)=>n+(t.modes&&t.modes[1]||[]).length,0):0;\n   if(!earlier||oldCount>earlierCount)localStorage.setItem(key,JSON.stringify({data:old,farm:JSON.parse(localStorage.getItem('tankfarm-farm')||'{}'),savedAt:new Date().toISOString(),missingAtStartup:missing,previousOwnerKnown:!!priorOwner}));\n   window.__TANKFARM_RECOVERY_ALERT__=true;\n  }\n }\n}\nlocalStorage.setItem(ownerKey,uid);\n}catch(e){window.__TANKFARM_RECOVERY_ERROR__=String(e)}})();"+';localStorage.setItem("tankfarm-v1",JSON.stringify(window.__TANKFARM_ONLINE__.game.data));localStorage.setItem("tankfarm-farm",JSON.stringify(window.__TANKFARM_ONLINE__.game.farm));</script><script defer src="/game-bridge.js"></script><script defer src="/game-ui.js"></script><script defer src="/social-ui.js"></script><script defer src="/newyear2027.js?v=20261218-release20"></script><script defer src="/seasonal-events.js?v=20261218-release20"></script><script defer src="/tf2/tf2.js?v=20261218-release20"></script><script defer src="/pwa-install.js?v=20261218-a"></script>';
+html=html.replace('<meta name="viewport" content="width=device-width,initial-scale=1">','<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#172820"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/pwa/icon-192.png?v=field3" sizes="192x192" type="image/png">');
 html=html.replace('<script>',inject+'<script>').replace('function save(){','function save(){if(!devSnapshot&&window.queueTankFarmCloudSave)window.queueTankFarmCloudSave();');
+if(new URL(req.url).pathname==='/game'){
+ html=html.replace('<html lang="ru">','<html lang="ru" data-tf2-entry>').replace('<title>Tank Farm</title>','<title>TankFarm 2.0</title><style>html[data-tf2-entry] body>main,html[data-tf2-entry] body>#estateHUD{display:none!important}</style>');
+ html=html.replace('<div id="estateHUD">','<div id="tf2Startup" style="position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:24px;background:#172820;color:#f1ddab;z-index:90"><h2>TankFarm 2.0</h2><p>Загрузка усадьбы…</p><button onclick="location.reload()">Обновить страницу</button><noscript>Для игры необходимо включить JavaScript.</noscript></div><div id="estateHUD">');
+}else{
+ html=html.replace('<script defer src="/tf2/tf2.js?v=20261218-release20"></script>','');
+}
+
+
 
 if(new URL(req.url).pathname==='/widget'){
  // A real narrow layout, rather than a scaled-down desktop page.
@@ -215,6 +294,12 @@ return new Response(html,{headers:{'content-type':'text/html; charset=utf-8','ca
 export default {async fetch(req,env){try{
 const url=new URL(req.url),origin=req.headers.get('origin');
 if(origin&&new URL(origin).origin!==url.origin)throw fail(403,'Недопустимый источник');
+if(req.method==='GET'&&/^\/pwa\/icon-(192|512)\.png$/.test(url.pathname)){
+ const size=Number(url.pathname.match(/(192|512)/)[1]);
+ return new Response(tankFarmIconPng(size),{headers:{'content-type':'image/png','cache-control':'public, max-age=86400','x-content-type-options':'nosniff'}})
+}
+if(url.pathname==='/legacy.html')return Response.redirect(url.origin+'/',302);
+if(['/staging-dev.js','/railway.js','/railway-3d.js'].includes(url.pathname))return new Response('Not found',{status:404});
 if(url.pathname.startsWith('/api/'))return await api(req,env,url);
 if(url.pathname==='/game')return await serveGame(req,env);
 if(url.pathname==='/widget'){try{return await serveGame(req,env)}catch(e){if(e.code===401)return Response.redirect(url.origin+'/',302);throw e}}

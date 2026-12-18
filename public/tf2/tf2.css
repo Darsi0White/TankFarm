@@ -1,0 +1,356 @@
+
+#tf2Launch{margin-left:8px;background:linear-gradient(135deg,#3b7863,#235541)!important;border:1px solid #a9d8b5!important;color:#fff!important;font-weight:700;box-shadow:0 0 0 1px #143b2c,0 5px 16px #0e201880}
+#tf2Overlay{position:fixed;inset:0;z-index:1000000;background:#111e21;color:#f8f2de;display:flex;flex-direction:column;font-family:system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}
+#tf2Overlay[hidden]{display:none}
+#tf2Overlay *{box-sizing:border-box}
+#tf2Top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:9px 15px;z-index:2;background:#182b28;box-shadow:0 3px 14px #0006;border-bottom:1px solid #6c8c75}
+#tf2Brand{font-weight:900;font-size:19px;letter-spacing:.4px;white-space:nowrap;color:#e8c982}
+#tf2Top .tf2Chip{background:#2b4338;border:1px solid #54725e;border-radius:20px;padding:5px 10px;font-size:13px;font-variant-numeric:tabular-nums}
+#tf2Top .tf2Beta{font-size:10px;background:#d9a642;color:#262317;font-weight:900;padding:3px 5px;border-radius:4px;vertical-align:middle}
+#tf2Overlay button{font:600 14px system-ui;color:#f9f2d6;padding:8px 13px;border:1px solid #72977d;border-radius:9px;background:#305643;min-height:36px;cursor:pointer}
+#tf2Overlay button:hover{background:#46745a}
+#tf2Close{background:#70443f!important;border-color:#bc7e70!important}
+#tf2Controls{margin-left:auto;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#tf2Scene{position:relative;flex:1;min-height:100px;overflow:hidden;background:radial-gradient(ellipse at 60% 25%,#d1eac5 0,#a4cfb3 42%,#688e7c 100%);touch-action:none;cursor:grab}
+#tf2Scene.dragging{cursor:grabbing}
+#tf2Canvas{width:100%;height:100%;display:block}
+#tf2Help{pointer-events:none;position:absolute;bottom:15px;left:15px;background:#142b29d9;color:#f3ebd5;border:1px solid #88a18b;border-radius:10px;padding:10px 13px;font-size:12px;max-width:min(390px,calc(100vw - 30px));line-height:1.55}
+#tf2Flag{pointer-events:none;position:absolute;right:15px;top:15px;background:#213e34e8;border:1px solid #b5c89c;color:#f2e8c7;border-radius:12px;padding:10px 14px;font-size:12px;box-shadow:0 4px 16px #0004}
+#tf2Flag strong{display:block;color:#ffdd91;font-size:14px}
+#tf2Bottom{background:#172a27;border-top:1px solid #65816e;padding:9px 14px;display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;font-size:12px;color:#c3d6c1}
+#tf2Error{position:absolute;top:72px;left:50%;transform:translateX(-50%);background:#632d2d;color:white;padding:10px;border-radius:9px;display:none}
+@media(max-width:670px){#tf2Top{padding:7px;gap:6px}#tf2Brand{font-size:15px}#tf2Top .tf2Chip{font-size:11px;padding:4px 6px}#tf2Controls{width:100%;justify-content:center;margin-left:0}#tf2Overlay button{font-size:12px;padding:6px 9px;min-height:32px}#tf2Flag{top:9px;right:7px;padding:7px 8px}#tf2Help{bottom:8px;left:8px;padding:7px 9px}#tf2Bottom{font-size:11px;padding:7px 9px}}
+
+#tf2Info{position:absolute;bottom:15px;right:15px;display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid #b6b18a;background:#203d34ed;border-radius:11px;box-shadow:0 6px 23px #122a2a99;max-width:min(400px,calc(100vw - 20px));z-index:4}
+#tf2Selected{font-size:13px;font-weight:700;color:#fce5a4;max-width:170px;min-width:100px}
+#tf2Enter{white-space:nowrap;background:#8b6839!important;border-color:#e3ba69!important}
+#tf2Enter:disabled{opacity:.55;cursor:not-allowed}
+#tf2Angle{display:block;color:#fceab4}
+@media(max-width:670px){#tf2Info{right:7px;bottom:105px;padding:7px;gap:6px;max-width:calc(100vw - 14px)}#tf2Selected{font-size:11px;min-width:70px}#tf2Enter{font-size:11px;padding:5px}}
+
+/* Mobile-friendly touch camera control overlay */
+#tf2TouchModes{position:absolute;top:12px;left:12px;display:flex;gap:7px;z-index:5;padding:6px;border-radius:12px;background:#1a3b33e8;border:1px solid #87a78c;box-shadow:0 6px 22px #12281c7a}
+#tf2TouchModes button{min-width:92px;min-height:44px;font-size:13px;font-weight:800;border:1px solid #739a79}
+#tf2TouchModes button.active{background:#d9b76e!important;color:#21382c!important;border-color:#ffe1a3!important;box-shadow:inset 0 1px 3px #8e682d77}
+#tf2Scene{touch-action:none;overscroll-behavior:contain}
+#tf2Canvas{pointer-events:none}
+#tf2Help{bottom:12px;max-width:330px}
+@media(max-width:670px){
+ #tf2TouchModes{left:7px;top:7px;padding:4px;gap:4px}
+ #tf2TouchModes button{min-width:83px;min-height:43px;padding:6px!important}
+ #tf2Help{font-size:11px;max-width:min(280px,calc(100vw - 20px));bottom:7px;line-height:1.35}
+ #tf2Info{bottom:86px}
+}
+
+/* TF2: the heading/degree flag has been retired */
+#tf2Flag{display:none!important}
+
+/* Seamless 2.0 interiors: reuse original farm panels, without leaving the 2.0 screen. */
+#tf2Interior[hidden],#tf2Scene[hidden]{display:none!important}
+#tf2Interior{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(180deg,#233a32,#13231e);color:#eaf1de}
+#tf2InteriorBar{display:flex;align-items:center;gap:14px;flex-shrink:0;padding:10px 14px;border-bottom:1px solid #718a72;background:#1a3028;z-index:2}
+#tf2InteriorBar strong{font-size:16px;color:#ffe4a0}
+#tf2BackToMap{background:#356e53!important;border:1px solid #a6c38c!important}
+#tf2InteriorContent{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px clamp(8px,2.4vw,25px)}
+#tf2InteriorContent #farm,#tf2InteriorContent #garage{display:block!important;max-width:1100px;margin:0 auto}
+#tf2InteriorContent #farm[hidden],#tf2InteriorContent #garage[hidden]{display:none!important}
+#tf2InteriorContent section{max-width:100%;margin-bottom:14px}
+#tf2InteriorContent table{display:block;max-width:100%;overflow-x:auto}
+#tf2InteriorContent .row{flex-wrap:wrap}
+@media(max-width:670px){#tf2InteriorBar{padding:7px;gap:9px}#tf2InteriorContent{padding:8px}#tf2InteriorBar strong{font-size:13px}}
+
+/* TF2 growing estate and shared top bar */
+#tf2Top{gap:9px}
+#tf2Community{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#tf2Community button{background:#304937;border:1px solid #6c8c62;white-space:nowrap;min-height:37px}
+#tf2ProfileButton{background:linear-gradient(120deg,#5d5430,#3b6242)!important;border-color:#c5b575!important;color:#ffe9aa!important;font-weight:800!important;white-space:nowrap}
+#tf2ProfileButton:hover{background:#6b6b3f!important}
+#tf2Top .tf2HiddenXP{display:none}
+#tf2Profile[hidden]{display:none!important}
+#tf2Profile{position:absolute;inset:0;z-index:15;display:flex;align-items:center;justify-content:center;padding:12px;background:#07170fc7}
+#tf2ProfileCard{width:min(520px,100%);max-height:85dvh;overflow:auto;background:linear-gradient(160deg,#2c4635,#16291f);border:1px solid #9fa47e;color:#f8efd5;border-radius:14px;box-shadow:0 14px 50px #000b}
+.tf2ProfileHeading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:#354f3e;border-bottom:1px solid #718268}
+#tf2ProfileBody{padding:14px 18px;font-size:14px}
+#tf2ProfileBody h3{margin:0 0 12px;color:#ffe2a5}
+#tf2ProfileBody h4{margin:18px 0 8px}
+#tf2ProfileBody progress{width:100%;height:13px;accent-color:#e8c169}
+#tf2ProfileBody small{display:block;color:#cad9b9;padding-top:5px}
+@media(max-width:850px){
+ #tf2Top{padding:7px;column-gap:6px;row-gap:7px}
+ #tf2Brand{font-size:15px}
+ #tf2Community{order:3;flex:1 0 100%;justify-content:center}
+ #tf2Community button{flex:1;font-size:12px;min-width:76px;padding:7px 5px}
+ #tf2Controls{order:4;flex:1 0 100%;justify-content:center}
+ #tf2Controls button{flex:1;padding:6px 6px}
+ #tf2ProfileButton{font-size:12px;flex:1}
+}
+@media(max-width:410px){
+ #tf2Community button{font-size:11px;min-width:65px}
+ #tf2Top .tf2Chip{font-size:10px}
+ #tf2Top{gap:5px}
+}
+
+/* Winter events are visible in TF2, without changing the saved farm state. */
+#tf2Scene.tf2WinterScene{background:radial-gradient(ellipse at 60% 24%,#f6fcff 0,#daeff5 48%,#a1c9d6 100%)}
+#tf2Winter{background:#386b70!important;border-color:#96d4d8!important;color:#eefcff!important}
+#tf2Winter[hidden]{display:none!important}
+
+/* TF2 hangar interior — keep the tank visible and battles expandable on the right */
+.tf2HangarLayout{display:grid;grid-template-columns:minmax(0,1fr) 118px;gap:12px;min-height:min(65vh,610px);width:100%;transition:grid-template-columns .25s ease}
+.tf2HangarLayout.tf2HangarBattlesOpen{grid-template-columns:minmax(0,.95fr) minmax(340px,1.05fr)}
+.tf2HangarVisual{min-width:0;min-height:320px;position:relative;overflow:hidden;border:1px solid #536c60;border-radius:16px;background:#1a2925}
+.tf2HangarRoom{position:relative;width:100%;height:100%;min-height:370px;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 80%,#56685c 0,#263930 58%,#0d1919 100%)}
+.tf2HangarSteel{position:absolute;inset:0;background:repeating-linear-gradient(86deg,transparent 0 42px,#c3d3cc15 44px,#0b171722 47px,transparent 50px 94px);opacity:.85}
+.tf2HangarLamps{position:absolute;inset:1% 0 auto;z-index:2;display:flex;justify-content:space-around;pointer-events:none}
+.tf2HangarLamps i{display:block;width:45px;height:7px;border-radius:9px;background:#f8eabd;box-shadow:0 0 23px 10px #e6e9bb80,0 0 90px 45px #edf5b61a}
+.tf2HangarBackWall{position:absolute;inset:0 0 28%;background:linear-gradient(90deg,#0d1918aa 0%,transparent 20%,transparent 80%,#0d1918aa 100%);border-bottom:5px solid #75867a77}
+.tf2HangarSign{position:absolute;top:17%;left:50%;transform:translateX(-50%);white-space:nowrap;letter-spacing:1px;color:#b8c5b5;font-weight:800;font-size:clamp(11px,1.6vw,19px);text-shadow:0 2px 6px #000b}
+.tf2HangarFloor{position:absolute;inset:70% 0 0;background:linear-gradient(180deg,#526258,#333e36);transform-origin:top;transform:perspective(360px) rotateX(22deg);background-image:repeating-linear-gradient(0deg,#c1cdc21c 0 2px,transparent 2px 60px),repeating-linear-gradient(90deg,#c1cdc21c 0 2px,transparent 2px 75px)}
+.tf2HangarTank{position:absolute;z-index:3;left:2%;bottom:8%;width:96%;height:76%;display:flex;align-items:end;justify-content:center;filter:drop-shadow(0 12px 12px #070d0dbb)}
+.tf2HangarTank svg{display:block;max-height:100%;max-width:100%;width:100%;height:auto;object-fit:contain;animation:tf2TankIdle 5s ease-in-out infinite}
+@keyframes tf2TankIdle{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+.tf2HangarFloorCaption{position:absolute;z-index:4;bottom:13px;left:14px;font-size:12px;font-weight:700;color:#e3ddbd;background:#152a24b9;padding:7px 11px;border:1px solid #92a48e;border-radius:8px}
+.tf2HangarAside{min-width:0;display:flex;align-items:stretch;flex-direction:column;gap:9px}
+#tf2Overlay .tf2HangarBattlesToggle{background:linear-gradient(120deg,#a17b3d,#705021);border:1px solid #f1cf82;color:#ffefb8;font-size:16px;padding:13px 10px;min-height:56px;width:100%;font-weight:900}
+.tf2HangarHint{font-size:12px;line-height:1.55;padding:9px;color:#b8c8b3;border:1px solid #485d4d;border-radius:9px;margin:0}
+.tf2HangarBattlePanel[hidden]{display:none!important}
+.tf2HangarBattlePanel{flex:1;overflow:auto;max-height:calc(100dvh - 220px);padding:10px;border:1px solid #789477;border-radius:12px;background:#172820}
+.tf2HangarBattlePanel #garage{display:block!important;max-width:none!important;margin:0!important}
+.tf2HangarBattlePanel #garage section{padding:9px;margin-bottom:12px}
+.tf2HangarBattlePanel #garage .row{display:flex;gap:6px;flex-wrap:wrap}
+.tf2HangarBattlePanel #garage input,.tf2HangarBattlePanel #garage select{min-width:105px;max-width:100%;flex:1}
+.tf2HangarBattlePanel #garage #list{max-width:100%;overflow-x:auto}
+.tf2HangarBattlePanel #garage table{display:table;min-width:420px;white-space:normal}
+@media(max-width:850px){
+ .tf2HangarLayout,.tf2HangarLayout.tf2HangarBattlesOpen{grid-template-columns:minmax(0,1fr) minmax(110px,.9fr)}
+ .tf2HangarVisual{min-height:310px}
+ .tf2HangarRoom{min-height:310px}
+ .tf2HangarBattlePanel{padding:5px}
+ .tf2HangarBattlePanel #garage section{padding:6px}
+ .tf2HangarHint{font-size:11px;padding:6px}
+}
+@media(max-width:530px){
+ .tf2HangarLayout{grid-template-columns:minmax(0,1fr) 88px;gap:6px}
+ .tf2HangarLayout.tf2HangarBattlesOpen{grid-template-columns:minmax(0,1fr)}
+ .tf2HangarLayout.tf2HangarBattlesOpen .tf2HangarVisual{min-height:235px;max-height:235px}
+ .tf2HangarLayout.tf2HangarBattlesOpen .tf2HangarAside{min-height:250px}
+ .tf2HangarVisual{min-height:340px}
+ .tf2HangarRoom{min-height:340px}
+ .tf2HangarSign{font-size:10px;letter-spacing:0}
+ .tf2HangarTank{left:0;width:100%}
+ .tf2HangarFloorCaption{font-size:10px;padding:6px;max-width:70%}
+ .tf2HangarHint{font-size:10px}
+ .tf2HangarBattlePanel{max-height:none;overflow:visible}
+ .tf2HangarBattlePanel #garage table{min-width:390px}
+}
+@media(prefers-reduced-motion:reduce){.tf2HangarTank svg{animation:none}}
+
+/* Hangar workshop, collection and model progression */
+#tf2Overlay .tf2HangarAside{display:flex;flex-direction:column;align-items:stretch}
+#tf2Overlay .tf2HangarBattlesToggle{font-size:clamp(11px,1.3vw,15px);min-height:44px;padding:8px 7px;line-height:1.35}
+#tf2Overlay .tf2HangarBattlesToggle[aria-expanded=true]{background:linear-gradient(125deg,#d9af66,#886138)!important;color:#291f13!important}
+#tf2Overlay .tf2HangarFeedback{font-size:12px;line-height:1.4;margin:0;color:#f9dd96;min-height:18px}
+#tf2Overlay .tf2HangarBattlePanel h3{margin:4px 0 10px;font-size:17px;color:#eddfae}
+#tf2Overlay .tf2HangarBattlePanel p{font-size:12px;line-height:1.45}
+#tf2Overlay .tf2HangarBattlePanel button{margin:4px 3px;padding:7px 10px;max-width:100%;white-space:normal;text-align:center}
+#tf2Overlay .tf2HangarBattlePanel button:disabled{opacity:.55;cursor:not-allowed}
+#tf2Overlay .tf2HangarBattlePanel .tf2HangarModelCurrent{background:#a78a4b!important;border-color:#e7ce83!important}
+#tf2Overlay .tf2HangarUpgradeRow{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px solid #536e59;padding:10px 1px}
+#tf2Overlay .tf2HangarUpgradeRow span{flex:1;min-width:110px;font-size:13px;font-weight:650}
+#tf2Overlay .tf2HangarUpgradeRow button{flex:0 1 auto}
+.tf2HangarProp{position:absolute;z-index:2;color:#d4be91;text-shadow:0 2px 6px #000b}
+.tf2HangarShelves{top:35%;left:5%;font-size:clamp(22px,3vw,43px);border:4px solid #716b53;border-left-width:9px;border-right-width:9px;padding:4px 12px;background:#4b55479c}
+.tf2HangarEquipment{top:29%;right:4%;display:flex;align-items:end;gap:6px;max-width:29%;height:19%}
+.tf2HangarEquipment i{position:relative;display:block;width:clamp(22px,4.2vw,57px);height:70%;border:2px solid #252b2a;box-shadow:2px 3px 4px #0008}
+.tf2EquipmentCart{border-radius:3px;background:repeating-linear-gradient(0deg,#465355 0 7px,#78807a 7px 9px,#973e32 9px 13px)}
+.tf2EquipmentCart::after,.tf2EquipmentEngine::after{content:'';position:absolute;inset:auto 2px -5px;height:7px;background:radial-gradient(circle at 15% 50%,#12191a 0 4px,transparent 5px),radial-gradient(circle at 85% 50%,#12191a 0 4px,transparent 5px)}
+.tf2EquipmentWelder{height:100%!important;border-radius:35% 35% 10% 10%;background:linear-gradient(90deg,#772f2b 0 44%,#263633 44% 56%,#6e9a80 56%)}
+.tf2EquipmentEngine{background:repeating-linear-gradient(90deg,#59625d 0 6px,#29302e 6px 9px);border-bottom:7px solid #a68d44!important}
+.tf2HangarWorkbench{left:6%;bottom:27%;width:17%;height:15%;border-top:6px solid #8e7854;border-left:5px solid #665b43;border-right:5px solid #665b43;background:linear-gradient(transparent 65%,#665b43 65% 78%,transparent 78%);box-shadow:2px 3px 5px #0006}
+.tf2HangarWorkbench i,.tf2HangarWorkbench b{position:absolute;display:block}
+.tf2BenchTier1{border-color:#7c8b87;background:repeating-linear-gradient(0deg,#536b63 0 10px,#889a90 10px 12px)}
+.tf2BenchTier1 i{width:24%;height:27%;top:-31%;right:9%;background:#a2aab0;border:2px solid #303939}
+.tf2BenchTier2{border-color:#768b80;background:linear-gradient(90deg,#923d33 0 48%,transparent 48%)}
+.tf2BenchTier2 i{width:98%;height:86%;bottom:100%;left:0;background:radial-gradient(circle,#192e2a 1px,transparent 1.6px) 0 0/7px 7px,#78877d;border:2px solid #343c38}
+.tf2BenchTier3{border-color:#86979a;background:repeating-linear-gradient(90deg,#344b49 0 25%,#182b29 25% 28%)}
+.tf2BenchTier3 i{width:51%;height:54%;bottom:110%;left:4%;background:repeating-linear-gradient(0deg,#286963 0 6px,#73bca4 6px 8px);border:4px solid #202f32}
+.tf2BenchTier3 b{bottom:100%;right:8%;width:26%;height:82%;background:#a9944f;clip-path:polygon(0 90%,35% 90%,35% 33%,100% 10%,87% 0,10% 21%)}
+.tf2HangarUpgradeDetail{display:block;color:inherit;opacity:.72;font-size:.81em;margin-top:3px}
+.tf2HangarLamps i{width:25px;height:13px;border-radius:50% 50% 15% 15%;background:#f6cb80;border-top:5px solid #63706a;box-shadow:0 12px 30px 12px #ffd69a50}
+.tf2HangarLighting1 .tf2HangarLamps i{width:16%;height:7px;border-radius:2px;border-top:2px solid #adbcb8;background:#fff3d9;box-shadow:0 8px 35px 9px #fff3d94b}
+.tf2HangarLighting2 .tf2HangarLamps i{width:22px;height:20px;background:#ffeac8;border:5px solid #43504b;transform:rotate(24deg);box-shadow:-12px 25px 26px 8px #fff0d73b}
+.tf2HangarLighting2 .tf2HangarLamps i:nth-child(2){transform:rotate(0)}
+.tf2HangarLighting2 .tf2HangarLamps i:last-child{transform:rotate(-24deg);box-shadow:12px 25px 26px 8px #fff0d73b}
+.tf2HangarLighting3 .tf2HangarLamps i{width:22%;height:13px;border:2px solid #5b6d74;border-radius:2px;background:repeating-linear-gradient(0deg,#d1e9ff 0 3px,#6b91a1 3px 4px);box-shadow:0 8px 25px 8px #b7e6ff47}
+.tf2HangarLighting3 .tf2HangarFloor{border-top:2px solid #9ed5eb;box-shadow:0 -4px 12px #87dbff58}
+#tf2Love[hidden]{display:none!important}
+#tf2Love{background:#7f3b61!important;border-color:#e5a4c4!important;color:#fff4fb!important}
+#tf2Overlay.tf2Love #tf2Scene{background:radial-gradient(ellipse at 60% 20%,#fff0f8,#efd1e8 65%,#caa7c6)}
+#tf2Overlay.tf2Love #tf2Community #tf2Love{background:#a8537b!important}
+/* The Valentine theme in the legacy game should not repaint the 2.0 shell or hide Cupid. */
+body.tfValentine #tf2Overlay #tf2Top,body.tfValentine #tf2Overlay #tf2InteriorBar{background:#1b332a;color:#f4eedb;border-color:#68836a}
+body.tfValentine #tf2Overlay #tf2Interior,body.tfValentine #tf2Overlay #tf2InteriorContent{background:#172a23;color:#f4eedb}
+body.tfValentine #tf2Overlay .tf2HangarLayout,
+body.tfValentine #tf2Overlay .tf2HangarAside,
+body.tfValentine #tf2Overlay .tf2HangarBattlePanel{background:#1a2e24!important;color:#f1eddd!important;border-color:#708870}
+body.tfValentine #tf2Overlay .tf2HangarRoom{background:radial-gradient(ellipse at 50% 80%,#56685c 0,#263930 58%,#0d1919 100%)!important}
+@media(max-width:530px){
+ #tf2Overlay .tf2HangarAside{gap:5px}
+ #tf2Overlay .tf2HangarBattlesToggle{font-size:11px;min-height:40px;padding:7px 3px}
+ #tf2Overlay .tf2HangarBattlePanel{max-width:100%;overflow-x:auto}
+ #tf2Overlay .tf2HangarUpgradeRow button{min-width:110px}
+ #tf2Overlay .tf2HangarHint{display:none}
+}
+
+/* A true WebGL MS-1 takes over the SVG fallback without changing gameplay panels. */
+.tf2HangarRoom{isolation:isolate}
+.tf2Hangar3DViewport{position:absolute;inset:0;z-index:5;overflow:hidden;background:#1a2625;touch-action:none;cursor:grab}
+.tf2Hangar3DViewport:active{cursor:grabbing}
+.tf2Hangar3DCanvas{display:block;width:100%!important;height:100%!important;touch-action:none;outline:0}
+.tf2Hangar3DReady .tf2HangarSteel,
+.tf2Hangar3DReady .tf2HangarLamps,
+.tf2Hangar3DReady .tf2HangarBackWall,
+.tf2Hangar3DReady .tf2HangarFloor,
+.tf2Hangar3DReady .tf2HangarTank,
+.tf2Hangar3DReady .tf2HangarProp{display:none!important}
+.tf2Hangar3DReady .tf2HangarFloorCaption{z-index:8;pointer-events:none}
+@media(max-width:530px){.tf2Hangar3DViewport{inset:0}}
+
+/* Staging-only PWA install action. */
+#tf2Install{background:linear-gradient(115deg,#b38a3b,#806b34)!important;border-color:#e4c176!important;color:#fff4ce!important;font-weight:800!important}
+#tf2Install[hidden]{display:none!important}
+
+/* User GLB model import: persistent on this browser, no server save modification. */
+#tf2Overlay .tf2HangarUpload{display:block;cursor:pointer;padding:9px 7px;border-radius:8px;
+background:linear-gradient(125deg,#2c5948,#315a4b);border:1px solid #85b599;
+font-size:clamp(10px,1.3vw,13px);line-height:1.35;color:#edf9e9;font-weight:800;text-align:center}
+#tf2Overlay .tf2HangarUpload input[type=file]{width:100%;margin-top:5px;font:inherit;font-size:10px;color:#d4e4cc;cursor:pointer;min-width:0}
+#tf2Overlay .tf2HangarUpload input[type=file]::file-selector-button{background:#a18a54;color:#fff4d1;border:1px solid #d5c080;border-radius:6px;margin-right:5px;padding:4px 5px}
+@media(max-width:530px){#tf2Overlay .tf2HangarUpload{padding:5px 3px;font-size:10px}#tf2Overlay .tf2HangarUpload input[type=file]{font-size:9px;max-width:100%}}
+
+/* Loading is a neutral status over the actual hangar, never a placeholder tank. */
+.tf2HangarLoadState{position:absolute;z-index:9;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;gap:10px;max-width:90%;width:max-content;padding:12px 16px;border:1px solid #6c7d72;border-radius:12px;color:#f4e9cd;background:#192723e8;box-shadow:0 6px 26px #0006;font-size:13px;font-weight:700;text-align:center;pointer-events:none}
+.tf2HangarLoadState[hidden],.tf2HangarFloorCaption[hidden]{display:none!important}
+.tf2HangarSpinner{width:18px;height:18px;flex-shrink:0;border:2px solid #aeb9a64a;border-top-color:#e7d19c;border-radius:50%;animation:tf2HangarSpin .9s linear infinite}
+@keyframes tf2HangarSpin{to{transform:rotate(360deg)}}
+.tf2HangarLoadError{flex-direction:column;pointer-events:auto}
+#tf2Overlay .tf2HangarLoadError button{padding:7px 14px;margin:0;font:inherit;cursor:pointer}
+@media(prefers-reduced-motion:reduce){.tf2HangarSpinner{animation:none}}
+@media(max-width:530px){.tf2HangarLoadState{font-size:11px;padding:9px 11px;gap:7px}}
+
+/* TF2 profile XP bar mirrors the profile card, also on phones. */
+#tf2Overlay #tf2ProfileButton{display:flex;flex-direction:column;align-items:stretch;gap:3px;min-width:172px;padding:5px 10px;line-height:1.15;text-align:left;white-space:nowrap}
+#tf2ProfileButton strong{font-size:12px}
+#tf2ProfileButton progress{width:100%;height:8px;accent-color:#e8c169;border:none;border-radius:6px;overflow:hidden}
+#tf2ProfileButton small{font-size:10px;font-weight:600;color:#f5e1ab;text-align:right;font-variant-numeric:tabular-nums}
+#tf2Scene{user-select:none;-webkit-user-select:none}
+#tf2TouchModes{cursor:default}
+#tf2Overlay #tf2InteriorContent .fieldboard:has([data-plot^="c"]){background:linear-gradient(145deg,#465b3a,#293d2d);gap:7px;padding:10px;border:1px solid #718260;box-shadow:inset 0 2px 10px #121f17a3}
+#tf2Overlay #tf2InteriorContent .fieldtile:has([data-plot^="c"]){background:radial-gradient(ellipse at 50% 75%,#627450,#36442e 75%);padding:3px 2px;box-shadow:inset 0 1px 3px #f4e3a32b;min-height:0;gap:2px;justify-content:center}
+#tf2Overlay #tf2InteriorContent .fieldtile:has([data-plot^="c"]) .visual{height:auto;min-height:0;background:transparent;padding:0;margin:0;box-shadow:none;border:0}
+#tf2Overlay #tf2InteriorContent .fieldtile:has([data-plot^="c"]) .visual svg{width:100%;height:auto;aspect-ratio:240/145;display:block}
+#tf2Overlay #tf2InteriorContent .fieldtile:has([data-plot^="c"]) small{font-size:clamp(9px,1vw,12px);line-height:1.1}
+#tf2Overlay #tf2InteriorContent .fieldtile.chosen{outline:4px solid #aeb3b7!important;outline-offset:-4px}
+#tf2Overlay #tf2InteriorContent .fieldtile.ripe:not(.chosen){border-color:#e8df65!important}
+@media(max-width:670px){#tf2Overlay #tf2ProfileButton{min-width:136px;padding:4px 7px}#tf2ProfileButton strong{font-size:11px}#tf2ProfileButton small{font-size:9px}#tf2Overlay #tf2InteriorContent .fieldboard:has([data-plot^="c"]){gap:4px;padding:5px}}
+
+#tf2Overlay .tf2FieldOverview{display:block;grid-column:1/-1;width:100%;height:auto;max-height:300px;object-fit:contain;aspect-ratio:640/390;background:radial-gradient(ellipse at 50% 63%,#b4c39d,#536f58 64%,#394f40);border:1px solid #6c8568;border-radius:8px;margin-bottom:4px}
+#tf2Overlay .tf2FieldOverview[hidden]{display:none}
+@media(max-width:670px){#tf2Overlay .tf2FieldOverview{max-height:235px}}
+
+#tf2LayoutEdit.active{background:#d9b76e!important;color:#21382c!important}
+#tf2LayoutNotice{position:absolute;top:75px;left:12px;max-width:min(440px,calc(100% - 24px));padding:10px 13px;border:1px solid #d5b970;border-radius:8px;background:#203829e8;color:#ffe8b7;font-size:13px;z-index:5;pointer-events:none}
+#tf2LayoutNotice[hidden],#tf2LayoutReset[hidden]{display:none!important}
+#tf2Overlay .tf2FieldUpgrade{padding:10px;background:linear-gradient(130deg,#324937,#243c32);border:1px solid #7d926b;border-radius:8px}
+#tf2Overlay .tf2FieldUpgrade h3{margin:0 0 5px}
+#tf2Overlay .tf2FieldUpgrade p{margin:5px 0}
+#tf2Overlay .tf2HousePreview,#tf2Overlay .tf2RoomCanvas{display:block;width:100%;height:auto;max-height:520px;object-fit:contain;background:radial-gradient(ellipse at 50% 70%,#b5c3a0,#607963 70%,#405c4c);border-radius:8px}
+#tf2Overlay .tf2RoomHost{margin:10px 0 16px;padding:8px;border:1px solid #728970;border-radius:10px;background:#263d33}
+#tf2Overlay .tf2RoomCanvas{aspect-ratio:960/600;touch-action:none;cursor:grab}
+#tf2Overlay .tf2RoomCanvas:active{cursor:grabbing}
+#tf2Overlay .tf2RoomTools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-top:8px}
+#tf2Overlay .tf2RoomStatus{margin:0;color:#e8dfbe;font-size:13px}
+#tf2Overlay .tf2FurniturePreview{display:block;width:100%;height:auto;max-height:180px;object-fit:contain}
+@media(max-width:670px){#tf2LayoutNotice{top:68px;font-size:11px;padding:7px}#tf2Overlay .tf2RoomCanvas{max-height:360px}}
+
+/* Canvas CSS must preserve the actual pixel ratio: letterboxing changes the
+   coordinate returned by getBoundingClientRect and broke repeated ray picking. */
+#tf2Overlay .tf2HousePreview.tf2HouseOrbit,#tf2Overlay .tf2RoomCanvas{
+ display:block;width:100%;max-width:960px;height:auto;max-height:none;aspect-ratio:8/5;object-fit:fill;margin-inline:auto;touch-action:none;cursor:grab;
+ background:radial-gradient(ellipse at 50% 62%,#d1d9be 0,#91aa8d 42%,#506f60 82%,#375247 100%);border-radius:8px;
+}
+#tf2Overlay .tf2HousePreview.tf2HouseOrbit:active,#tf2Overlay .tf2RoomCanvas:active{cursor:grabbing}
+#tf2Overlay .tf2OrbitHost{max-height:none!important;height:auto!important;display:block;padding:8px!important;overflow:visible!important}
+#tf2Overlay .tf2HouseOrbitControls{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:9px 0 2px;color:#cbd9c8;font-size:12px}
+#tf2Overlay .tf2HouseOrbitControls button{width:auto;min-width:110px}
+#tf2Overlay .tf2RoomTabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#tf2Overlay .tf2RoomTabs button{border:1px solid #6f8b70;border-radius:10px;padding:9px 13px;background:#344d3c;color:#e5efdc;font-weight:600}
+#tf2Overlay .tf2RoomTabs button.chosen{background:#d6b66e;border-color:#e4cc92;color:#26382d}
+#tf2Overlay .tf2RoomTabs button:disabled{opacity:.52}
+#tf2Overlay .tf2RoomTools select,#tf2Overlay .tf2FurnitureRoomLabel select{max-width:100%;padding:7px 8px;color:#e8f0df;background:#294436;border:1px solid #749277;border-radius:7px}
+#tf2Overlay .tf2RoomTools select{width:auto;min-width:135px}
+#tf2Overlay .tf2RoomStatus{flex:1;min-width:160px;margin:0;color:#e2edda;font-size:13px}
+#tf2Overlay .tf2FurnitureRoomLabel{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:7px 0;font-size:11px;color:#cbdcc7}
+#tf2Overlay .tf2FurnitureOtherRoom{border-color:#617b67}
+@media(max-width:670px){#tf2Overlay .tf2RoomTabs{gap:5px}#tf2Overlay .tf2RoomTabs button{font-size:12px;padding:8px}#tf2Overlay .tf2RoomTools{gap:6px}#tf2Overlay .tf2RoomTools select{min-width:0;max-width:100%;font-size:12px}#tf2Overlay .tf2RoomStatus{flex-basis:100%}}
+/* Shared three-dimensional estate interiors */
+.tf2ZoneOverview{display:block;width:100%;max-width:760px;aspect-ratio:640/460;object-fit:contain;margin:0 auto 12px;border:1px solid #a798774d;border-radius:12px;background:radial-gradient(ellipse at 50% 50%,#879b79,#3c5a50 75%,#293f39);box-shadow:inset 0 0 42px #20352f66}
+.fieldboard>.tf2ZoneOverview{grid-column:1/-1}
+.tf2AnimalTabs{display:flex;flex-wrap:wrap;gap:7px;margin:9px 0}
+.tf2AnimalTabs button{flex:0 1 auto;padding:8px 13px;border-radius:8px}
+.tf2AnimalGrid,.tf2AnimalShop{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin:12px 0}
+.tf2AnimalCard,.tf2AnimalShop article{display:flex;flex-direction:column;gap:5px;padding:10px;border:1px solid #a7987755;border-radius:10px;background:#1f3a32aa;min-width:0}
+.tf2AnimalCard small,.tf2AnimalShop small{display:block;font-size:12px}
+.tf2AssetIcon{display:block;object-fit:contain;width:100%;height:105px;background:radial-gradient(ellipse,#657f5a66,#243f3166);border-radius:8px;margin-bottom:6px;color:#c0ccb8;font-size:12px}
+.marketList .tf2AssetIcon{height:110px}
+.marketList:has(.tf2AssetIcon){display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.marketList:has(.tf2AssetIcon)>article{min-width:0;display:block;padding:10px;border-radius:10px}
+.marketList:has(.tf2AssetIcon)>article .row{flex-wrap:wrap}
+@media(max-width:600px){.tf2AnimalGrid,.tf2AnimalShop{grid-template-columns:repeat(2,minmax(0,1fr))}.tf2AnimalTabs button{font-size:12px;padding:7px 9px}.tf2ZoneOverview{margin-bottom:8px}.marketList:has(.tf2AssetIcon){grid-template-columns:repeat(2,minmax(0,1fr))}.marketList .tf2AssetIcon{height:90px}}
+/* Estate 2.0 world art: clear centered scenes, responsive model plates. */
+.tf2ZoneOverview{background:radial-gradient(ellipse at 50% 38%,#a7b49b,#617c6e 68%,#304b40);border:1px solid #c0aa7d75;box-shadow:inset 0 0 32px #263e3866,0 5px 15px #101e1938;max-width:760px}
+.tf2LibraryTabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:12px 0}
+.tf2LibraryTabs button{background:linear-gradient(145deg,#6e523a,#3a3229);border-color:#b08f63;color:#f4e3bd;padding:12px 9px}
+.tf2LibraryTabs button.chosen{border-color:#f5d28f;background:#8b6a46}
+.productionTabs .tf2AssetIcon{width:120px;height:76px;margin:0 auto 4px}
+.nyTreePreview:has(.tf2ZoneOverview){width:min(380px,100%);max-width:100%;flex:1}
+.nyTreePreview .tf2ZoneOverview{margin:0;width:100%;height:auto}
+.nyEvent{background:linear-gradient(150deg,#2c443e,#20342f)!important;border-color:#b0b6a1!important;border-radius:16px}
+.nyQuest{background:linear-gradient(145deg,#3b5549,#273c34)!important;border-color:#a1b291!important;box-shadow:0 3px 10px #14282033}
+.nyWordGrid{padding:10px;background:#506b6980;border-radius:12px;box-shadow:inset 0 0 14px #223a36}
+.nyWordGrid button{border:1px solid #c3d2c9!important;border-radius:7px;box-shadow:0 2px 3px #102e3355}
+.nySimon button{border-radius:12px;box-shadow:inset 0 0 13px #dce5ca30,0 4px 7px #18342a66}
+.nyPairs button{border-radius:10px;background:linear-gradient(145deg,#536e60,#30493f);border-color:#b8c6ae}
+.nyAwardBadge{filter:drop-shadow(0 3px 4px #172c25aa)}
+.tfLovePanel .tf2ZoneOverview{background:radial-gradient(ellipse,#f4e2d9,#cca6b0 75%,#a98097);max-width:620px}
+
+/* Full-width estate viewport. Override the legacy site's centered main container. */
+#tf2Overlay > #tf2Scene{position:relative;display:block;flex:1 1 0;align-self:stretch;width:100%!important;max-width:none!important;min-width:0!important;min-height:0!important;height:auto!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;aspect-ratio:auto!important}
+#tf2Overlay > #tf2Scene[hidden]{display:none!important}
+#tf2Overlay #tf2Canvas{position:absolute;inset:0;display:block;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;aspect-ratio:auto!important;margin:0!important;border:0!important;border-radius:0!important;object-fit:fill}
+#tf2Weather{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:3;contain:strict}
+#tf2Weather span{position:absolute;top:-35px;line-height:1;opacity:var(--tf2-opacity);animation:tf2WeatherFall linear infinite;will-change:transform;user-select:none}
+#tf2Weather[data-mode=winter] span{color:#fff;text-shadow:0 1px 3px #739caf,0 0 4px #a5cbdf}
+#tf2Weather[data-mode=love] span{color:#f18cb0;text-shadow:0 1px 3px #a74b74,0 0 5px #ffdce9}
+#tf2Help,#tf2Error,#tf2LayoutNotice{z-index:5}
+@keyframes tf2WeatherFall{from{transform:translate3d(0,0,0) rotate(0)}to{transform:translate3d(var(--tf2-drift),calc(100vh + 75px),0) rotate(var(--tf2-turn))}}
+@media(prefers-reduced-motion:reduce){#tf2Weather span{animation:none;top:var(--tf2-rest);will-change:auto}}
+
+#tf2Brand[data-district=ЗАРЕЧЬЕ]::after{content:" · Заречье";font-size:11px;color:#c9e6d3;font-weight:800}
+#tf2Overlay #tf2District:not([hidden]){background:linear-gradient(145deg,#8c733d,#514c2b);color:#fff3ce;border-color:#cdb676;font-weight:800}
+#tf2ProfileBody .tf2MedalGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin:12px 0 6px;align-items:start}
+#tf2Overlay .tf2MedalCard{position:relative;display:flex;flex-direction:column;align-items:center;width:100%;padding:8px 7px 10px!important;min-height:180px;border:1px solid #817755;background:radial-gradient(ellipse at 50% 30%,#49604a,#203529 70%);border-radius:11px;color:#f8eaca;overflow:hidden;text-align:center;transition:border-color .22s,box-shadow .22s}
+#tf2Overlay .tf2MedalCard[data-kind=love]{background:radial-gradient(ellipse at 50% 30%,#654656,#302a37 72%);border-color:#a47889}
+.tf2MedalImage{display:block;width:min(100%,150px);aspect-ratio:360/440;height:auto;object-fit:contain;filter:drop-shadow(0 7px 6px #0007);transition:transform .28s ease,filter .28s ease}
+.tf2MedalCard:hover .tf2MedalImage,.tf2MedalCard:focus-visible .tf2MedalImage,.tf2MedalCard[aria-expanded=true] .tf2MedalImage{transform:translateY(-3px) rotate(-2deg) scale(1.045);filter:drop-shadow(0 9px 9px #0009) brightness(1.09)}
+.tf2MedalCard strong{font-size:14px;line-height:1.3}
+.tf2MedalYear{color:#e9cf87;font-size:12px;font-weight:800;margin-top:3px}
+.tf2MedalInfo{display:none;font-size:11px;font-weight:500;line-height:1.48;padding-top:8px;margin-top:8px;border-top:1px solid #c1a57566;color:#fff4dc;text-align:left;width:100%}
+.tf2MedalCard:hover .tf2MedalInfo,.tf2MedalCard:focus-visible .tf2MedalInfo,.tf2MedalCard[aria-expanded=true] .tf2MedalInfo{display:block}
+@media (prefers-reduced-motion:reduce){.tf2MedalImage,.tf2MedalCard{transition:none!important;transform:none!important}}
+
+.tf2TrophyModel .tf2AssetIcon{height:142px;background:radial-gradient(ellipse at 50% 62%,#8a80624d,#241d16b0 75%);margin:0 auto 6px;border:1px solid #fff2c218;box-sizing:border-box}.tf2TrophyChoice{border:1px solid #8a7952;border-radius:10px;padding:9px;background:linear-gradient(145deg,#334137,#252e28);text-align:center;display:flex;flex-direction:column;justify-content:space-between}.tf2TrophyShelf p,.tf2TrophyChoice p{font-size:13px;margin:6px 0;overflow-wrap:anywhere}.tf2TrophySlot button,.tf2TrophyChoice button{width:100%;margin:4px 0 0}.tf2TrophyShelf .tf2TrophySlot{min-width:0}.tf2TrophySlot .tf2AssetIcon{height:114px}@media(max-width:600px){.tf2TrophyModel .tf2AssetIcon{height:119px}.tf2TrophySlot .tf2AssetIcon{height:91px}}
+
+/* Primary 2.0 game; legacy DOM remains mounted only as game logic and movable panels. */
+html[data-tf2-entry] body>main,html[data-tf2-entry] body>#estateHUD,body.tf2Primary>main,body.tf2Primary>#estateHUD{display:none!important}
+#tf2District{position:absolute;top:12px;right:12px;z-index:6;background:#274f40;border:1px solid #d5c58b;color:#ffe8a6;box-shadow:0 6px 20px #0005;font-weight:800;max-width:48%;white-space:normal;touch-action:manipulation;cursor:pointer}#tf2District.tf2DistrictLocked{background:#46544b;color:#e5e3d3;border-color:#909e91}#tf2Build{background:#6b603b!important;border-color:#c5ab68!important;color:#fff4d1!important}.tf2ProfileActions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.tf2ReplayTools{background:#23382e;max-width:100%;margin:0 0 12px!important}.tf2ReplayTools button,.tf2ReplayTools small{max-width:100%;overflow-wrap:anywhere}.tf2ConstructionList{color:#f3e9cf;background:#20372c;border:1px solid #9fa47e;border-radius:14px;width:min(530px,calc(100vw - 28px));max-height:85dvh;overflow:auto;padding:17px;box-shadow:0 10px 40px #000a}.tf2ConstructionList::backdrop{background:#07170fc7}.tf2ConstructionList h2{margin:0 0 14px}.tf2ConstructionRows{display:grid;gap:8px;margin-bottom:12px}.tf2ConstructionRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;background:#2c4635;border:1px solid #627d64;border-radius:8px}.tf2ConstructionRow small{display:block;color:#cecfb8;margin-top:3px}.tf2ConstructionRow button{flex:none}.tf2ConstructionList button{background:#49613c;color:#fff0c8;border:1px solid #a9b382;padding:9px 13px;border-radius:7px}.tf2ConstructionList button:disabled{opacity:.55}@media(max-width:670px){#tf2District{top:8px;right:8px;max-width:42%;min-height:44px!important;font-size:12px}}

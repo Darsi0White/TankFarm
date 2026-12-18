@@ -78,7 +78,7 @@ function makeQuest(o,n,i){
 function makeStage(n){
  const tasks=questSelection(n).map((o,i)=>makeQuest(o,n,i));
  const games=n===1?[]:n<5?['word','simon']:n<8?['word','pairs','simon']:n<12?['simon','math','word']:n<16?['pairs','math','word','simon']:['word','simon','pairs','math'];
- return {tasks,games,done:{},started:Date.now()};
+ return {tasks,games,done:{},started:holidayNow()};
 }
 function stageState(){
  const event=storage(),n=Math.max(1,Math.min(20,event.level||1));
@@ -139,7 +139,7 @@ function isStageFinished(st){return st.tasks.every(t=>t.claimed)&&st.games.every
 function finalize(){
  const event=storage(),n=event.level,st=stageState();
  if(event.completed||!isStageFinished(st))return;
- if(n>=20){event.completed=true;event.medal=true;event.bonusAt=Date.now();event.completedAt=Date.now();}
+ if(n>=20){event.completed=true;event.medal=true;event.bonusAt=holidayNow();event.completedAt=holidayNow();}
  else event.level=n+1;
  save();
 }
@@ -153,6 +153,56 @@ function rewardGame(type){
  const st=stageState();
  if(!ornamentUnlocked(st,'game',type)||st.done[type])return;
  st.done[type]=true;activateNextOrnament(st);finalize();save();renderFarm();treeOnMap();
+}
+// Staging-only holiday preview tools. Require the existing unsaved developer sandbox.
+function holidayPreviewAllowed(){
+ return window.__TANKFARM_DEV_ALLOWED__===true&&
+  location.hostname==='tankfarm-staging.cvote3.workers.dev'&&!!devSnapshot;
+}
+function previewCompleteTask(index){
+ if(!holidayPreviewAllowed()||!active()||storage().completed)return false;
+ const task=stageState().tasks[index];
+ if(!task||task.claimed||!ornamentUnlocked(stageState(),'task',index))return false;
+ task.claimed=true;activateNextOrnament(stageState());
+ finalize();eventTab='tasks';save();renderFarm();treeOnMap();
+ return true;
+}
+function previewCompleteGame(kind){
+ if(!holidayPreviewAllowed()||!active()||storage().completed)return false;
+ const stage=stageState();
+ if(!ornamentUnlocked(stage,'game',kind)||stage.done[kind])return false;
+ stage.done[kind]=true;activateNextOrnament(stage);
+ finalize();eventTab='tasks';save();renderFarm();treeOnMap();
+ return true;
+}
+function previewFinishStage(){
+ if(!holidayPreviewAllowed()||!active()||storage().completed)return false;
+ const stage=stageState();
+ // Test-only shortcut still walks the same ordered steps to preserve progress.
+ for(const step of ornamentSteps(stage)){
+  if(step.kind==='task'){stage.tasks[step.index].claimed=true;}
+  else stage.done[step.game]=true;
+  activateNextOrnament(stage);
+ }
+ finalize();eventTab='tasks';save();renderFarm();treeOnMap();
+ return true;
+}
+function previewResetEvent(){
+ if(!holidayPreviewAllowed())return false;
+ farm.newYearSeasons??={};farm.newYearSeasons[String(seasonYear())]=initialSeason();
+ eventTab='tasks';save();renderFarm();treeOnMap();
+ return true;
+}
+if(window.__TANKFARM_DEV_ALLOWED__===true&&
+ location.hostname==='tankfarm-staging.cvote3.workers.dev'){
+ window.tankFarmHolidayPreview={
+  completeTask:previewCompleteTask,
+  completeGame:previewCompleteGame,
+  completeLevel:previewFinishStage,
+  reset:previewResetEvent,
+  status:()=>({level:storage().level,completed:!!storage().completed,
+   medal:!!storage().medal,sandbox:holidayPreviewAllowed()})
+ };
 }
 function ornamentCount(){return Object.values(storage().stages||{}).reduce((n,st)=>n+(st.tasks||[]).filter(t=>t.claimed).length+Object.values(st.done||{}).filter(Boolean).length,0)}
 function ornamentSvg(level,complete){
@@ -196,6 +246,12 @@ function showTaskSection(container){
  if(event.completed){h('h3','🏆 Все 20 уровней пройдены!',container);h('p','Получены медаль «Новый год '+eventYear()+'» и постоянный бонус +1% к заработку монет.',container);return}
  const st=stageState(),levelNumber=event.level;
  h('p','Уровень '+levelNumber+' из 20. Выполняй доступные тебе задания и получай украшения.',container);
+ if(holidayPreviewAllowed()){
+  const wrap=h('div',undefined,container,'nyPreviewActions');
+  h('p','🛠 Песочница: тестовые задания не расходуют ресурсы и не сохраняются в аккаунте.',wrap);
+  const next=click(wrap,'✅ Выполнить все задания и перейти к следующему уровню',()=>previewFinishStage());
+  next.className='nyPreviewButton';
+ }
  st.tasks.forEach((t,i)=>{
   const card=h('article',undefined,container,'nyQuest');
   const unlocked=ornamentUnlocked(st,'task',i),current=Math.min(t.goal,currentProgress(t));
@@ -204,6 +260,10 @@ function showTaskSection(container){
   const bar=h('progress',undefined,card);bar.max=t.goal;bar.value=current;
   const b=click(card,t.claimed?'✓ Украшение получено':'Получить украшение',()=>rewardTask(t));
   b.disabled=!unlocked||t.claimed||current<t.goal;
+  if(holidayPreviewAllowed()&&!t.claimed){
+   const test=click(card,'🛠 Выполнить задание (тест)',()=>previewCompleteTask(i));
+   test.className='nyPreviewButton';test.disabled=!unlocked;
+  }
  });
  if(!st.games.length)h('p','На втором уровне ёлки откроются мини-игры: филворды и запоминание последовательности.',container);
  for(const game of st.games){
@@ -216,6 +276,10 @@ function showTaskSection(container){
    if(!unlocked)h('p','🔒 Откроется после предыдущего украшения',card);
    const play=click(card,'Играть',()=>{if(!ornamentUnlocked(stageState(),'game',game))return;eventTab=game;renderFarm()});
    play.disabled=!unlocked;
+   if(holidayPreviewAllowed()){
+    const test=click(card,'🛠 Пройти мини-игру (тест)',()=>previewCompleteGame(game));
+    test.className='nyPreviewButton';test.disabled=!unlocked;
+   }
   }
  }
 }
@@ -452,17 +516,17 @@ function holidayTimeLeft(){
 function updateHolidayCountdown(){
  const timer=$id('nyHolidayCountdown');
  if(!timer)return;
- timer.textContent=holidayNow()<end()?holidayTimeLeft():'Ивент завершён';
+ timer.textContent=holidayNow()<end?holidayTimeLeft():'Ивент завершён';
 }
 function eventPanel(parent){
  const a=h('section',undefined,parent,'nyEvent');
  const event=storage(),shown=event.completed?20:event.level;
  h('h2','🎄 Новогодний ивент · '+eventYear(),a);
  const top=h('div',undefined,a,'nyEventTop');
- const art=h('div',undefined,top,'nyTreePreview');art.innerHTML=ornamentSvg(shown,event.completed);
+ const art=h('div',undefined,top,'nyTreePreview');if(window.tankFarm2Beta?.isOpen?.())window.TF2MountZoneOverview?.(art,'winter',{level:shown});else art.innerHTML=ornamentSvg(shown,event.completed);
  const info=h('div',undefined,top);
  const timer=h('p',undefined,info,'nyCountdown');
- h('span','⏳ До конца новогоднего ивента: ',timer);
+ const caption=h('span','⏳ До конца новогоднего ивента: ',timer);
  const clock=h('strong',holidayTimeLeft(),timer);clock.id='nyHolidayCountdown';
  h('h3',event.completed?'✨ Ёлка наряжена!':'Уровень ёлки '+shown+' / 20',info);
 
@@ -609,7 +673,7 @@ const css=h('style',undefined,document.head);css.textContent=`
 .nyWinter #estateMap .mapzone{filter:saturate(.6)}
 .nyWinter #estateExpansionSvg>rect:first-of-type{fill:#e9f4f9}
 .nyWinter #estateExpansionSvg{filter:saturate(.65) brightness(1.13)}
-.nyPageNavigation{padding:6px 0 12px}.nyPageNavigation button{border:1px solid #8da78f;background:#304536;border-radius:8px;padding:10px 14px}.nyEvent,.nyProfile{padding:15px;margin-top:12px;background:#1c3025;border:1px solid #6f9576;border-radius:12px}
+.nyPageNavigation{padding:6px 0 12px}.nyPageNavigation button{border:1px solid #8da78f;background:#304536;border-radius:8px;padding:10px 14px}.nyPreviewActions{border:1px dashed #e2ba6e;border-radius:10px;padding:12px;margin:12px 0;background:#3c3020}.nyPreviewActions p{margin:0 0 9px}.nyPreviewButton{margin:6px 6px 3px 0;background:#855c24!important;border:1px solid #e8b665!important;color:#fff4d8!important}.nyEvent,.nyProfile{padding:15px;margin-top:12px;background:#1c3025;border:1px solid #6f9576;border-radius:12px}
 .nyCountdown{font-size:clamp(14px,2.1vw,18px);line-height:1.55;margin:5px 0 12px;color:#ffe9b7}.nyCountdown strong{font-variant-numeric:tabular-nums;white-space:nowrap;color:#fff4d9}.nyEventTop{display:flex;flex-wrap:wrap;gap:12px}.nyTreePreview{width:min(300px,100%);flex:none}.nyTreePreview svg{width:100%;height:auto}.nyEventTop>div:last-child{flex:1;min-width:180px}
 .nyQuest{padding:12px;border:1px solid #6b8867;border-radius:10px;margin:10px 0;background:#243829}
 .nyQuest progress{display:block;width:100%;margin:7px 0}.nyQuest p{margin:8px 0}
@@ -629,7 +693,7 @@ const previousRenderFarm=renderFarm;renderFarm=function(){
  if(farmPage==='Новогодний ивент'||farmPage==='Профиль'){
   const root=$id('farm');root.replaceChildren();
   const navigation=h('div',undefined,root,'nyPageNavigation');
-  click(navigation,'← На карту усадьбы',()=>{farmPage='Поле';showWorld()});
+  click(navigation,'← На карту усадьбы',()=>{farmPage='Поле';if(window.tankFarm2Beta?.isOpen?.()){window.tankFarm2Beta.backToMap();return}showWorld()});
   if(farmPage==='Новогодний ивент'){
    if(active())eventPanel(root);
    else h('p','Новогодний ивент проходит ежегодно с 11 декабря по 10 января. Медали и бонусы сохраняются.',root);
@@ -637,6 +701,14 @@ const previousRenderFarm=renderFarm;renderFarm=function(){
   return;
  }
  previousRenderFarm();
+};
+// TankFarm 2.0 uses the same event state, tasks and minigames as the legacy map.
+window.TF2HolidayBridge={
+ active:()=>active(),
+ level:()=>storage().completed?20:storage().level,
+ completed:()=>!!storage().completed,
+ year:()=>eventYear(),
+ render(){farmPage='Новогодний ивент';renderFarm()}
 };
 const previousHUD=updateHUD;updateHUD=function(){previousHUD();const display=$id('hudLevel');if(display)display.textContent=(playerNickname||farm.nick||'Игрок')+' • уровень '+level()};
 const previousHarvest=recordFieldHarvest;recordFieldHarvest=function(name){previousHarvest(name);if(active())storage()};
@@ -651,6 +723,6 @@ const levelButton=$id('hudLevel')?.closest('div');if(levelButton){
 }
 fetch('/api/me',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(d=>{playerNickname=d?.user?.nickname||'';updateHUD()}).catch(()=>{});
 function repaint(){seasonOverlay();treeOnMap()}
-repaint();updateHUD();setInterval(repaint,60000);setInterval(updateHolidayCountdown,1000);
+window.tankFarmRefreshHoliday=repaint;repaint();updateHUD();setInterval(repaint,60000);setInterval(updateHolidayCountdown,1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){repaint();updateHUD()}});
 })();
