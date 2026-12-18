@@ -35,12 +35,11 @@ export async function mountHangar3D(host,options={}){
   try{
    const {GLTFLoader}=await import('/tf2/GLTFLoader.js');
    const loader=new GLTFLoader();
-   let data=options.glbData;
-   if(!data){
-    const res=await fetch('/tf2/assets/MS-1.glb',{cache:'default'});
-    if(!res.ok)throw Error('GLB asset not published ('+res.status+'); using fallback');
-    data=await res.arrayBuffer()
-   }
+   const modelUrl=options.modelUrl||'/tf2/assets/MS-1.glb';
+   if(!modelUrl.startsWith('/tf2/assets/')||!modelUrl.endsWith('.glb'))throw Error('Invalid model asset URL');
+   const res=await fetch(modelUrl,{cache:'force-cache'});
+   if(!res.ok)throw Error('Model not published on TankFarm ('+res.status+')');
+   const data=await res.arrayBuffer();
    if(!data||new DataView(data).getUint32(0,true)!==0x46546c67)throw Error('Not a valid binary glTF asset');
    const gltf=await loader.parseAsync(data,'');
    const obj=gltf.scene;
