@@ -662,7 +662,133 @@ function refreshViewData(){
 
 /* First vehicle follows the uploaded MS-1 reference: riveted high-sided hull,
  * small multi-sided turret with domed cupola and characteristic road wheels. */
+
+/* MS-1 / T-18 — detailed 3/4 technical illustration based on the supplied
+ * screenshot: riveted faceted turret, upper dome, short 37-mm barrel, long
+ * rear trench-crossing tail and compact paired-roadwheel running gear.
+ * Each vehicle model is standalone so the collection remains operational. */
+function tf2DetailedMS1Svg(){
+ const rivet=(x,y,r=1.55)=>'<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+r+'" fill="#353c3a" stroke="#c5c6bf" stroke-width=".58"/>';
+ const row=(ax,ay,bx,by,n,r=1.55)=>Array.from({length:n},(_,i)=>{const t=i/(n-1);return rivet(ax+(bx-ax)*t,ay+(by-ay)*t,r)}).join('');
+ const edgeTracks=Array.from({length:17},(_,i)=>{
+  const x=111+i*27,y=278+(i<3?-(3-i)*7:i>13?-(i-13)*4:0);
+  return '<path d="M'+x+' '+y+'l-3 15 9 2 4-16" fill="none" stroke="#202522" stroke-width="2.4"/>'
+ });
+ const wheels=Array.from({length:8},(_,i)=>{
+  const x=178+i*42,y=292-(i*1.12);
+  return '<g><circle cx="'+x+'" cy="'+y+'" r="20" fill="#141b1a" stroke="#303732" stroke-width="4"/>'
+  +'<circle cx="'+x+'" cy="'+y+'" r="14" fill="url(#tf2MS1Wheel)" stroke="#858981" stroke-width="2.3"/>'
+  +'<circle cx="'+x+'" cy="'+y+'" r="5.6" fill="#373e3b" stroke="#b1b2a7" stroke-width="1.5"/>'
+  +[0,90,180,270].map(a=>{let rad=a*Math.PI/180;return rivet(x+10.5*Math.cos(rad),y+10.5*Math.sin(rad),1.2)}).join('')+'</g>'
+ }).join('');
+ const bogie=Array.from({length:4},(_,i)=>{
+  const x=197+i*87;
+  return '<g stroke="#3b4641" stroke-width="4" fill="none"><path d="M'+x+' 231l11 26 21 3 19-25"/><path d="M'+(x+11)+' 256l7 26m20-23l-5 24"/></g>'
+ }).join('');
+ const upperRollers=Array.from({length:6},(_,i)=>'<circle cx="'+(217+i*53)+'" cy="'+(222-i*.8)+'" r="7.5" fill="#303936" stroke="#899087" stroke-width="3"/><circle cx="'+(217+i*53)+'" cy="'+(222-i*.8)+'" r="2" fill="#c0c5bd"/>').join('');
+ const crossTracks=Array.from({length:15},(_,i)=>{
+  const x=118+i*31;
+  return '<path d="M'+x+' '+(260-i*.58)+'l-5 13m0 29l8 6" fill="none" stroke="#777b75" stroke-width="2" opacity=".8"/>'
+ }).join('');
+ const panelRivets=[
+  row(200,190,340,181,9),row(344,184,462,197,7),row(186,221,508,236,16),
+  row(167,247,493,262,18),row(271,104,371,96,10),row(247,139,417,139,12),
+  row(252,179,423,182,12),row(263,103,248,184,7),
+  row(371,97,419,137,6),row(427,137,423,183,6),
+  row(175,223,174,257,5),row(499,238,505,263,4)
+ ].join('');
+ return '<svg viewBox="0 0 640 370" role="img" aria-label="Детализированная модель советского танка МС-1 (Т-18): клёпаная многогранная башня, купол, короткая пушка, гусеницы и кормовой хвост" xmlns="http://www.w3.org/2000/svg">'
+ +'<defs>'
+ +'<linearGradient id="tf2MS1Metal" x1="0" y1="0" x2=".95" y2="1"><stop stop-color="#b9bbb3"/><stop offset=".34" stop-color="#969c94"/><stop offset=".67" stop-color="#717b72"/><stop offset="1" stop-color="#515b55"/></linearGradient>'
+ +'<linearGradient id="tf2MS1MetalSide" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#8e9890"/><stop offset="1" stop-color="#59665c"/></linearGradient>'
+ +'<linearGradient id="tf2MS1Turret" x1="0" y1="0" x2="1" y2=".9"><stop stop-color="#aeb6ad"/><stop offset=".5" stop-color="#8b958c"/><stop offset="1" stop-color="#5a675e"/></linearGradient>'
+ +'<radialGradient id="tf2MS1Cupola" cx=".35" cy=".21" r=".95"><stop stop-color="#e2e4df"/><stop offset=".45" stop-color="#b3b7b2"/><stop offset="1" stop-color="#69736d"/></radialGradient>'
+ +'<radialGradient id="tf2MS1Wheel"><stop stop-color="#a0a69e"/><stop offset=".68" stop-color="#737b74"/><stop offset="1" stop-color="#4f5c53"/></radialGradient>'
+ +'<linearGradient id="tf2MS1Barrel" x1="0" y1="0" x2=".2" y2="1"><stop stop-color="#c5c7be"/><stop offset=".55" stop-color="#88918b"/><stop offset="1" stop-color="#555e58"/></linearGradient>'
+ +'<pattern id="tf2MS1Rough" width="17" height="19" patternUnits="userSpaceOnUse"><path d="M0 16l5-3" stroke="#edf0e7" stroke-width=".4" opacity=".23"/></pattern>'
+ +'</defs>'
+ +'<ellipse cx="339" cy="339" rx="277" ry="15" fill="#090f0b" opacity=".64"/>'
+ // rear trench-crossing extension, distinct silhouette
+ +'<path d="M161 249L82 177 55 131 59 94 79 90 91 139 190 190 212 225Z" fill="#646e68" stroke="#303b35" stroke-width="6"/>'
+ +'<path d="M76 102L87 149 161 216 181 234" fill="none" stroke="#a9b0a7" stroke-width="5"/>'
+ +'<path d="M59 94Q52 127 72 165L163 251" fill="none" stroke="#303c35" stroke-width="3"/>'
+ +row(63,112,83,151,5)+row(96,158,156,217,9)
+ // far track and its exposed front drive wheel
+ +'<path d="M321 206L536 195Q577 202 606 234L616 272Q616 300 592 310L521 305L402 280Z" fill="#353d3a" stroke="#171e1d" stroke-width="8"/>'
+ +'<path d="M398 227L547 214 592 237 600 279 577 299 500 285 430 279Z" fill="#646e67" stroke="#a0a39c" stroke-width="4"/>'
+ +'<ellipse cx="570" cy="275" rx="40" ry="51" transform="rotate(10 570 275)" fill="#2c3430" stroke="#1b2520" stroke-width="8"/>'
+ +'<ellipse cx="570" cy="273" rx="29" ry="38" transform="rotate(10 570 273)" fill="#929990" stroke="#494f4a" stroke-width="5"/>'
+ +'<ellipse cx="570" cy="274" rx="15" ry="21" transform="rotate(10 570 274)" fill="#818981" stroke="#b9bdb3" stroke-width="3"/>'
+ +row(536,230,601,251,8)
+ // front folded glacis and hull upper surfaces
+ +'<path d="M152 209L212 166 383 159 469 189 548 248 519 268 230 251 158 235Z" fill="url(#tf2MS1Metal)" stroke="#46554b" stroke-width="5"/>'
+ +'<path d="M155 210L205 177 353 169 377 192 221 221Z" fill="#a5aca2" stroke="#5d6960" stroke-width="3"/>'
+ +'<path d="M393 176L476 190 539 243 507 248 443 219Z" fill="#7d8980" stroke="#47564e" stroke-width="4"/>'
+ +'<path d="M457 202L490 209 535 251 507 254Z" fill="#b0b6aa" stroke="#455247" stroke-width="3"/>'
+ +'<path d="M165 216L228 235 487 251 507 286 169 281 126 245Z" fill="url(#tf2MS1MetalSide)" stroke="#3f4b44" stroke-width="5"/>'
+ +'<path d="M170 220L203 233 209 279 169 274Z" fill="#646e66" stroke="#435148" stroke-width="3"/>'
+ +'<path d="M209 235L444 246 455 281 210 275Z" fill="#a5ada3" opacity=".38"/>'
+ +'<path d="M184 227L189 271M222 240L224 278M440 247L446 282" stroke="#404e45" stroke-width="2"/>'
+ // side observation panel and armored access hatch
+ +'<path d="M296 211l66 6 6 29-65-5Z" fill="#747e74" stroke="#333f38" stroke-width="3"/>'
+ +'<path d="M311 219l39 3" stroke="#c2c7bd" stroke-width="2.5"/>'
+ +'<rect x="181" y="221" width="15" height="8" rx="2" fill="#4a574d" stroke="#9ca399" stroke-width="1.5"/>'
+ // near running gear continuous linked track under fender
+ +'<path d="M136 257Q111 266 100 292Q98 326 130 336L511 323Q549 315 551 278Q547 251 517 244L163 233Z" fill="#222b27" stroke="#111a17" stroke-width="8"/>'
+ +'<path d="M131 268L165 247 509 257Q539 271 537 292Q532 315 507 317L136 326Q109 320 110 294Q113 277 131 268Z" fill="#3e4942" stroke="#89958a" stroke-width="5"/>'
+ +crossTracks
+ +bogie+wheels
+ +'<circle cx="140" cy="296" r="31" fill="#313b35" stroke="#121b17" stroke-width="7"/>'
+ +'<circle cx="140" cy="296" r="23" fill="url(#tf2MS1Wheel)" stroke="#bec2b7" stroke-width="3"/>'
+ +'<circle cx="140" cy="296" r="12" fill="#818b81" stroke="#36463e" stroke-width="3"/>'
+ +'<circle cx="509" cy="286" r="40" fill="#303936" stroke="#141e1a" stroke-width="7"/>'
+ +'<circle cx="509" cy="286" r="29" fill="url(#tf2MS1Wheel)" stroke="#a9afa4" stroke-width="4"/>'
+ +'<circle cx="509" cy="286" r="14" fill="#858e84" stroke="#394a40" stroke-width="3"/>'
+ +'<path d="M117 269L500 256" stroke="#777f77" stroke-width="8"/>'
+ +edgeTracks.join('')
+ +'<path d="M152 234L512 244L538 255 513 265 167 250Z" fill="#969e94" stroke="#34453b" stroke-width="4"/>'
+ +upperRollers
+ +'<path d="M176 249L502 261" stroke="#bdc0b3" stroke-width="2.5"/>'
+ // suspension housing / bolts
+ +Array.from({length:6},(_,i)=>'<path d="M'+(191+i*56)+' 245l-2 17" stroke="#636f63" stroke-width="5"/>').join('')
+ // faceted raised turret ring
+ +'<path d="M248 176L292 150 417 158 453 195 405 215 266 213Z" fill="#57645a" stroke="#303f36" stroke-width="5"/>'
+ +'<path d="M260 166L285 86 377 69 432 106 451 176 414 195 275 193Z" fill="url(#tf2MS1Turret)" stroke="#33453b" stroke-width="6"/>'
+ +'<path d="M285 86L328 75 361 76 377 69 432 106 391 119 289 111Z" fill="#bdc3b6" stroke="#536157" stroke-width="3"/>'
+ +'<path d="M260 166L285 86 290 112 277 193Z" fill="#728077" stroke="#4c5c51" stroke-width="3"/>'
+ +'<path d="M289 112L391 119 414 195 277 193Z" fill="#a7afa4" opacity=".46"/>'
+ +'<path d="M391 119L432 106 451 176 414 195Z" fill="#69786d" stroke="#4d5a50" stroke-width="3"/>'
+ +'<path d="M277 192L414 195L451 176" fill="none" stroke="#c4c7b9" stroke-width="4"/>'
+ // turret side slit and hatch; mantlet / short cannon
+ +'<path d="M296 125l23 1-3 33-21 1Z" fill="#727d73" stroke="#36473d" stroke-width="3"/>'
+ +'<path d="M302 131l9-1" stroke="#d3d5c9" stroke-width="2"/>'
+ +'<path d="M413 130l26 1 4 22-24 2Z" fill="#596b5f" stroke="#283b30" stroke-width="4"/>'
+ +'<path d="M419 136l18 1" stroke="#bdc9bd" stroke-width="2"/>'
+ +'<path d="M433 133L473 134 486 143 488 152 472 160 437 153Z" fill="#7b877c" stroke="#283b30" stroke-width="5"/>'
+ +'<path d="M474 139L544 143 554 150 550 158 478 154Z" fill="url(#tf2MS1Barrel)" stroke="#293a30" stroke-width="5"/>'
+ +'<ellipse cx="548" cy="151" rx="8" ry="8" fill="#4e5e51" stroke="#bcc3b6" stroke-width="3"/>'
+ +'<ellipse cx="551" cy="151" rx="3.3" ry="3.5" fill="#1c2a23"/>'
+ // spherical turret domed hatch in reference
+ +'<ellipse cx="353" cy="76" rx="67" ry="22" fill="#53645a" stroke="#36443b" stroke-width="3"/>'
+ +'<path d="M285 77Q289 10 354 12Q416 10 423 75Q410 97 353 98Q299 97 285 77Z" fill="url(#tf2MS1Cupola)" stroke="#536159" stroke-width="5"/>'
+ +'<path d="M299 68Q323 29 360 28" fill="none" stroke="#eff0e9" stroke-width="3" opacity=".45"/>'
+ +'<path d="M294 83Q355 110 415 82" fill="none" stroke="#6c7870" stroke-width="3"/>'
+ // antenna sockets, small external details
+ +'<path d="M420 178l12-10" stroke="#3d4841" stroke-width="4"/><ellipse cx="421" cy="178" rx="7" ry="5" fill="#78877d" stroke="#394a3d" stroke-width="2"/>'
+ +'<path d="M369 187l-10 15" stroke="#46584a" stroke-width="3"/>'
+ // authentic riveted construction on superstructure, turret, tail, front plates
+ +panelRivets
+ +row(181,247,489,264,16,1.4)
+ +row(285,91,369,75,10,1.3)
+ +row(415,195,446,177,6,1.5)
+ +row(164,210,203,178,7,1.5)
+ +row(479,207,530,248,9,1.5)
+ +'<path d="M148 231L514 248" stroke="#d0d5c9" stroke-width="2.2" opacity=".62"/>'
+ +'</svg>'
+}
+
 function tf2VehicleSvg(stage){
+ if(stage===0)return tf2DetailedMS1Svg();
  const first=stage===0;
  const name=['МС-1','Т-26','БТ-7','Т-34','ИС-2'][stage]||'МС-1';
  const body=first?'M116 254 L154 188 L290 158 L466 195 L522 249 L498 300 L122 313 Z'
