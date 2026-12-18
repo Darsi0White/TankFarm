@@ -507,16 +507,17 @@ function mathGame(container){
  click(container,'Проверить',()=>{if(Number(field.value)===answer&&field.value.trim())rewardGame('math');else notice.textContent='Пока неверно, попробуй ещё раз!'});
 }
 function holidayTimeLeft(){
- const ms=Math.max(0,end()-holidayNow()),seconds=Math.floor(ms/1000);
+ const ms=Math.max(0,end()-holidayNow()),seconds=Math.ceil(ms/1000);
  const days=Math.floor(seconds/86400),hours=Math.floor((seconds%86400)/3600);
  const minutes=Math.floor((seconds%3600)/60),secs=seconds%60;
  const pad=x=>String(x).padStart(2,'0');
  return days+' дн. '+pad(hours)+' ч. '+pad(minutes)+' мин. '+pad(secs)+' сек.';
 }
+function holidayCountdownText(){return active()?holidayTimeLeft():'Ивент завершён'}
 function updateHolidayCountdown(){
  const timer=$id('nyHolidayCountdown');
  if(!timer)return;
- timer.textContent=holidayNow()<end?holidayTimeLeft():'Ивент завершён';
+ timer.textContent=holidayCountdownText();
 }
 function eventPanel(parent){
  const a=h('section',undefined,parent,'nyEvent');
@@ -527,7 +528,7 @@ function eventPanel(parent){
  const info=h('div',undefined,top);
  const timer=h('p',undefined,info,'nyCountdown');
  const caption=h('span','⏳ До конца новогоднего ивента: ',timer);
- const clock=h('strong',holidayTimeLeft(),timer);clock.id='nyHolidayCountdown';
+ const clock=h('strong',holidayCountdownText(),timer);clock.id='nyHolidayCountdown';
  h('h3',event.completed?'✨ Ёлка наряжена!':'Уровень ёлки '+shown+' / 20',info);
 
  if(event.completed)h('p','🏅 Медаль «Новый год '+eventYear()+'» • постоянный бонус +1% монет',info);
