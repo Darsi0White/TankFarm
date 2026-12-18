@@ -17,10 +17,10 @@ export async function mountHangar3D(host,options={}){
  host.appendChild(renderer.domElement);
  const scene=new THREE.Scene();
  scene.background=new THREE.Color(0x1b2625);
- scene.fog=new THREE.Fog(0x1b2625,15,28);
+ scene.fog=new THREE.Fog(0x263531,20,45);
  const camera=new THREE.PerspectiveCamera(42,1,.08,120);
- const target=new THREE.Vector3(0,1.3,0);
- let az=0.82,el=0.36,dist=10.4;
+ const target=new THREE.Vector3(-.12,1.54,0);
+ let az=0.76,el=0.31,dist=8.6;
  const mat=(color,metalness=.5,roughness=.74)=>new THREE.MeshStandardMaterial({color,metalness,roughness});
  const olive=mat(0x687666,.35,.82),top=mat(0x839084,.4,.72),side=mat(0x57685e,.38,.84),
  dark=mat(0x343d39,.44,.84),iron=mat(0x444c4a,.76,.53),steel=mat(0x8e9890,.74,.39),
@@ -162,13 +162,75 @@ export async function mountHangar3D(host,options={}){
  box(tank,.45,.05,.42,.90,1.79,0,top).rotation.z=-.12;
  box(tank,.20,.04,.32,1.50,1.81,0,dark).rotation.z=-.42;
  for(let i=0;i<5;i++)sphere(tank,.027,1.66,1.33+i*.09,.53,rivet);
+
+ // MS-1-specific details: irregular armored nose, access hatches,
+ // separate co-axial machine gun and riveted radiator/cylinder fasteners.
+ // Built as real meshes that follow the tank during camera orbit.
+ function plateFromLoops(parent,loops,material){
+  const vertices=[],indices=[];
+  for(const loop of loops)for(const v of loop)vertices.push(...v);
+  const count=loops[0].length;
+  for(let j=0;j<count-2;j++)indices.push(0,j+2,j+1);
+  const cap=(loops.length-1)*count;
+  for(let j=0;j<count-2;j++)indices.push(cap,cap+j+1,cap+j+2);
+  for(let i=0;i<loops.length-1;i++)for(let j=0;j<count;j++){
+   const k=(j+1)%count,a=i*count+j,b=i*count+k,d=(i+1)*count+j,e=(i+1)*count+k;
+   indices.push(a,b,d,b,e,d)
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  const mesh=new THREE.Mesh(geo,material);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh
+ }
+ // Beveled irregular front plate instead of a conventional toy tank nose.
+ plateFromLoops(tank,[
+  [[1.12,1.96,-.69],[1.68,1.70,-.60],[1.76,1.38,-.58],[1.12,1.43,-.75]],
+  [[1.12,1.96,.69],[1.68,1.70,.60],[1.76,1.38,.58],[1.12,1.43,.75]]
+ ],top);
+ // Separate driver's inspection visor and cover plate.
+ box(tank,.19,.085,.38,1.44,1.84,.01,dark).rotation.z=-.42;
+ box(tank,.14,.03,.24,1.48,1.84,.01,black).rotation.z=-.42;
+ for(const sign of [-1,1]){
+  const z=sign*.63;
+  box(tank,.27,.12,.17,.97,1.94,z,steel).rotation.z=-.12;
+  for(let i=0;i<6;i++)sphere(tank,.019,.88+i*.09,1.90,z+sign*.09,rivet,7,5);
+  // Double bogie suspension rocker arms and shock absorbers.
+  for(let i=0;i<4;i++){
+   const x=-1.24+i*.67;
+   beam(tracks,[x,.73,sign*.91],[x+.23,.52,sign*.95],.044,iron);
+   beam(tracks,[x+.23,.52,sign*.95],[x+.45,.77,sign*.91],.044,iron);
+   cylinder(tracks,.062,.062,.26,12,x+.2,.65,sign*1.01,side);
+  }
+  // Hull perimeter has real fasteners, not texture-only dots.
+  for(let i=0;i<17;i++)sphere(tank,.016,-1.62+i*.19,1.57,sign*.76,rivet,6,5);
+ }
+ // Independent machine-gun ball socket offset on the turret face.
+ sphere(turretPivot,.115,.64,.59,-.34,iron,14,9);
+ beam(turretPivot,[.67,.59,-.34],[.91,.59,-.34],.044,steel);
+ sphere(turretPivot,.068,.92,.59,-.34,dark,10,7);
+ // Hinged side access hatch and recessed ventilation.
+ for(const sign of [-1,1]){
+  box(turretPivot,.33,.31,.035,-.23,.54,sign*.746,top);
+  box(turretPivot,.22,.025,.045,-.20,.60,sign*.766,black);
+  for(let i=0;i<6;i++)sphere(turretPivot,.017,-.37+i*.065,.72,sign*.767,rivet,6,5)
+ }
+ // Rear engine grill, reinforcing strips and visible bolts.
+ for(let i=0;i<12;i++){
+  const z=-.55+i*.1;
+  box(tank,.024,.021,.078,-1.21,1.888,z,iron)
+ }
+ box(tank,.33,.09,.55,-1.58,1.91,0,olive);
+
  // Environment: wet concrete, wall ribs and real shadows.
  const floor=new THREE.Mesh(new THREE.PlaneGeometry(34,34),mat(0x5b625b,.16,.91));
  floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
- const wall=box(scene,17,7,.25,0,3,-7,mat(0x404f4c,.26,.91));wall.castShadow=false;
- for(let i=-7;i<=7;i++){
-  box(scene,.055,6,.22,i*1.1,3.0,-6.8,iron);
- }
+ // Walls must NEVER obscure the tank during a complete 360° inspection.
+ // Group the rear wall/ribs; hide it dynamically when the camera travels behind.
+ const backWall=new THREE.Group();scene.add(backWall);
+ const wall=box(backWall,17,7,.25,0,3,-9.5,mat(0x506660,.18,.92));wall.castShadow=false;
+ for(let i=-7;i<=7;i++)box(backWall,.055,6,.22,i*1.1,3.0,-9.32,iron);
+ // Side walls deliberately omitted in the free-orbit viewer.
+
  for(let z=-6;z<=3;z+=2.2){
   const line=box(scene,17,.012,.025,0,.012,z,mat(0x7d817c,.24,.89));
   line.castShadow=false
@@ -193,25 +255,27 @@ export async function mountHangar3D(host,options={}){
   box(scene,1.5,.12,.8,3.9,.95,-3.3,propMat);
   for(let x of [3.25,4.52])for(let z of [-3.6,-3.0])box(scene,.09,.95,.09,x,.48,z,iron);
  }
- scene.add(new THREE.HemisphereLight(0xcce6ff,0x263026,2.1));
- const main=new THREE.DirectionalLight(0xffedcd,3.7);
+ scene.add(new THREE.HemisphereLight(0xe5f2eb,0x39463d,3.0));
+ const main=new THREE.DirectionalLight(0xffedcd,4.4);
  main.position.set(3,11,7);main.castShadow=true;
  main.shadow.mapSize.set(1024,1024);main.shadow.camera.left=-8;
  main.shadow.camera.right=8;main.shadow.camera.top=8;main.shadow.camera.bottom=-8;
  main.shadow.normalBias=.025;scene.add(main);
  const fill=new THREE.DirectionalLight(0x8cadbd,1.1);fill.position.set(-6,4,-3);scene.add(fill);
- let disposed=false,frame=0,lastX=0,lastY=0,pointerDown=false,lastPinch=0;
+ let disposed=false,frame=0,lastPinch=0;
  function updateCamera(){
   el=Math.max(.10,Math.min(1.36,el));
   dist=Math.max(5.5,Math.min(16,dist));
   camera.position.set(target.x+dist*Math.cos(el)*Math.cos(az),
    target.y+dist*Math.sin(el),target.z+dist*Math.cos(el)*Math.sin(az));
-  camera.lookAt(target)
+  camera.lookAt(target);
+  // When the viewer orbits behind the tank, never render the wall in front of it.
+  backWall.visible=camera.position.z>0;
  }
  updateCamera();
  const canvas=renderer.domElement;
  const pointers=new Map();
- function down(e){e.preventDefault();pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});lastX=e.clientX;lastY=e.clientY;pointerDown=true;try{canvas.setPointerCapture(e.pointerId)}catch{}}
+ function down(e){e.preventDefault();pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});try{canvas.setPointerCapture(e.pointerId)}catch{}}
  function move(e){if(!pointers.has(e.pointerId))return;e.preventDefault();
   const prev=pointers.get(e.pointerId);
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
