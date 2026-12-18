@@ -159,7 +159,7 @@ export async function createFieldRenderer({reducedMotion=false}={}){
   renderMap(yaw,winter,states,now=performance.now(),upgrade=0,pitch=Math.asin(16/31),pixels=size){
    if(disposed)return null;pixels=Math.max(size,Math.min(2048,Math.round(pixels)||size));const sig=JSON.stringify(states)+'|'+upgrade;
    const dirty=pixels!==lastSize||sig!==lastSignature||winter!==lastWinter||Math.abs(yaw-lastYaw)>.002||Math.abs(pitch-lastPitch)>.002;
-   if(dirty||(!reducedMotion&&now-lastTime>=85)){
+   if(dirty||(!reducedMotion&&upgrade>=3&&now-lastTime>=60)){
     if(!dirty&&now-lastTime<38&&!Number.isNaN(lastYaw))return sprite;
     updatePlots(states);snowLayer.visible=!!winter;lawn.visible=!winter;level1.visible=upgrade>=1;level2.visible=upgrade>=2;tractor.visible=upgrade>=3;pose(now);
     const a=yaw+Math.PI/4,e=pitch,r=20;

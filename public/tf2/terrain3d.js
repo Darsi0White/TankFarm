@@ -78,7 +78,7 @@ export async function createTerrainRenderer(){
  function render(p){
   if(disposed||p.width<1||p.height<1)return null;
   let next=[p.worldX,p.worldY,p.cols,p.rows,+p.winter,p.district].join(':');if(next!==key){rebuild(p.worldX,p.worldY,p.cols,p.rows,p.winter,p.district);key=next;frame=''}
-  let limit=matchMedia('(pointer: coarse)').matches?2200:3000;
+  let limit=p.interactive?1600:matchMedia('(pointer: coarse)').matches?2200:3000;
   let ratio=Math.min(p.pixelRatio||1,2,limit/Math.max(p.width,p.height));const rw=Math.max(1,Math.round(p.width*ratio)),rh=Math.max(1,Math.round(p.height*ratio));
   let stamp=[key,rw,rh,p.width,p.height,p.scale,p.x,p.y,p.yaw,p.pitch].join(':');if(stamp===frame)return cached;
   if(rw!==pw||rh!==ph){renderer.setSize(rw,rh,false);cached.width=rw;cached.height=rh;pw=rw;ph=rh}

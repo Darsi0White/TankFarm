@@ -316,12 +316,12 @@ export async function createMapHangarSprite({onReady=()=>{},reducedMotion=false}
    const p=model?motion(now):0;
    // At most 20 renders/s during rotation or animated travel, cached at rest.
    const changed=dirty||pixels!==lastSize||Math.abs(yaw-lastYaw)>.003||Math.abs(pitch-lastPitch)>.003||winter!==lastWinter||Math.abs(p-lastMotion)>.014;
-   if(changed&&(dirty||pixels!==lastSize||winter!==lastWinter||Math.abs(yaw-lastYaw)>.003||Math.abs(pitch-lastPitch)>.003||now-lastRender>=50)){
+   if(changed&&(dirty||pixels!==lastSize||winter!==lastWinter||Math.abs(yaw-lastYaw)>.003||Math.abs(pitch-lastPitch)>.003||now-lastRender>=40)){
     const a=yaw+Math.PI/4,e=pitch,r=20;
     camera.position.set(r*Math.cos(e)*Math.sin(a),r*Math.sin(e),r*Math.cos(e)*Math.cos(a));camera.lookAt(0,0,0);
     snow.visible=!!winter;setTankPosition(p);
     if(sprite.width!==pixels){sprite.width=sprite.height=pixels;renderer.setSize(pixels,pixels,false)}
-    renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);
+    renderer.shadowMap.needsUpdate=dirty||winter!==lastWinter||Math.abs(p-lastMotion)>.014||!Number.isFinite(lastMotion);renderer.render(scene,camera);
     spriteCtx.clearRect(0,0,pixels,pixels);spriteCtx.drawImage(renderer.domElement,0,0);
     lastYaw=yaw;lastPitch=pitch;lastSize=pixels;lastWinter=winter;lastMotion=p;lastRender=now;dirty=false
    }

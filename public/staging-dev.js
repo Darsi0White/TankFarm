@@ -3,7 +3,7 @@
 // is explicitly excluded, even if this file is copied by accident.
 (function(){
 if(!window.__TANKFARM_DEV_ALLOWED__ || location.hostname!=='tankfarm-staging.cvote3.workers.dev')return;
-let opened=false;
+let opened=false,devTrophyCountry=0,devTrophyIndex=0,devArchGroup=0,devArchIndex=0;
 const copy=v=>JSON.parse(JSON.stringify(v));
 const initialState=()=>({data:copy(data),farm:copy(farm)});
 let snapshot=null;
@@ -156,6 +156,22 @@ function draw(){
  button(rw,'📩 Выдать письмо с опытом',()=>{fakeReward(amount.value);refresh()});
  button(line(panel),'🎯 Создать тестовый бой: серебро + опыт + урон',()=>{fakeTankBattle();refresh()});
  button(line(panel),'🧹 Очистить тестовый прогресс и начать сначала',()=>{ensureActive();data=[];farm={coins:3000,xp:0,house:1,plots:[null,null],stock:{},mail:[],paid:{},jobs:[],build:{},decor:[],trees:[],lastAid:0,nick:boundTankNickname};devAllBuildings=false;refresh()});
+ headline('Трофеи и археологические находки');
+ function options(select,values,index){select.replaceChildren();values.forEach((v,i)=>{let o=node(select,'option',v);o.value=String(i)});select.value=String(Math.max(0,Math.min(index,values.length-1)))}
+ node(panel,'label','Страна путешествия');
+ const tc=node(line(panel),'select'),ti=node(line(panel),'select');
+ options(tc,countries,devTrophyCountry);options(ti,trophyNames[devTrophyCountry],devTrophyIndex);
+ tc.onchange=()=>{devTrophyCountry=Number(tc.value);devTrophyIndex=0;options(ti,trophyNames[devTrophyCountry],0)};ti.onchange=()=>devTrophyIndex=Number(ti.value);
+ function giveTrophy(all,display){ensureActive();let c=countries[devTrophyCountry],names=all?trophyNames[devTrophyCountry]:[trophyNames[devTrophyCountry][devTrophyIndex]],owned=(farm.travelTrophies??={})[c]??={};for(let n of names)owned[n]=Math.max(1,Number(owned[n])||0);if(display){let shelf=(farm.trophyDisplay??={})[c]||[];farm.trophyDisplay[c]=[...new Set([...shelf,...names])].slice(0,10)}refresh()}
+ let tr=line(panel);button(tr,'Выдать трофей',()=>giveTrophy(false,false),!!devSnapshot);button(tr,'Выдать и выставить',()=>giveTrophy(false,true),!!devSnapshot);
+ button(line(panel),'Выдать и выставить все 10 этой страны',()=>giveTrophy(true,true),!!devSnapshot);
+ node(panel,'label','Категория раскопок');
+ const ac=node(line(panel),'select'),ai=node(line(panel),'select');options(ac,archGroups.map(g=>g[0]),devArchGroup);options(ai,archGroups[devArchGroup][1],devArchIndex);
+ ac.onchange=()=>{devArchGroup=Number(ac.value);devArchIndex=0;options(ai,archGroups[devArchGroup][1],0)};ai.onchange=()=>devArchIndex=Number(ai.value);
+ function giveArtifact(all,display){ensureActive();let names=all?archGroups[devArchGroup][1]:[archGroups[devArchGroup][1][devArchIndex]];farm.collection??={};farm.archSeen??={};for(let n of names){farm.collection[n]=Math.max(1,Number(farm.collection[n])||0);farm.archSeen[n]=true}if(display){let key=String(devArchGroup),shelf=(farm.trophyArtifactDisplay??={})[key]||[];farm.trophyArtifactDisplay[key]=[...new Set([...shelf,...names])].slice(0,10)}refresh()}
+ let ar=line(panel);button(ar,'Выдать находку',()=>giveArtifact(false,false),!!devSnapshot);button(ar,'Выдать и выставить',()=>giveArtifact(false,true),!!devSnapshot);
+ button(line(panel),'Выдать и выставить все 10 находок категории',()=>giveArtifact(true,true),!!devSnapshot);
+ node(panel,'p','Выданные предметы видны в трофейной; археологические находки также открываются в библиотеке. Только в песочнице.').className='devmuted';
  headline('🎄 Новогодний ивент 2027');
  const holiday=window.tankFarmHolidayPreview;
  if(holiday){
