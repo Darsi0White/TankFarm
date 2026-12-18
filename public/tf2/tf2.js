@@ -876,6 +876,8 @@ function initializeHangarInterior(panel){
   room.classList.remove('tf2Hangar3DReady');
   room.innerHTML=hangarSceneMarkup(shown,decor);
   if(shown!==0)return;
+  const loadLabel=room.querySelector('.tf2HangarFloorCaption');
+  if(loadLabel)loadLabel.textContent='МС-1 · загружается оригинальная 3D-модель…';
   const sceneHost=document.createElement('div');sceneHost.className='tf2Hangar3DViewport';
   sceneHost.setAttribute('aria-label','3D модель МС-1. Вращай пальцем или мышью; двумя пальцами меняй масштаб.');
   room.querySelector('.tf2HangarRoom').appendChild(sceneHost);
@@ -888,7 +890,7 @@ function initializeHangarInterior(panel){
     if(requestId!==hangar3DRequest)return;
     const label=room.querySelector('.tf2HangarFloorCaption');
     if(status==='loaded'){if(label)label.textContent='МС-1 · оригинальная 3D-модель'}
-    else if(status==='fallback'&&label)label.textContent='МС-1 · модель в процессе публикации'
+    else if(status==='fallback'&&label){label.textContent='МС-1 · ошибка загрузки GLB, показана резервная модель';label.title=String(err?.message||err||'Ошибка загрузки')}
    }
   })).then(controller=>{
    if(requestId!==hangar3DRequest||!sceneHost.isConnected){controller.dispose();return}
