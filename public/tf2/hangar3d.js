@@ -100,20 +100,59 @@ export async function mountHangar3D(host,options={}){
   box(tank,3.10,.13,.28,-.22,1.09,z-sign*.09,side);
   for(let i=0;i<7;i++)box(tank,.06,.20,.10,-1.45+i*.43,1.13,z-sign*.09,dark);
  }
- // Hull profile: lower bathtub, upper bevel and prominent forward glacis.
- box(tank,3.55,.47,1.50,-.22,1.18,0,side);
- box(tank,3.20,.32,1.36,-.30,1.58,0,olive);
- const glacis=box(tank,.79,.53,1.36,1.32,1.60,0,top);glacis.rotation.z=-.42;
- const nose=box(tank,.33,.32,1.40,1.63,1.35,0,side);nose.rotation.z=-.16;
- box(tank,.50,.30,1.44,-1.73,1.55,0,olive);
- // Distinctive long tail / trench-crossing skid at the rear.
+ // T-18 hull: low, narrow, strongly faceted superstructure, no boxy car silhouette.
+ // Armor uses continuous 8-sided sectional geometry, with a sharply sloped front plate.
+ const hullArmor=mat(0x6d7b6d,.45,.75);
+ hullArmor.side=THREE.DoubleSide;
+ const polyHull=(sections,material)=>{
+  const n=sections[0].length,pts=sections.flat();
+  const geo=new THREE.BufferGeometry(),indices=[];
+  for(let i=0;i<sections.length-1;i++)for(let j=0;j<n;j++){
+   const k=(j+1)%n,a=i*n+j,b=i*n+k,d=(i+1)*n+j,e=(i+1)*n+k;
+   indices.push(a,b,d,b,e,d)
+  }
+  for(let j=1;j<n-1;j++){indices.push(0,j,j+1);indices.push((sections.length-1)*n,(sections.length-1)*n+j+1,(sections.length-1)*n+j)}
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pts.flat(),3));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  const mesh=new THREE.Mesh(geo,material);mesh.castShadow=true;mesh.receiveShadow=true;tank.add(mesh);return mesh
+ };
+ polyHull([
+  [[-1.72,.92,-.62],[-1.72,.92,.62],[-1.38,.88,.72],[1.08,.88,.72],[1.65,1.08,.56],[1.65,1.08,-.56],[1.08,.88,-.72],[-1.38,.88,-.72]],
+  [[-1.72,1.43,-.56],[-1.72,1.43,.56],[-1.38,1.48,.67],[1.01,1.48,.67],[1.53,1.54,.48],[1.53,1.54,-.48],[1.01,1.48,-.67],[-1.38,1.48,-.67]]
+ ],side);
+ polyHull([
+  [[-1.71,1.43,-.56],[-1.71,1.43,.56],[-1.38,1.48,.67],[.91,1.48,.67],[1.52,1.54,.48],[1.52,1.54,-.48],[.91,1.48,-.67],[-1.38,1.48,-.67]],
+  [[-1.48,1.97,-.46],[-1.48,1.97,.46],[-1.08,1.97,.54],[.59,1.97,.54],[1.14,1.93,.36],[1.14,1.93,-.36],[.59,1.97,-.54],[-1.08,1.97,-.54]]
+ ],hullArmor);
+ // Ribbed engine deck and a long tapered frontal glacis between track guards.
+ box(tank,.92,.055,1.04,-1.23,1.985,0,top);
+ for(let i=0;i<10;i++)box(tank,.035,.015,.87,-1.62+i*.086,2.017,0,dark);
+ const driver=box(tank,.34,.13,.43,1.03,1.91,0,top);driver.rotation.z=-.22;
+ const vision=box(tank,.23,.04,.27,1.17,1.99,0,black);vision.rotation.z=-.24;
  for(const sign of [-1,1]){
-  beam(tank,[-1.72,1.27,sign*.67],[-2.63,1.78,sign*.51],.085,iron);
-  beam(tank,[-2.63,1.78,sign*.51],[-2.80,2.25,sign*.49],.076,iron);
-  beam(tank,[-2.80,2.25,sign*.49],[-2.57,2.35,sign*.49],.07,iron);
-  beam(tank,[-2.57,2.35,sign*.49],[-2.38,1.94,sign*.51],.066,iron);
-  box(tank,.95,.055,.16,-2.16,1.68,sign*.53,steel).rotation.z=-.36;
+  // Horizontal riveted fenders follow the actual upper track contour.
+  box(tank,3.54,.072,.22,-.20,1.59,sign*.91,top);
+  box(tank,.58,.07,.29,1.28,1.56,sign*.89,side).rotation.z=-.30;
  }
+ // Welded-on trench crossing tail is a BROAD armor trough, NOT exposed handlebars.
+ const tailMat=mat(0x68776e,.46,.74);tailMat.side=THREE.DoubleSide;
+ // long sloped lower plate, flared upward rear panels, closing crosspiece
+ polyHull([
+  [[-1.53,1.10,-.58],[-1.53,1.10,.58],[-1.71,1.10,.57],[-1.71,1.10,.48],[-1.71,1.10,-.48],[-1.71,1.10,-.57]],
+  [[-2.67,1.48,-.43],[-2.67,1.48,.43],[-2.67,1.48,.42],[-2.67,1.48,.32],[-2.67,1.48,-.32],[-2.67,1.48,-.42]]
+ ],tailMat);
+ for(const sign of [-1,1]){
+  const z=sign*.49;
+  // Tail is a continuous sheet armor side with triangular rising end.
+  polyHull([
+   [[-1.68,1.13,z],[-2.77,1.55,sign*.37],[-2.82,1.94,sign*.37],[-2.60,2.05,sign*.38]],
+   [[-1.68,1.17,z+sign*.055],[-2.77,1.57,sign*.43],[-2.82,1.94,sign*.43],[-2.60,2.07,sign*.44]]
+  ],tailMat);
+  beam(tank,[-1.67,1.22,z],[-2.77,1.55,sign*.4],.037,dark);
+  beam(tank,[-2.77,1.55,sign*.4],[-2.82,1.94,sign*.4],.036,dark);
+  for(let i=0;i<9;i++)sphere(tank,.022,-1.80-i*.108,1.24+i*.039,z-sign*i*.009,rivet,7,5);
+ }
+ box(tank,.14,.10,.80,-2.76,1.92,0,iron);
  // Fenders and structural seams.
  for(const sign of [-1,1]){
   box(tank,3.55,.09,.26,-.21,1.69,sign*.86,top);
@@ -124,40 +163,44 @@ export async function mountHangar3D(host,options={}){
  // Engine deck and engine-side ventilation slats.
  box(tank,1.04,.075,1.23,-1.13,1.83,0,top);
  for(let i=0;i<10;i++)box(tank,.036,.012,.93,-1.56+i*.095,1.879,0,dark);
- const turretPivot=new THREE.Group();turretPivot.position.set(.13,1.92,0);tank.add(turretPivot);
- poly(turretPivot,.78,.15,12,0,.03,0,dark);
- // MS-1 faceted vertical riveted turret with raised shoulder and eight angled faces.
- const turret=poly(turretPivot,.76,.85,8,0,.54,0,olive,.70);
- turret.rotation.y=Math.PI/8;
- poly(turretPivot,.69,.085,8,0,1.015,0,top,.64).rotation.y=Math.PI/8;
- // Roof hatch; prominent large shallow hemispherical commander dome.
- const dome=cylinder(turretPivot,.55,.55,.15,24,-.05,1.10,0,dark);
- const cupola=new THREE.Mesh(new THREE.SphereGeometry(.56,28,12,0,Math.PI*2,0,Math.PI/2),top);
- cupola.position.set(-.05,1.16,0);
- cupola.castShadow=true;turretPivot.add(cupola);
- cylinder(turretPivot,.45,.45,.03,24,-.05,1.17,0,steel);
- for(let i=0;i<24;i++){
-  const a=i/24*Math.PI*2;
-  sphere(turretPivot,.017,-.05+Math.cos(a)*.5,1.13,Math.sin(a)*.5,rivet,7,5)
+ const turretPivot=new THREE.Group();turretPivot.position.set(.13,2.05,0);tank.add(turretPivot);
+ const turretPlate=mat(0x748275,.45,.73),facetMetal=mat(0x66756a,.44,.77);
+ // HIGH faceted turret: upright flat armored plates and polygonal shoulders,
+ // NOT a round cylinder with an oversized sphere hat.
+ poly(turretPivot,.77,.13,8,-.03,.04,0,dark,.72).rotation.y=Math.PI/8;
+ const armorTurret=poly(turretPivot,.75,1.16,7,-.02,.67,0,turretPlate,.64);
+ armorTurret.rotation.y=Math.PI/7;
+ const roof=poly(turretPivot,.65,.14,7,-.02,1.31,0,facetMetal,.53);
+ roof.rotation.y=Math.PI/7;
+ // Small low commander's hatch, significantly narrower than the armored turret.
+ cylinder(turretPivot,.34,.37,.075,20,-.08,1.42,0,iron);
+ const cap=new THREE.Mesh(new THREE.SphereGeometry(.35,24,10,0,Math.PI*2,0,Math.PI/2),top);
+ cap.scale.y=.35;cap.position.set(-.08,1.45,0);
+ cap.castShadow=true;turretPivot.add(cap);
+ cylinder(turretPivot,.33,.33,.045,20,-.08,1.44,0,steel);
+ for(let i=0;i<18;i++){
+  const theta=i*Math.PI*2/18;
+  sphere(turretPivot,.014,-.08+Math.cos(theta)*.33,1.435,Math.sin(theta)*.33,rivet,6,5)
  }
- // Eight turret facets have rivet rows, slits and plate seams.
- for(let i=0;i<8;i++){
-  const a=(i+.5)/8*Math.PI*2+Math.PI/8,rad=.73;
-  for(let j=0;j<7;j++){
-   const yy=.25+j*.115;
-   const rad2=rad-(yy-.25)*.065;
-   sphere(turretPivot,.017,Math.cos(a)*rad2,yy,Math.sin(a)*rad2,rivet,6,5)
+ // Rows of bolts sit on corners of individual flat armor facets.
+ for(let i=0;i<7;i++){
+  const angle=(i+.5)*Math.PI*2/7+Math.PI/7;
+  for(let j=0;j<10;j++){
+   let yy=.22+j*.106;
+   const radius=.748-(yy-.2)*.095;
+   sphere(turretPivot,.016,Math.cos(angle)*radius-.02,yy,Math.sin(angle)*radius,rivet,6,5)
   }
  }
  for(const sign of [-1,1]){
-  box(turretPivot,.28,.31,.035,-.05,.65,sign*.715,dark);
-  box(turretPivot,.17,.025,.045,-.05,.74,sign*.745,black)
+  box(turretPivot,.18,.38,.032,-.10,.76,sign*.715,dark);
+  box(turretPivot,.10,.024,.048,-.10,.84,sign*.74,black)
  }
- // True short 37mm gun, distinct rectangular mantlet and muzzle opening.
- box(turretPivot,.22,.33,.48,.72,.69,0,iron);
- beam(turretPivot,[.78,.70,0],[1.68,.70,0],.112,steel,20);
- beam(turretPivot,[1.68,.70,0],[1.83,.70,0],.139,iron,20);
- beam(turretPivot,[1.835,.70,0],[1.854,.70,0],.076,black,20);
+ // Rectangular gun collar on the forward turret plate with short 37-mm barrel.
+ const mantlet=box(turretPivot,.24,.31,.39,.69,.79,0,iron);
+ mantlet.rotation.z=.08;
+ beam(turretPivot,[.78,.79,0],[1.44,.79,0],.088,steel,20);
+ beam(turretPivot,[1.44,.79,0],[1.55,.79,0],.104,iron,20);
+ beam(turretPivot,[1.56,.79,0],[1.58,.79,0],.051,black,20);
  // Upper hull hatch and bevelled front driver vision opening.
  box(tank,.45,.05,.42,.90,1.79,0,top).rotation.z=-.12;
  box(tank,.20,.04,.32,1.50,1.81,0,dark).rotation.z=-.42;
@@ -205,14 +248,14 @@ export async function mountHangar3D(host,options={}){
   for(let i=0;i<17;i++)sphere(tank,.016,-1.62+i*.19,1.57,sign*.76,rivet,6,5);
  }
  // Independent machine-gun ball socket offset on the turret face.
- sphere(turretPivot,.115,.64,.59,-.34,iron,14,9);
- beam(turretPivot,[.67,.59,-.34],[.91,.59,-.34],.044,steel);
- sphere(turretPivot,.068,.92,.59,-.34,dark,10,7);
+ sphere(turretPivot,.105,.65,.67,-.34,iron,14,9);
+ beam(turretPivot,[.71,.67,-.34],[.97,.67,-.34],.042,steel);
+ sphere(turretPivot,.059,.98,.67,-.34,dark,10,7);
  // Hinged side access hatch and recessed ventilation.
  for(const sign of [-1,1]){
-  box(turretPivot,.33,.31,.035,-.23,.54,sign*.746,top);
-  box(turretPivot,.22,.025,.045,-.20,.60,sign*.766,black);
-  for(let i=0;i<6;i++)sphere(turretPivot,.017,-.37+i*.065,.72,sign*.767,rivet,6,5)
+  box(turretPivot,.29,.34,.035,-.23,.72,sign*.70,top);
+  box(turretPivot,.18,.025,.045,-.20,.78,sign*.72,black);
+  for(let i=0;i<6;i++)sphere(turretPivot,.017,-.37+i*.065,.90,sign*.73,rivet,6,5)
  }
  // Rear engine grill, reinforcing strips and visible bolts.
  for(let i=0;i<12;i++){
