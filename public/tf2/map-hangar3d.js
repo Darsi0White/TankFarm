@@ -315,7 +315,7 @@ export async function createMapHangarSprite({onReady=()=>{},reducedMotion=false}
    const p=model?motion(now):0;
    // At most 20 renders/s during rotation or animated travel, cached at rest.
    const changed=dirty||Math.abs(yaw-lastYaw)>.003||winter!==lastWinter||Math.abs(p-lastMotion)>.014;
-   if(changed&&(dirty||winter!==lastWinter||now-lastRender>=50)){
+   if(changed&&(dirty||winter!==lastWinter||Math.abs(yaw-lastYaw)>.003||now-lastRender>=50)){
     const a=yaw+Math.PI/4,e=Math.asin(16/31),r=20;
     camera.position.set(r*Math.cos(e)*Math.sin(a),r*Math.sin(e),r*Math.cos(e)*Math.cos(a));camera.lookAt(0,0,0);
     snow.visible=!!winter;setTankPosition(p);

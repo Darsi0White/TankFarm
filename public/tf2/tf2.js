@@ -5,7 +5,7 @@
 'use strict';
 if(location.hostname!=='tankfarm-staging.cvote3.workers.dev')return;
 let open=false, raf=0,canvas,ctx,overlay,scene,launch,resizeObserver;
-let view={x:0,y:0,zoom:1,yaw:0},pointer=new Map(),moving=false,lastPosition=null,lastDistance=0,clock=0;
+let targetYaw=0,lastDrawTime=-Infinity,layoutMode=false,layoutPicked=null,layoutDrag=null,layoutEpoch='',view={x:0,y:0,zoom:1,yaw:0},pointer=new Map(),moving=false,lastPosition=null,lastDistance=0,clock=0;
 let WORLD_X=37,WORLD_Y=26,HALF_X=31,HALF_Y=16;
 const cropColors=['#78ba65','#a0c95e','#e7c45e','#ef9c55','#c69b71','#a5d681'];
 const tiles=[],wood=[];
@@ -193,29 +193,60 @@ const loveZone={name:'День всех влюблённых',kind:'love',x:0,y:
 function loveActive(){return window.TF2SeasonalBridge?.active?.()===true}
 function winterActive(){return window.TF2HolidayBridge?.active?.()===true}
 let visibleZones=[],worldCols=3,worldRows=2,worldSignature='';
+// Preserve assigned building lots in the farm save. Unlocked buildings fill free lots.
 function rebuildWorld(force=false){
  const active=ZONES.filter(availableZone);
- if(winterActive())active.push(winterZone);
- if(loveActive())active.push(loveZone);
- const signature=active.map(z=>z.name).join('|');
+ if(winterActive())active.push(winterZone);if(loveActive())active.push(loveZone);
+ const saved=window.TF2EstateBridge?.estateLayout?.()||{};
+ const signature=active.map(z=>z.name+':'+(saved[z.name]??'-')).join('|')+'|'+layoutMode;
  if(!force&&signature===worldSignature)return false;
- const old=worldSignature;worldSignature=signature;
- // Fixed grid slots preserve the positions of previously unlocked buildings.
- // New buildings extend the estate southward, instead of reshuffling the old map.
- worldCols=3;
- worldRows=Math.max(1,Math.ceil(active.length/worldCols));
- const spacing=11;
- // Each lot measures up to 6.6×6 units (the hangar is the largest).
- // Streets are in the free 4-unit corridor between 11-unit lot centers.
- WORLD_X=5+(worldCols-1)*spacing+10;
- WORLD_Y=5+(worldRows-1)*spacing+10;
- active.forEach((z,i)=>{
-  z.x=5+(i%worldCols)*spacing;
-  z.y=5+Math.floor(i/worldCols)*spacing;
- });
+ worldSignature=signature;worldCols=3;
+ const used=new Set();
+ const place=(z,slot)=>{used.add(slot);z.slot=slot;z.x=5+(slot%worldCols)*11;z.y=5+Math.floor(slot/worldCols)*11};
+ // First reserve all saved slots, then put newly unlocked structures in the first empty slot.
+ for(const z of active){const slot=saved[z.name];if(Number.isInteger(slot)&&slot>=0&&slot<60&&!used.has(slot))place(z,slot);else z.slot=-1}
+ for(const z of active)if(z.slot<0){let slot=0;while(used.has(slot))slot++;place(z,slot)}
+ const highest=Math.max(0,...used);worldRows=Math.max(1,Math.ceil(active.length/worldCols),Math.floor(highest/worldCols)+1);
+ if(layoutMode&&worldRows<20&&used.size===worldRows*worldCols)worldRows++;
+ WORLD_X=5+(worldCols-1)*11+10;WORLD_Y=5+(worldRows-1)*11+10;
  visibleZones=active;
- if(old&&old!==signature){view.zoom=Math.min(view.zoom,1.5)}
  return true
+}
+function layoutNotice(message){const label=overlay.querySelector('#tf2LayoutNotice');if(label)label.textContent=message}
+function setLayoutMode(next){
+ layoutMode=!!next;layoutPicked=null;layoutDrag=null;
+ const button=overlay.querySelector('#tf2LayoutEdit');button.classList.toggle('active',layoutMode);button.setAttribute('aria-pressed',String(layoutMode));button.textContent=layoutMode?'✓ Готово':'✥ Расставить постройки';
+ overlay.querySelector('#tf2LayoutNotice').hidden=!layoutMode;
+ overlay.querySelector('#tf2LayoutReset').hidden=!layoutMode;
+ layoutNotice('Выбери постройку и нажми на участок: можно поменять здания местами или занять свободный участок.');
+ rebuildWorld(true);renderOnce()
+}
+function worldAt(e){
+ const r=scene.getBoundingClientRect(),sc=view.zoom*fitScale(r.width,r.height);
+ const px=(e.clientX-r.left-r.width*.5-view.x)/sc,py=(e.clientY-r.top-r.height*.49-view.y)/sc;
+ const rx=(py/HALF_Y+px/HALF_X)/2,ry=(py/HALF_Y-px/HALF_X)/2,c=Math.cos(view.yaw),sn=Math.sin(view.yaw);
+ return {x:rx*c+ry*sn+WORLD_X/2,y:-rx*sn+ry*c+WORLD_Y/2}
+}
+function lotAt(e){
+ const hit=pickZone(e);if(hit&&layoutPicked?.name!==hit.name)return hit.slot;
+ const p=worldAt(e),col=Math.floor((p.x-3)/11),row=Math.floor((p.y-3)/11);
+ return col>=0&&col<worldCols&&row>=0&&row<worldRows?row*worldCols+col:-1
+}
+function moveLot(source,slot){
+ if(!source||slot<0||slot>=60||source.slot===slot)return false;
+ const slots=Object.fromEntries(visibleZones.map(z=>[z.name,z.slot]));
+ const occupant=visibleZones.find(z=>z.slot===slot);if(occupant)slots[occupant.name]=source.slot;
+ slots[source.name]=slot;
+ const result=window.TF2EstateBridge?.saveEstateLayout?.(slots);
+ if(!result?.ok){layoutNotice(result?.error||'Не удалось сохранить расположение');return false}
+ layoutPicked=null;rebuildWorld(true);layoutNotice('Расположение сохранено. Выбери следующую постройку.');renderOnce();return true
+}
+function layoutTap(e){
+ const z=pickZone(e);
+ if(layoutPicked){const slot=lotAt(e);if(slot===layoutPicked.slot){layoutPicked=null;layoutNotice('Выбери постройку.')}else if(slot>=0)moveLot(layoutPicked,slot);return}
+ const p=worldAt(e),slot=Math.floor((p.y-3)/11)*worldCols+Math.floor((p.x-3)/11);
+ const chosen=z||visibleZones.find(x=>x.slot===slot);
+ if(chosen){layoutPicked=chosen;layoutNotice(chosen.label+': выбери новый участок или перетащи постройку.')}
 }
 let selectedZone=null,dragged=false,downPosition=null;
 let interiorActive=false,originalPositions=new Map();
@@ -354,7 +385,7 @@ function disposeMapHangar(){
 function ensureMapHangar(){
  if(mapHangarSprite||mapHangarLoading||mapHangarFailed||!open||interiorActive)return;
  const request=++mapHangarRequest;mapHangarLoading=true;
- import('/tf2/map-hangar3d.js?v=20261218-exterior-hangar1')
+ import('/tf2/map-hangar3d.js?v=20261218-house-layout4')
  .then(module=>module.createMapHangarSprite({reducedMotion:prefersReduced,onReady:()=>{if(request===mapHangarRequest)renderOnce()}}))
  .then(sprite=>{
   if(request!==mapHangarRequest){sprite.dispose();return}
@@ -441,7 +472,7 @@ function disposeFieldRenderer(){
 function ensureFieldRenderer(){
  if(fieldRenderer||fieldLoading||fieldFailed||!open)return;
  const request=++fieldRequest;fieldLoading=true;
- import('/tf2/field3d.js?v=20261218-field-camera3')
+ import('/tf2/field3d.js?v=20261218-house-layout4')
  .then(module=>module.createFieldRenderer({reducedMotion:prefersReduced}))
  .then(renderer=>{
   if(request!==fieldRequest||!open){renderer.dispose();return}
@@ -468,6 +499,18 @@ function currentFieldStates(now){
  }
  return fieldStates;
 }
+window.TF2MountFieldUpgrade=side=>{
+ if(!fieldInInterior())return;
+ const state=window.TF2EstateBridge?.field?.();if(!state)return;
+ const wrap=document.createElement('section');wrap.className='tf2FieldUpgrade';side.append(wrap);
+ const heading=document.createElement('h3');heading.textContent='Улучшения поля · '+state.level+'/3';wrap.append(heading);
+ const descriptions=['Обычные грядки','Ухоженное поле и ограда','Хозяйственные припасы и оборудование','Работающий трактор'];
+ const note=document.createElement('p');note.textContent=descriptions[state.level];wrap.append(note);
+ if(state.level===3)return;
+ const button=document.createElement('button');button.textContent='Улучшить до '+(state.level+1)+' · '+format(state.nextCost)+' монет';button.disabled=state.coins<state.nextCost||(state.level===2&&!state.machines);wrap.append(button);
+ if(state.level===2&&!state.machines){const hint=document.createElement('p');hint.textContent='Требуются купленные культиватор и сеялка (уровень усадьбы 100).';wrap.append(hint)}
+ button.onclick=()=>{const result=window.TF2EstateBridge?.upgradeField?.();if(!result?.ok)note.textContent=result?.error||'Не удалось улучшить поле';else refreshViewData()}
+};
 window.TF2MountFieldOverview=board=>{
  if(!fieldInInterior())return;
  const canvas=document.createElement('canvas');
@@ -479,7 +522,7 @@ function drawFieldOverview(){
  if(!fieldRenderer)return;
  const canvas=overlay.querySelector('.tf2FieldOverview');if(!canvas)return;
  try{
-  const now=performance.now(),image=fieldRenderer.renderMap(.30,winterActive(),currentFieldStates(now),now);
+  const now=performance.now(),image=fieldRenderer.renderMap(.30,winterActive(),currentFieldStates(now),now,window.TF2EstateBridge?.field?.().level||0);
   if(!image)return;
   const g=canvas.getContext('2d');g.clearRect(0,0,640,390);
   g.drawImage(image,0,125,640,390,0,0,640,390)
@@ -490,7 +533,7 @@ function modelField(z){
  if(fieldRenderer){
   try{
    const now=performance.now();
-   const image=fieldRenderer.renderMap(view.yaw,winterActive(),currentFieldStates(now),now);
+   const image=fieldRenderer.renderMap(view.yaw,winterActive(),currentFieldStates(now),now,window.TF2EstateBridge?.field?.().level||0);
    if(image){const p=iso(z.x+3.1,z.y+2.8),size=fieldRenderer.logicalSize;ctx.drawImage(image,p.x-size/2,p.y-size/2,size,size);return}
   }catch(err){console.warn('TankFarm field map render:',err);disposeFieldRenderer();fieldFailed=true}
  }
@@ -531,6 +574,48 @@ function modelCupid(z){
  ctx.restore();
  labelAbove(x,y,135,'💘 Купидон · уровень '+(window.TF2SeasonalBridge?.level?.()||1));
 }
+// Real 3D architecture and freely placeable interior furniture.
+let houseRenderer=null,houseLoading=false,houseFailed=false,houseRequest=0,roomController=null;
+function houseInInterior(){return open&&interiorActive&&overlay.querySelector('#tf2InteriorName')?.textContent==='Дом'}
+function houseInfo(){return window.TF2EstateBridge?.houseVisual?.()||{stage:1,type:0,step:0,name:'Ветхий барак',wall:'#79644c',roof:'#51483b'}}
+function disposeRoom(){if(roomController){roomController.dispose();roomController=null}}
+function disposeHouseRenderer(){houseRequest++;houseLoading=false;disposeRoom();if(houseRenderer){houseRenderer.dispose();houseRenderer=null}}
+function fillHouseVisuals(){
+ if(!houseInInterior()||!houseRenderer)return;
+ const info=houseInfo();
+ const door=overlay.querySelector('[data-tf2-house-exterior]');
+ if(door){
+  const img=houseRenderer.exterior(info,.35,winterActive());if(img){let ca=document.createElement('canvas');ca.width=768;ca.height=560;ca.className='tf2HousePreview';ca.getContext('2d').drawImage(img,0,45,768,560,0,0,768,560);door.replaceChildren(ca)}
+ }
+ const room=overlay.querySelector('[data-tf2-room]');
+ if(room?.roomItems){
+  if(roomController?.host!==room){disposeRoom();room.replaceChildren();roomController=houseRenderer.mountRoom(room,info,room.roomItems,window.TF2EstateBridge?.roomLayout?.()||{},(name,pose)=>window.TF2EstateBridge?.saveRoomItem?.(name,pose))}
+ }
+ for(const pic of overlay.querySelectorAll('[data-tf2-furniture]')){
+  if(pic.dataset.ready==='yes')continue;
+  const [i,n,t]=pic.dataset.tf2Furniture.split(':').map(Number);
+  const src=houseRenderer.card(i,n,t);if(src){const im=document.createElement('img');im.src=src;im.alt='';im.className='tf2FurniturePreview';pic.replaceChildren(im);pic.dataset.ready='yes'}
+ }
+}
+function ensureHouse(){
+ if(houseRenderer||houseLoading||houseFailed||!open)return;
+ houseLoading=true;const request=++houseRequest;
+ import('/tf2/house3d.js?v=20261218-house-layout4').then(m=>m.createHouseRenderer()).then(r=>{
+  if(request!==houseRequest||!open){r.dispose();return}houseLoading=false;houseRenderer=r;try{fillHouseVisuals()}catch(e){console.warn('TankFarm house preview:',e)}renderOnce()
+ }).catch(e=>{if(request!==houseRequest)return;houseLoading=false;houseFailed=true;console.warn('TankFarm house 3D:',e);renderOnce()})
+}
+window.TF2MountHouseExterior=door=>{if(!houseInInterior())return;door.dataset.tf2HouseExterior='1';ensureHouse();if(houseRenderer)queueMicrotask(()=>{if(door.isConnected)fillHouseVisuals()})};
+window.TF2MountRoom=(parent,stage,data,items)=>{
+ if(!houseInInterior())return;disposeRoom();const host=document.createElement('div');host.dataset.tf2Room='1';host.className='tf2RoomHost';host.roomItems=items.map((name,index)=>({name,index,level:Math.max(0,Math.min(5,Number(data[name])||0))}));host.textContent='Загрузка 3D-интерьера…';parent.append(host);ensureHouse();if(houseRenderer)queueMicrotask(()=>{if(host.isConnected)fillHouseVisuals()})
+};
+window.TF2MountFurnitureCard=(pic,i,n,t)=>{if(!houseInInterior()||!n)return;pic.dataset.tf2Furniture=[i,n,t].join(':');ensureHouse();if(houseRenderer)queueMicrotask(()=>{if(pic.isConnected)fillHouseVisuals()})};
+function modelHouse(z){
+ ensureHouse();
+ if(houseRenderer){try{const img=houseRenderer.exterior(houseInfo(),view.yaw,winterActive());if(img){const p=iso(z.x+3.1,z.y+2.7),d=houseRenderer.logicalSize;ctx.drawImage(img,p.x-d/2,p.y-d/2,d,d);return}}catch(e){console.warn('TankFarm house map:',e);disposeHouseRenderer();houseFailed=true}}
+ if(houseFailed)modelBuilding(z,{w:3.7,d:3.3,h:71,wall:'#dec6a6',roof:'#b76851',style:'cottage'});
+ else {rectIso(z.x,z.y,6.6,5.7,1,'#91a677','#607b51');labelAbove(z.x+3.1,z.y+2.7,12,'Загрузка дома…')}
+}
+
 function miniBuilding(z){
  const x=z.x,y=z.y,kind=z.kind,locked=!availableZone(z);
  ctx.save();
@@ -539,6 +624,7 @@ function miniBuilding(z){
  if(kind==='love'){modelCupid(z)}
  else if(kind==='winter'){modelWinterTree(z)}
  else if(kind==='garage'){modelHangar(z)}
+ else if(kind==='house'){modelHouse(z)}
  else if(kind==='garden'){
   boxIso(x-.25,y-.25,4.4,4,5,'#b6ad89','#968d73','#a9a182');
   for(let i=0;i<6;i++)tree(x+.35+(i%3)*1.3,y+.45+Math.floor(i/3)*1.4,.8,i)
@@ -594,7 +680,7 @@ function miniBuilding(z){
  }else{
   modelBuilding(z,{w:3.7,d:3.3,h:kind==='house'?71:49,wall:'#dec6a6',roof:sampleFarm().house>10?'#895449':'#b76851',style:'cottage'});
  }
- if(kind!=='winter'&&kind!=='love')labelAbove(x+(kind==='garage'?3.2:kind==='field'?3.1:1.7),y+(kind==='garage'?2.7:kind==='field'?2.8:1.6),kind==='garage'?145:kind==='field'?105:kind==='factory'?138:kind==='well'?112:kind==='trophy'||kind==='exchange'?139:kind==='house'?139:112,z.label);
+ if(kind!=='winter'&&kind!=='love')labelAbove(x+(kind==='garage'?3.2:kind==='field'||kind==='house'?3.1:1.7),y+(kind==='garage'?2.7:kind==='field'||kind==='house'?2.8:1.6),kind==='garage'?145:kind==='field'?105:kind==='factory'?138:kind==='well'?112:kind==='trophy'||kind==='exchange'?139:kind==='house'?Math.min(240,118+houseInfo().type*3.8):112,z.label);
  ctx.restore()
 }
 function fitScale(w,h){
@@ -603,9 +689,12 @@ function fitScale(w,h){
  const spanX=diagonal*HALF_X,spanY=diagonal*HALF_Y; // stable zoom during rotation
  return Math.max(.03,Math.min((w-32)/Math.max(spanX+110,150),(h-80)/Math.max(spanY+170,150),1.4));
 }
-function draw(){
+function draw(now=performance.now()){
  if(!open)return;
- if(interiorActive){if(fieldInInterior())drawFieldOverview();if(!prefersReduced)raf=requestAnimationFrame(draw);return}
+ if(!prefersReduced&&now-lastDrawTime<31){raf=requestAnimationFrame(draw);return}
+ const dt=Math.min(.1,Math.max(0,(now-lastDrawTime)/1000));lastDrawTime=now;
+ if(Math.abs(targetYaw-view.yaw)>.001)view.yaw+=(targetYaw-view.yaw)*(prefersReduced?1:.48);else view.yaw=targetYaw;
+ if(interiorActive){if(fieldInInterior())drawFieldOverview();if(roomController&&!roomController.host.isConnected)disposeRoom();if(!prefersReduced)raf=requestAnimationFrame(draw);return}
  rebuildWorld();
  const isWinter=winterActive();
  scene.classList.toggle('tf2WinterScene',isWinter);
@@ -621,14 +710,14 @@ function draw(){
   rectIso(col,row,Math.min(2,WORLD_X-col),Math.min(2,WORLD_Y-row),0,isWinter?((row+col)%6===0?'#dcebf0':'#e8f4f3'):((row+col)%6===0?'#84b676':'#8aba7a'),isWinter?'#abc7c43a':'#5d91503a');
  // Roads follow current rows/columns, never reserve space for unopened buildings.
  for(let row=0;row<worldRows;row++){
-  const y=visibleZones[row*worldCols]?.y+8.1;
+  const y=5+row*11+8.1;
   if(y!==undefined)for(let x=1;x<WORLD_X-1;x+=2)rectIso(x,y,Math.min(2,WORLD_X-1-x),1.2,0,'#cfb793','#b19c77');
  }
  for(let col=0;col<worldCols;col++){
-  const z=visibleZones[col];if(!z)continue;
-  const x=z.x+8.1;
+  const x=5+col*11+8.1;
   for(let y=1;y<WORLD_Y-1;y+=2)rectIso(x,y,1.2,Math.min(2,WORLD_Y-1-y),0,'#d7c09a','#b19c77')
  }
+ if(layoutMode)for(let slot=0;slot<worldRows*worldCols;slot++){const x=5+slot%worldCols*11,y=5+Math.floor(slot/worldCols)*11;const selected=layoutPicked?.slot===slot;rectIso(x-.45,y-.45,7.8,7.1,1,selected?'#e7c56e70':'#f8f6df30',selected?'#ffde81':'#f1f0d7b0');if(!visibleZones.some(z=>z.slot===slot))labelAbove(x+3.4,y+3.2,15,'＋ Свободно')}
  const drawables=[
   ...visibleZones.map(z=>({depth:depth(z.x+2.6,z.y+2.6),draw:()=>miniBuilding(z)})),
   ...Array.from({length:10},(_,i)=>({depth:depth(1+(i*13)%(WORLD_X-2),1+(i*17)%(WORLD_Y-2)),draw:()=>{
@@ -639,11 +728,11 @@ function draw(){
  ].sort((a,b)=>a.depth-b.depth);
  for(const d of drawables)d.draw();
  ctx.restore();
- if(!prefersReduced){clock+=.016;raf=requestAnimationFrame(draw)}
+ if(!prefersReduced){clock+=dt;raf=requestAnimationFrame(draw)}
 }
 function zoneScreenPosition(z){
  const w=scene.clientWidth,h=scene.clientHeight,s=view.zoom*fitScale(w,h);
- const p=iso(z.x+(z.kind==='garage'?3.2:z.kind==='field'?3.1:1.6),z.y+(z.kind==='garage'?2.7:z.kind==='field'?2.8:1.6),z.kind==='garage'?72:z.kind==='winter'?80:z.kind==='field'?24:40);
+ const p=iso(z.x+(z.kind==='garage'?3.2:z.kind==='field'||z.kind==='house'?3.1:1.6),z.y+(z.kind==='garage'?2.7:z.kind==='field'||z.kind==='house'?2.8:1.6),z.kind==='garage'?72:z.kind==='winter'?80:z.kind==='field'?24:z.kind==='house'?Math.min(105,40+houseInfo().type*2):40);
  const r=scene.getBoundingClientRect();
  return {x:r.left+w*.5+view.x+p.x*s,y:r.top+h*.49+view.y+p.y*s}
 }
@@ -682,7 +771,7 @@ let hangar3DRequest=0;
 function disposeHangar3D(){hangar3DRequest++;if(currentHangar3D){currentHangar3D.dispose();currentHangar3D=null}}
 function closeInterior(){
  if(!interiorActive)return;
- disposeHangar3D();
+ disposeHangar3D();disposeRoom();
  interiorActive=false;restoreOriginalPanels();
  overlay.querySelector('#tf2Interior').hidden=true;
  overlay.querySelector('#tf2InteriorContent').replaceChildren();
@@ -980,7 +1069,7 @@ function initializeHangarInterior(panel){
    const retry=document.createElement('button');retry.type='button';retry.textContent='Повторить';retry.onclick=()=>refreshScene(shown);
    state.append(message,retry)
   }
-  import('/tf2/hangar3d.js?v=20261218-field-camera3')
+  import('/tf2/hangar3d.js?v=20261218-house-layout4')
   .then(module=>{if(!active())return null;return module.mountHangar3D(sceneHost,{
    decor,modelUrl,
    onModelStatus:(status,err)=>{
@@ -1062,11 +1151,12 @@ function openInterior(z){
  overlay.querySelector('#tf2InteriorName').textContent=z.label;
  const content=overlay.querySelector('#tf2InteriorContent');
  if(isGarage){
-  disposeMapHangar();disposeFieldRenderer();
+  disposeMapHangar();disposeFieldRenderer();disposeHouseRenderer();
   initializeHangarInterior(content);
  }else{
   moveIntoInterior(elPanel);elPanel.hidden=false;
-  if(z.kind==='field'){disposeMapHangar();ensureFieldRenderer()}
+  if(z.kind==='field'){disposeMapHangar();disposeHouseRenderer();ensureFieldRenderer()}
+  if(z.kind==='house'){disposeMapHangar();disposeFieldRenderer();ensureHouse()}
  }
  try{
   if(isWinter){window.TF2HolidayBridge?.render?.()}
@@ -1084,18 +1174,18 @@ function openInterior(z){
 }
 function selectZone(z){selectedZone=z;if(z&&availableZone(z))openInterior(z)}
 function enterSelected(){if(selectedZone)openInterior(selectedZone)}
-function clientRotate(delta){view.yaw=(view.yaw+delta+2*Math.PI)%(Math.PI*2);renderOnce();}
+function clientRotate(delta){targetYaw+=delta;if(prefersReduced)view.yaw=targetYaw;renderOnce();}
 function renderOnce(){if(prefersReduced&&open)draw()}
 function zoom(f){
  view.zoom=Math.min(3.1,Math.max(.5,view.zoom*f));
  renderOnce()
 }
-function reset(){view={x:0,y:0,zoom:1,yaw:0};renderOnce();clientRotate(0)}
-function hide(){if(!open)return;closeInterior();open=false;disposeMapHangar();disposeFieldRenderer();overlay.hidden=true;cancelAnimationFrame(raf);raf=0;pointer.clear();gesture=null;moving=false;document.body.style.overflow=overlay.dataset.prevOverflow||''}
+function reset(){targetYaw=0;view={x:0,y:0,zoom:1,yaw:0};renderOnce()}
+function hide(){if(!open)return;closeInterior();if(layoutMode)setLayoutMode(false);open=false;disposeMapHangar();disposeFieldRenderer();disposeHouseRenderer();overlay.hidden=true;cancelAnimationFrame(raf);raf=0;pointer.clear();gesture=null;moving=false;document.body.style.overflow=overlay.dataset.prevOverflow||''}
 function show(){
  if(open)return;
- open=true;mapHangarFailed=false;fieldFailed=false;overlay.hidden=false;overlay.dataset.prevOverflow=document.body.style.overflow;document.body.style.overflow='hidden';
- rebuildWorld(true);refreshViewData();requestAnimationFrame(draw)
+ open=true;mapHangarFailed=false;fieldFailed=false;houseFailed=false;overlay.hidden=false;overlay.dataset.prevOverflow=document.body.style.overflow;document.body.style.overflow='hidden';
+ rebuildWorld(true);refreshViewData();lastDrawTime=-Infinity;raf=requestAnimationFrame(draw)
 }
 
 function onPointerDown(e){
@@ -1106,7 +1196,7 @@ function onPointerDown(e){
  pointer.set(e.pointerId,position(e));
  if(pointer.size===1){
   lastPosition=position(e);downPosition=position(e);dragged=false;mouseButton=e.button;ignoreTap=e.pointerType==='mouse'&&e.button!==0;
-  moving=true;gesture=null;scene.classList.add('dragging')
+  moving=true;gesture=null;layoutDrag=layoutMode&&(e.pointerType!=='mouse'||e.button===0)?pickZone(e):null;scene.classList.add('dragging')
  }else{
   gesture=touchGesture();lastPosition=null;dragged=true;ignoreTap=true;
  }
@@ -1119,10 +1209,10 @@ function onPointerMove(e){
  if(pointer.size===1){
   if(!lastPosition){lastPosition=position(e);return}
   const dx=e.clientX-lastPosition.x,dy=e.clientY-lastPosition.y;
-  if(downPosition&&Math.hypot(e.clientX-downPosition.x,e.clientY-downPosition.y)>8)dragged=true;
+  if(downPosition&&Math.hypot(e.clientX-downPosition.x,e.clientY-downPosition.y)>5)dragged=true;
   const pan=e.pointerType==='mouse'?mouseButton===1||(mouseButton===0&&!e.shiftKey&&touchMode==='pan'):touchMode==='pan';
-  if(pan){view.x+=dx;view.y+=dy}
-  else {clientRotate(dx*.009)}
+  if(layoutDrag&&pan&&dragged){layoutPicked=layoutDrag;layoutNotice(layoutDrag.label+': отпусти на нужном участке.')}else if(pan){view.x+=dx;view.y+=dy}
+  else {clientRotate(dx*.0055)}
   lastPosition=position(e)
  }else if(pointer.size>=2){
   const next=touchGesture();
@@ -1141,7 +1231,11 @@ function onPointerMove(e){
 }
 function onPointerEnd(e){
  if(!pointer.has(e.pointerId))return;
- if(pointer.size===1&&!dragged&&!ignoreTap&&e.type==='pointerup')selectZone(pickZone(e));
+ if(pointer.size===1&&e.type==='pointerup'){
+  if(layoutMode&&!ignoreTap){if(dragged&&layoutDrag){moveLot(layoutDrag,lotAt(e));}else if(!dragged)layoutTap(e)}
+  else if(!dragged&&!ignoreTap)selectZone(pickZone(e));
+ }
+ layoutDrag=null;
  pointer.delete(e.pointerId);
  if(pointer.size>=2){gesture=touchGesture();lastPosition=null}
  else if(pointer.size===1){lastPosition=[...pointer.values()][0];downPosition=null;gesture=null;ignoreTap=true}
@@ -1157,13 +1251,13 @@ function onWheel(e){
  view.x=mx-(mx-view.x)*ratio;view.y=my-(my-view.y)*ratio;renderOnce()
 }
 function setup(){
- const style=document.createElement('link');style.rel='stylesheet';style.href='/tf2/tf2.css?v=20261218-field-camera3';document.head.append(style);
+ const style=document.createElement('link');style.rel='stylesheet';style.href='/tf2/tf2.css?v=20261218-house-layout4';document.head.append(style);
  const map=document.getElementById('estateMap');
  if(!map)return;
  const header=document.querySelector('#world .row')||map.parentElement;
  launch=document.createElement('button');launch.id='tf2Launch';launch.type='button';launch.textContent='🌿 TankFarm 2.0 Beta';launch.title='Новая изометрическая карта — только тестовая версия';header.append(launch);
  overlay=document.createElement('div');overlay.id='tf2Overlay';overlay.hidden=true;
- overlay.innerHTML='<header id="tf2Top"> <div id="tf2Brand">🌿 TANKFARM <span class="tf2Beta">2.0 BETA</span></div> <button id="tf2ProfileButton" type="button" title="Открыть профиль усадьбы"><strong>⭐ Усадьба · уровень —</strong><progress value="0" max="1" aria-label="Опыт до следующего уровня"></progress><small>0 / 1 опыта</small></button> <span id="tf2Level" hidden></span><span class="tf2Chip" id="tf2Coins">🪙 —</span><span class="tf2Chip tf2HiddenXP" id="tf2XP">⭐ —</span> <div id="tf2Community"> <button id="tf2Mail" type="button">✉ Почта</button> <button id="tf2Friends" type="button">👥 Друзья</button> <button id="tf2Messages" type="button">💬 Сообщения</button> <button id="tf2Rating" type="button">🏆 Рейтинг</button> <button id="tf2Winter" type="button" hidden>🎄 Новогодний ивент</button> <button id="tf2Love" type="button" hidden>💘 Купидон</button> <button id="tf2Install" type="button">📲 Установить</button> </div> <div id="tf2Controls"> <button id="tf2RotateL" title="Повернуть влево">↶</button><button id="tf2RotateR" title="Повернуть вправо">↷</button> <button id="tf2ZoomIn" title="Приблизить">＋</button><button id="tf2ZoomOut" title="Отдалить">−</button> <button id="tf2Reset">⌖ Центр</button><button id="tf2Close">✕ Вернуться к игре</button> </div></header> <main id="tf2Scene"> <div id="tf2TouchModes" role="group" aria-label="Управление камерой"><button id="tf2ModePan" type="button" class="active" aria-pressed="true">✥ Двигать</button><button id="tf2ModeRotate" type="button" aria-pressed="false">⟳ Вращать</button></div> <canvas id="tf2Canvas" aria-label="Изометрическая 2.5D-карта усадьбы"></canvas> <div id="tf2Help">ЛКМ — двигать · ПКМ — вращать · колесо — масштаб. На телефоне: один палец — выбранный режим, два — масштаб и поворот.</div> <div id="tf2Error"></div> </main> <section id="tf2Interior" hidden><div id="tf2InteriorBar"><button id="tf2BackToMap">← К карте 2.0</button><strong id="tf2InteriorName">Раздел</strong></div><div id="tf2InteriorContent"></div></section> <div id="tf2Profile" hidden><div id="tf2ProfileCard"><div class="tf2ProfileHeading"><strong>Профиль усадьбы</strong><button id="tf2ProfileClose">✕</button></div><div id="tf2ProfileBody"></div></div></div> <footer id="tf2Bottom"><span>Усадьба расширяется по мере открытия построек</span><span>Тестовая версия • сохранения не затрагиваются</span></footer>';
+ overlay.innerHTML='<header id="tf2Top"> <div id="tf2Brand">🌿 TANKFARM <span class="tf2Beta">2.0 BETA</span></div> <button id="tf2ProfileButton" type="button" title="Открыть профиль усадьбы"><strong>⭐ Усадьба · уровень —</strong><progress value="0" max="1" aria-label="Опыт до следующего уровня"></progress><small>0 / 1 опыта</small></button> <span id="tf2Level" hidden></span><span class="tf2Chip" id="tf2Coins">🪙 —</span><span class="tf2Chip tf2HiddenXP" id="tf2XP">⭐ —</span> <div id="tf2Community"> <button id="tf2Mail" type="button">✉ Почта</button> <button id="tf2Friends" type="button">👥 Друзья</button> <button id="tf2Messages" type="button">💬 Сообщения</button> <button id="tf2Rating" type="button">🏆 Рейтинг</button> <button id="tf2Winter" type="button" hidden>🎄 Новогодний ивент</button> <button id="tf2Love" type="button" hidden>💘 Купидон</button> <button id="tf2Install" type="button">📲 Установить</button> </div> <div id="tf2Controls"> <button id="tf2RotateL" title="Повернуть влево">↶</button><button id="tf2RotateR" title="Повернуть вправо">↷</button> <button id="tf2ZoomIn" title="Приблизить">＋</button><button id="tf2ZoomOut" title="Отдалить">−</button> <button id="tf2Reset">⌖ Центр</button><button id="tf2LayoutEdit" type="button" aria-pressed="false">✥ Расставить постройки</button><button id="tf2LayoutReset" type="button" hidden>Сбросить расстановку</button><button id="tf2Close">✕ Вернуться к игре</button> </div></header> <main id="tf2Scene"> <div id="tf2TouchModes" role="group" aria-label="Управление камерой"><button id="tf2ModePan" type="button" class="active" aria-pressed="true">✥ Двигать</button><button id="tf2ModeRotate" type="button" aria-pressed="false">⟳ Вращать</button></div> <canvas id="tf2Canvas" aria-label="Изометрическая 2.5D-карта усадьбы"></canvas> <div id="tf2Help">ЛКМ — перемещение · ПКМ — вращение · колесо — масштаб · Q / E и WASD — клавиатура.</div> <div id="tf2LayoutNotice" role="status" hidden></div><div id="tf2Error"></div> </main> <section id="tf2Interior" hidden><div id="tf2InteriorBar"><button id="tf2BackToMap">← К карте 2.0</button><strong id="tf2InteriorName">Раздел</strong></div><div id="tf2InteriorContent"></div></section> <div id="tf2Profile" hidden><div id="tf2ProfileCard"><div class="tf2ProfileHeading"><strong>Профиль усадьбы</strong><button id="tf2ProfileClose">✕</button></div><div id="tf2ProfileBody"></div></div></div> <footer id="tf2Bottom"><span>Усадьба расширяется по мере открытия построек</span><span>Тестовая версия • сохранения не затрагиваются</span></footer>';
  document.body.append(overlay);scene=overlay.querySelector('#tf2Scene');canvas=overlay.querySelector('#tf2Canvas');ctx=canvas.getContext('2d',{alpha:true});
  if(!ctx){launch.disabled=true;launch.textContent='2.0: Canvas недоступен';return}
  launch.addEventListener('click',show);
@@ -1171,6 +1265,8 @@ function setup(){
  overlay.querySelector('#tf2ZoomIn').addEventListener('click',()=>zoom(1.2));
  overlay.querySelector('#tf2ZoomOut').addEventListener('click',()=>zoom(1/1.2));
  overlay.querySelector('#tf2Reset').addEventListener('click',reset);
+ overlay.querySelector('#tf2LayoutEdit').addEventListener('click',()=>{if(!interiorActive)setLayoutMode(!layoutMode)});
+ overlay.querySelector('#tf2LayoutReset').addEventListener('click',()=>{if(confirm('Вернуть первоначальное расположение построек?')){window.TF2EstateBridge?.saveEstateLayout?.({});layoutPicked=null;rebuildWorld(true);renderOnce()}});
  overlay.querySelector('#tf2Mail').addEventListener('click',()=>openInterior({name:'Почта',kind:'mail',label:'Почта'}));
  overlay.querySelector('#tf2Friends').addEventListener('click',()=>openSocial('friends'));
  overlay.querySelector('#tf2Messages').addEventListener('click',()=>openSocial('messages'));
@@ -1194,7 +1290,7 @@ function setup(){
  scene.addEventListener('wheel',onWheel,{passive:false});
  scene.addEventListener('contextmenu',e=>e.preventDefault());
  scene.addEventListener('dblclick',e=>e.preventDefault());
- document.addEventListener('keydown',e=>{if(open&&e.key==='Escape')hide()});
+ document.addEventListener('keydown',e=>{if(!open||e.target.closest?.('input,textarea,select,button,[contenteditable]'))return;if(e.key==='Escape'){if(layoutMode)setLayoutMode(false);else hide();return}if(interiorActive||e.altKey||e.ctrlKey||e.metaKey)return;const k=e.key.toLowerCase();if(['q','e','a','d','w','s','arrowleft','arrowright','arrowup','arrowdown','+','-'].includes(k)){e.preventDefault();if(k==='q')clientRotate(-Math.PI/12);else if(k==='e')clientRotate(Math.PI/12);else if(k==='a'||k==='arrowleft')view.x+=45;else if(k==='d'||k==='arrowright')view.x-=45;else if(k==='w'||k==='arrowup')view.y+=45;else if(k==='s'||k==='arrowdown')view.y-=45;else zoom(k==='+'?1.12:.9);renderOnce()}});
  resizeObserver=new ResizeObserver(()=>renderOnce());resizeObserver.observe(scene);
  window.tankFarm2Beta={open:show,close:hide,isOpen:()=>open,backToMap:closeInterior,refresh(){
  if(!open)return;

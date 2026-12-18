@@ -257,3 +257,18 @@ font-size:clamp(10px,1.3vw,13px);line-height:1.35;color:#edf9e9;font-weight:800;
 #tf2Overlay .tf2FieldOverview{display:block;grid-column:1/-1;width:100%;height:auto;max-height:300px;object-fit:contain;aspect-ratio:640/390;background:radial-gradient(ellipse at 50% 63%,#b4c39d,#536f58 64%,#394f40);border:1px solid #6c8568;border-radius:8px;margin-bottom:4px}
 #tf2Overlay .tf2FieldOverview[hidden]{display:none}
 @media(max-width:670px){#tf2Overlay .tf2FieldOverview{max-height:235px}}
+
+#tf2LayoutEdit.active{background:#d9b76e!important;color:#21382c!important}
+#tf2LayoutNotice{position:absolute;top:75px;left:12px;max-width:min(440px,calc(100% - 24px));padding:10px 13px;border:1px solid #d5b970;border-radius:8px;background:#203829e8;color:#ffe8b7;font-size:13px;z-index:5;pointer-events:none}
+#tf2LayoutNotice[hidden],#tf2LayoutReset[hidden]{display:none!important}
+#tf2Overlay .tf2FieldUpgrade{padding:10px;background:linear-gradient(130deg,#324937,#243c32);border:1px solid #7d926b;border-radius:8px}
+#tf2Overlay .tf2FieldUpgrade h3{margin:0 0 5px}
+#tf2Overlay .tf2FieldUpgrade p{margin:5px 0}
+#tf2Overlay .tf2HousePreview,#tf2Overlay .tf2RoomCanvas{display:block;width:100%;height:auto;max-height:520px;object-fit:contain;background:radial-gradient(ellipse at 50% 70%,#b5c3a0,#607963 70%,#405c4c);border-radius:8px}
+#tf2Overlay .tf2RoomHost{margin:10px 0 16px;padding:8px;border:1px solid #728970;border-radius:10px;background:#263d33}
+#tf2Overlay .tf2RoomCanvas{aspect-ratio:960/600;touch-action:none;cursor:grab}
+#tf2Overlay .tf2RoomCanvas:active{cursor:grabbing}
+#tf2Overlay .tf2RoomTools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-top:8px}
+#tf2Overlay .tf2RoomStatus{margin:0;color:#e8dfbe;font-size:13px}
+#tf2Overlay .tf2FurniturePreview{display:block;width:100%;height:auto;max-height:180px;object-fit:contain}
+@media(max-width:670px){#tf2LayoutNotice{top:68px;font-size:11px;padding:7px}#tf2Overlay .tf2RoomCanvas{max-height:360px}}

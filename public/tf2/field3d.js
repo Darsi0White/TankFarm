@@ -86,7 +86,7 @@ export async function createFieldRenderer({reducedMotion=false}={}){
   batch(p,ball,state===5?cropMats[0]:lightLeaf,tops);batch(p,ball,state===5?cropMats[kind]:darkLeaf,produce);
   return p
  }
- const mapScene=new T.Scene(),mapRoot=new T.Group();mapScene.add(mapRoot);const mapSun=lighting(mapScene,5);
+ const mapScene=new T.Scene(),mapRoot=new T.Group(),level1=new T.Group(),level2=new T.Group();mapScene.add(mapRoot);mapRoot.add(level1,level2);const mapSun=lighting(mapScene,5);
  const half=logicalSize/(2*worldPixels),mapCamera=new T.OrthographicCamera(-half,half,half,-half,.1,65);
  const sprite=document.createElement('canvas');sprite.width=sprite.height=size;const spriteCtx=sprite.getContext('2d');
  box(mapRoot,6.12,.15,5.50,0,.075,0,soilSide);
@@ -98,18 +98,18 @@ export async function createFieldRenderer({reducedMotion=false}={}){
  box(mapRoot,5.81,.035,.40,0,.224,-2.23,path);
  // Boundary fencing, timber posts, gate opening, irrigation supply and stacked produce crates.
  for(const z of [-2.57,2.57]){
-  for(let i=0;i<=10;i++){const x=-2.95+i*.59;if(z>0&&i>=4&&i<=6)continue;box(mapRoot,.085,.38,.085,x,.38,z,wood)}
-  for(const y of [.34,.48]){if(z<0)box(mapRoot,5.90,.07,.058,0,y,z,wood);else{box(mapRoot,2.02,.07,.058,-1.94,y,z,wood);box(mapRoot,2.02,.07,.058,1.94,y,z,wood)}}
+  for(let i=0;i<=10;i++){const x=-2.95+i*.59;if(z>0&&i>=4&&i<=6)continue;box(level1,.085,.38,.085,x,.38,z,wood)}
+  for(const y of [.34,.48]){if(z<0)box(level1,5.90,.07,.058,0,y,z,wood);else{box(level1,2.02,.07,.058,-1.94,y,z,wood);box(level1,2.02,.07,.058,1.94,y,z,wood)}}
  }
  for(const x of [-2.95,2.95]){
-  for(let i=1;i<9;i++)box(mapRoot,.085,.38,.085,x,.38,-2.57+i*.57,wood);
-  for(const y of [.34,.48])box(mapRoot,.057,.07,5.12,x,y,0,wood)
+  for(let i=1;i<9;i++)box(level1,.085,.38,.085,x,.38,-2.57+i*.57,wood);
+  for(const y of [.34,.48])box(level1,.057,.07,5.12,x,y,0,wood)
  }
  // Pump reservoir and a compact tool shed.
- cyl(mapRoot,.25,.49,2.55,.47,-2.05,steel);cyl(mapRoot,.27,.055,2.55,.74,-2.05,roofMat);cyl(mapRoot,.05,.22,2.55,.85,-2.05,steel);
- box(mapRoot,.54,.49,.55,-2.49,.47,-2.04,wood);box(mapRoot,.67,.085,.67,-2.49,.77,-2.04,roofMat,0,0,.10);
- box(mapRoot,.24,.31,.025,-2.49,.44,-1.75,soilSide);box(mapRoot,.032,.04,.034,-2.42,.44,-1.728,steel);
- for(let i=0;i<3;i++){const x=2.04+i*.28;box(mapRoot,.25,.21,.32,x,.34,2.25,wood);for(const dx of [-.095,.095])box(mapRoot,.052,.23,.33,x+dx,.34,2.25,cream)}
+ cyl(level2,.25,.49,2.55,.47,-2.05,steel);cyl(level2,.27,.055,2.55,.74,-2.05,roofMat);cyl(level2,.05,.22,2.55,.85,-2.05,steel);
+ box(level2,.54,.49,.55,-2.49,.47,-2.04,wood);box(level2,.67,.085,.67,-2.49,.77,-2.04,roofMat,0,0,.10);
+ box(level2,.24,.31,.025,-2.49,.44,-1.75,soilSide);box(level2,.032,.04,.034,-2.42,.44,-1.728,steel);
+ for(let i=0;i<3;i++){const x=2.04+i*.28;box(level2,.25,.21,.32,x,.34,2.25,wood);for(const dx of [-.095,.095])box(level2,.052,.23,.33,x+dx,.34,2.25,cream)}
  function releaseInstances(obj){obj?.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}
  const plotGroups=Array(12).fill(null),plotKeys=Array(12).fill('');
  function updatePlots(states){
@@ -156,12 +156,12 @@ export async function createFieldRenderer({reducedMotion=false}={}){
  }
  return {
   logicalSize,
-  renderMap(yaw,winter,states,now=performance.now()){
-   if(disposed)return null;const sig=JSON.stringify(states);
+  renderMap(yaw,winter,states,now=performance.now(),upgrade=0){
+   if(disposed)return null;const sig=JSON.stringify(states)+'|'+upgrade;
    const dirty=sig!==lastSignature||winter!==lastWinter||Math.abs(yaw-lastYaw)>.002;
    if(dirty||(!reducedMotion&&now-lastTime>=85)){
-    if(now-lastTime<38&&!Number.isNaN(lastYaw))return sprite;
-    updatePlots(states);snowLayer.visible=!!winter;lawn.visible=!winter;pose(now);
+    if(!dirty&&now-lastTime<38&&!Number.isNaN(lastYaw))return sprite;
+    updatePlots(states);snowLayer.visible=!!winter;lawn.visible=!winter;level1.visible=upgrade>=1;level2.visible=upgrade>=2;tractor.visible=upgrade>=3;pose(now);
     const a=yaw+Math.PI/4,e=Math.asin(16/31),r=20;
     mapCamera.position.set(r*Math.cos(e)*Math.sin(a),r*Math.sin(e),r*Math.cos(e)*Math.cos(a));mapCamera.lookAt(0,0,0);
     setSize(size,size);renderer.render(mapScene,mapCamera);spriteCtx.clearRect(0,0,size,size);spriteCtx.drawImage(renderer.domElement,0,0);
