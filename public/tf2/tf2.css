@@ -209,3 +209,13 @@ font-size:clamp(10px,1.3vw,13px);line-height:1.35;color:#edf9e9;font-weight:800;
 #tf2Overlay .tf2HangarUpload input[type=file]{width:100%;margin-top:5px;font:inherit;font-size:10px;color:#d4e4cc;cursor:pointer;min-width:0}
 #tf2Overlay .tf2HangarUpload input[type=file]::file-selector-button{background:#a18a54;color:#fff4d1;border:1px solid #d5c080;border-radius:6px;margin-right:5px;padding:4px 5px}
 @media(max-width:530px){#tf2Overlay .tf2HangarUpload{padding:5px 3px;font-size:10px}#tf2Overlay .tf2HangarUpload input[type=file]{font-size:9px;max-width:100%}}
+
+/* Loading is a neutral status over the actual hangar, never a placeholder tank. */
+.tf2HangarLoadState{position:absolute;z-index:9;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;gap:10px;max-width:90%;width:max-content;padding:12px 16px;border:1px solid #6c7d72;border-radius:12px;color:#f4e9cd;background:#192723e8;box-shadow:0 6px 26px #0006;font-size:13px;font-weight:700;text-align:center;pointer-events:none}
+.tf2HangarLoadState[hidden],.tf2HangarFloorCaption[hidden]{display:none!important}
+.tf2HangarSpinner{width:18px;height:18px;flex-shrink:0;border:2px solid #aeb9a64a;border-top-color:#e7d19c;border-radius:50%;animation:tf2HangarSpin .9s linear infinite}
+@keyframes tf2HangarSpin{to{transform:rotate(360deg)}}
+.tf2HangarLoadError{flex-direction:column;pointer-events:auto}
+#tf2Overlay .tf2HangarLoadError button{padding:7px 14px;margin:0;font:inherit;cursor:pointer}
+@media(prefers-reduced-motion:reduce){.tf2HangarSpinner{animation:none}}
+@media(max-width:530px){.tf2HangarLoadState{font-size:11px;padding:9px 11px;gap:7px}}

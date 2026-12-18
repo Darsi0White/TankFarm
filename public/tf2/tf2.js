@@ -874,31 +874,38 @@ function initializeHangarInterior(panel){
   const s=getHangarState(),decor=Object.fromEntries((s.decor||[]).map(d=>[d.id,d.level]));
   const shown=stage===null?s.stage:stage;
   room.classList.remove('tf2Hangar3DReady');
-  room.innerHTML=hangarSceneMarkup(shown,decor);
-  if(shown!==0)return;
-  const loadLabel=room.querySelector('.tf2HangarFloorCaption');
-  if(loadLabel)loadLabel.textContent='МС-1 · загружается оригинальная 3D-модель…';
-  const sceneHost=document.createElement('div');sceneHost.className='tf2Hangar3DViewport';
-  sceneHost.setAttribute('aria-label','3D модель МС-1. Вращай пальцем или мышью; двумя пальцами меняй масштаб.');
-  room.querySelector('.tf2HangarRoom').appendChild(sceneHost);
+  const modelUrl=TF2_MODEL_ASSET[shown];
+  if(!modelUrl){room.innerHTML=hangarSceneMarkup(shown,decor);return}
+  // Never create a legacy SVG or a procedural tank for a published GLB.
+  room.classList.add('tf2Hangar3DReady');
+  room.innerHTML='<div class="tf2HangarRoom" aria-label="Трёхмерный интерьер танкового ангара"><div class="tf2Hangar3DViewport"></div><div class="tf2HangarLoadState" role="status"><span class="tf2HangarSpinner" aria-hidden="true"></span><span class="tf2HangarLoadText">Загрузка 3D-модели…</span></div><div class="tf2HangarFloorCaption" hidden></div></div>';
+  const sceneHost=room.querySelector('.tf2Hangar3DViewport');
+  const state=room.querySelector('.tf2HangarLoadState'),label=room.querySelector('.tf2HangarFloorCaption');
+  const modelName=s.models?.find(m=>m.index===shown)?.name||'МС-1';
+  sceneHost.setAttribute('aria-label','3D ангар. Вращай мышью или пальцем; меняй масштаб двумя пальцами или колесом.');
   const requestId=++hangar3DRequest;
-  import('/tf2/hangar3d.js?v=20261218-ms1-glb-verify4')
-  .then(module=>module.mountHangar3D(sceneHost,{
-   decor,
-   modelUrl:TF2_MODEL_ASSET[shown],
+  const active=()=>requestId===hangar3DRequest&&sceneHost.isConnected;
+  function showError(err){
+   if(!active())return;
+   state.hidden=false;state.classList.add('tf2HangarLoadError');
+   state.replaceChildren();
+   const message=document.createElement('span');message.textContent='Не удалось загрузить 3D-модель '+modelName+'.';message.title=String(err?.message||err||'Ошибка загрузки');
+   const retry=document.createElement('button');retry.type='button';retry.textContent='Повторить';retry.onclick=()=>refreshScene(shown);
+   state.append(message,retry)
+  }
+  import('/tf2/hangar3d.js?v=20261218-detail-hangar1')
+  .then(module=>{if(!active())return null;return module.mountHangar3D(sceneHost,{
+   decor,modelUrl,
    onModelStatus:(status,err)=>{
-    if(requestId!==hangar3DRequest)return;
-    const label=room.querySelector('.tf2HangarFloorCaption');
-    if(status==='loaded'){if(label)label.textContent='МС-1 · оригинальная 3D-модель'}
-    else if(status==='fallback'&&label){label.textContent='МС-1 · ошибка загрузки GLB, показана резервная модель';label.title=String(err?.message||err||'Ошибка загрузки')}
+    if(!active())return;
+    if(status==='loaded'){state.hidden=true;label.hidden=false;label.textContent=modelName+' · оригинальная 3D-модель'}
+    else if(status==='error')showError(err)
    }
-  })).then(controller=>{
-   if(requestId!==hangar3DRequest||!sceneHost.isConnected){controller.dispose();return}
-   currentHangar3D=controller;room.classList.add('tf2Hangar3DReady')
-  }).catch(err=>{
-   console.warn('TankFarm 3D unavailable; showing SVG',err);
-   if(requestId===hangar3DRequest){sceneHost.remove();room.classList.remove('tf2Hangar3DReady')}
-  })
+  })}).then(controller=>{
+   if(!controller)return;
+   if(!active()){controller.dispose();return}
+   currentHangar3D=controller;
+  }).catch(err=>{console.warn('TankFarm 3D unavailable:',err);showError(err)})
  }
  function refreshUpgrades(){
   const s=getHangarState(),area=panels.get('upgrades');area.replaceChildren();
@@ -1065,7 +1072,7 @@ function onPointerEnd(e){
 }
 function onWheel(e){e.preventDefault();zoom(e.deltaY<0?1.12:.89)}
 function setup(){
- const style=document.createElement('link');style.rel='stylesheet';style.href='/tf2/tf2.css?v=20261218-server-assets2';document.head.append(style);
+ const style=document.createElement('link');style.rel='stylesheet';style.href='/tf2/tf2.css?v=20261218-detail-hangar1';document.head.append(style);
  const map=document.getElementById('estateMap');
  if(!map)return;
  const header=document.querySelector('#world .row')||map.parentElement;
