@@ -66,7 +66,7 @@ function fillInterior(){
 function openAll(){
  ensureActive();
  devAllBuildings=true;
- farm.coins=1000000000;setLevel(10000);setHouse(150);
+ farm.coins=1000000000;setLevel(10000);setHouse(150);farm.territoryExpanded=true;
  farm.construction??={};for(const name of constructionOrder)farm.construction[name]={done:buildSpec(name).steps,end:0};
  farm.build??={};for(const f of factories)farm.build[f[0]]=true;
  farm.plots??=[];while(farm.plots.length<20)farm.plots.push(null);
@@ -99,6 +99,7 @@ function draw(){
  const top=line(panel);
  button(top,devSnapshot?'Сбросить тестовые изменения':'Включить безопасный режим',()=>{if(devSnapshot)restore();else activate()});
  button(top,'Закрыть панель',()=>{opened=false;panel.hidden=true});
+ button(line(panel),window.tankFarm2Beta?.isOpen?.()?'Открыть старую версию 1.0':'Вернуться в TankFarm 2.0',()=>{if(window.tankFarm2Beta?.isOpen?.())window.tankFarm2Beta.openLegacyForDev?.();else window.tankFarm2Beta?.open?.();draw()});
  headline('📅 Календарь проверки событий');
  const calendar=window.tankFarmSeasonalDev;
  if(calendar){
