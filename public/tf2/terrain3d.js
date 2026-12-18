@@ -33,13 +33,14 @@ export async function createTerrainRenderer(){
  function clear(){if(root)scene.remove(root);for(const g of built)g.dispose();built.clear();root=null}
  const dummy=new T.Object3D();
  function instances(g,m,arr,shadow=false){if(!arr.length)return;const mesh=new T.InstancedMesh(g,m,arr.length);for(let i=0;i<arr.length;i++){let [x,y,z,sx,sy,sz,ry=0,rx=0,rz=0]=arr[i];dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(rx,ry,rz);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix)}mesh.castShadow=shadow;mesh.receiveShadow=true;mesh.instanceMatrix.needsUpdate=true;root.add(mesh);mesh.computeBoundingSphere();return mesh}
- function rebuild(w,h,cols,rows,winter){
+ function rebuild(w,h,cols,rows,winter,district){
   clear();seed=762889;root=new T.Group();scene.add(root);
   // A cutaway slice with a grass-covered bevel and exposed textured soil.
   add(cube,earthMat,0,-.58,0,w+1.35,.96,h+1.35,0,0,false);
   add(cube,rimMat,0,-.13,0,w+1.65,.18,h+1.65,0,0,false);
   flat(w+1.65,h+1.65,0,0,winter?snowMat:groundMat,.001,4.7);
   const cx=x=>x-w/2,cz=z=>z-h/2,roadX=[],roadZ=[];
+  if(district==='zarechye'){const disk=track(new T.CylinderGeometry(1,1,1,64),built),bank=material(0xb7af89),waterMat=track(new T.MeshStandardMaterial({color:0x52919b,roughness:.36,metalness:.12}),built);built.add(bank);common.delete(bank);add(disk,bank,cx(30.1),.027,cz(19.1),4.60,.075,3.83,0,0,false);add(disk,waterMat,cx(30.1),.079,cz(19.1),4.35,.035,3.55,0,0,false);for(let i=0;i<26;i++){let a=i*6.283/26,x=30.1+Math.cos(a)*4.42,z=19.1+Math.sin(a)*3.63;add(rock,rockMat,cx(x),.11,cz(z),.17,.10,.19,r(0,6.28));if(i%3===0)for(let n=0;n<3;n++)add(cone,bladeMat,cx(x+n*.06),.20,cz(z),.05,.38,.05,r(0,6.28),r(-.15,.15))}}
   for(let i=0;i<cols;i++)roadX.push(5+i*11+8.1);
   for(let i=0;i<rows;i++)roadZ.push(5+i*11+8.1);
   for(const z of roadZ)flat(w-2,1.2,cx(w/2),cz(z+.6),pathMat,.024,2.8);
@@ -76,7 +77,7 @@ export async function createTerrainRenderer(){
  }
  function render(p){
   if(disposed||p.width<1||p.height<1)return null;
-  let next=[p.worldX,p.worldY,p.cols,p.rows,+p.winter].join(':');if(next!==key){rebuild(p.worldX,p.worldY,p.cols,p.rows,p.winter);key=next;frame=''}
+  let next=[p.worldX,p.worldY,p.cols,p.rows,+p.winter,p.district].join(':');if(next!==key){rebuild(p.worldX,p.worldY,p.cols,p.rows,p.winter,p.district);key=next;frame=''}
   let limit=matchMedia('(pointer: coarse)').matches?2200:3000;
   let ratio=Math.min(p.pixelRatio||1,2,limit/Math.max(p.width,p.height));const rw=Math.max(1,Math.round(p.width*ratio)),rh=Math.max(1,Math.round(p.height*ratio));
   let stamp=[key,rw,rh,p.width,p.height,p.scale,p.x,p.y,p.yaw,p.pitch].join(':');if(stamp===frame)return cached;

@@ -335,6 +335,7 @@ function fisherCatchTick(){
  return count>0;
 }
 function fishermanPanel(a){
+ window.TF2MountZoneOverview?.(a,'fisher');
  el('h3','🎣 Рыбак у лодки',a);
  if(fisherCatchTick())save();
  const level=fisherLevel(),equip=fishingEquipment[level-1],active=(farm.fishermanUntil||0)>Date.now();
@@ -363,6 +364,7 @@ function fishermanPanel(a){
 const guardStages=['Заграждения','ДОТы','Танки','Вертолёты'];
 const guardPrices=[20000,50000,100000,200000];
 function securityPanel(a){
+ window.TF2MountZoneOverview?.(a,'security');
  el('h3','🛡️ Охрана территории',a);
  let tier=Math.max(0,Math.min(4,Number(farm.securityTier)||0));
  el('p','Защитный участок на новой территории. Этап '+tier+' из 4. Постройки видны прямо на карте.',a);
@@ -376,11 +378,12 @@ function securityPanel(a){
  el('small','Пока это визуальное строительство, без боевой механики.',a);
 }
 function computerCenterPanel(a){
+ window.TF2MountZoneOverview?.(a,'computer');
  el('h3','💻 Компьютерный центр',a);
  el('p','Бизнес-центр открыт с 700 уровня. Внутри находится старый компьютер, который можно улучшать.',a);
  let tier=Math.max(0,Math.min(4,Number(farm.computerLevel)||0));
  let machine=el('div',undefined,a);machine.className='estateZonePanel';
- art(machine,'<rect x="55" y="12" width="130" height="100" rx="8" fill="#928d78" stroke="#514d43" stroke-width="5"/><rect x="66" y="23" width="108" height="74" rx="3" fill="'+(['#204334','#255b50','#286d79','#3682a9','#5ba8d1'][tier])+'"/><path d="M92 123h56v10H92Z" fill="#b3aa8e"/><rect x="145" y="107" width="13" height="6" rx="2" fill="#67d767"/><path d="M35 136h170" stroke="#9e8e74" stroke-width="7"/>');
+ if(!window.tankFarm2Beta?.isOpen?.())art(machine,'<rect x="55" y="12" width="130" height="100" rx="8" fill="#928d78" stroke="#514d43" stroke-width="5"/><rect x="66" y="23" width="108" height="74" rx="3" fill="'+(['#204334','#255b50','#286d79','#3682a9','#5ba8d1'][tier])+'"/><path d="M92 123h56v10H92Z" fill="#b3aa8e"/><rect x="145" y="107" width="13" height="6" rx="2" fill="#67d767"/><path d="M35 136h170" stroke="#9e8e74" stroke-width="7"/>');
  el('p','Версия компьютера: '+(tier===0?'Старенький компьютер':tier+' / 4'),machine);
  const price=[15000,30000,60000,120000][tier];
  if(tier<4){let b=fb(machine,'Улучшить компьютер • '+fmt(price)+' монет',()=>{if(level()>=700&&farm.territoryExpanded&&spend(price))farm.computerLevel=tier+1});b.disabled=farm.coins<price}
@@ -621,6 +624,10 @@ window.TF2EstateBridge={
  houseVisual:()=>tf2HouseVisual(),roomLayout:()=>tf2RoomLayout(),saveRoomItem:(name,pose)=>tf2SaveRoomItem(name,pose),rooms:()=>tf2RoomSummary(),repairRoom:repairs=>tf2RepairRoomLayout(repairs),buyRoom:()=>tf2BuyRoom(),moveRoomItem:(name,room)=>tf2MoveRoomItem(name,room),
  visualZone:kind=>tf2ZoneVisual(kind),field:()=>tf2FieldSummary(),upgradeField:()=>tf2FieldUpgrade(),estateLayout:()=>tf2EstateLayout(),saveEstateLayout:value=>tf2SaveEstateLayout(value),
  upgradeHangar:(kind,id)=>tf2HangarUpgrade(kind,id),
+ expansionStatus:()=>({purchased:!!farm.territoryExpanded,unlocked:level()>=600,coins:farm.coins,cost:100000}),
+ buyExpansion(){if(level()<600)return {ok:false,error:'Заречье открывается на 600 уровне'};if(farm.territoryExpanded)return {ok:true};if(farm.coins<100000)return {ok:false,error:'Для покупки необходимо 100 000 монет'};farm.coins-=100000;farm.territoryExpanded=true;save();return {ok:true}},
+ zarechyeLayout:()=>({...farm.tf2ZarechyeLayout}),
+ saveZarechyeLayout(value){const names=new Set(['Рыбак','Охрана','Компьютерный центр']),used=new Set(),out={};if(!value||typeof value!=='object'||Array.isArray(value))return {ok:false,error:'Недопустимая расстановка'};for(const [name,slot] of Object.entries(value)){if(!names.has(name)||!Number.isInteger(slot)||slot<0||slot>=3||used.has(slot))return {ok:false,error:'Выберите свободный участок вдоль дороги'};used.add(slot);out[name]=slot}farm.tf2ZarechyeLayout=out;save();return {ok:true}},
  zoneStatus(name){
   if(name==='garage')return {open:true,level:level()};
   if(name==='Заречье')return {open:expansionOpen(),level:level()};
@@ -949,7 +956,11 @@ function tf2UpgradePanel(parent,kind){
 }
 function tf2TreeDescriptor(v,tilled){if(!v)return {name:'',stage:tilled?1:0};let time=Number(v.duration)||treeInfo(v.i).time;return {name:trees[v.i],id:v.i,stage:v.withered?6:v.end<=cropNow()?5:Math.min(4,2+Math.floor(Math.max(0,1-(v.end-cropNow())/time)*3))}}
 function tf2AnimalDescriptor(i){return {name:animals[i]?.[0]||'',group:animalFamily(i)||'',id:i}}
-function tf2ZoneVisual(kind){let l=tf2ZoneLevel(kind);if(kind==='garden')return {level:l,trees:(farm.trees||[]).slice(0,12).map((v,i)=>tf2TreeDescriptor(v,farm.tilled?.['t'+i]))};
+function tf2ZoneVisual(kind){let l=tf2ZoneLevel(kind);
+ if(kind==='fisher')return {level:fisherLevel(),active:(farm.fishermanUntil||0)>Date.now()};
+ if(kind==='security')return {level:Math.max(0,Math.min(4,Number(farm.securityTier)||0))};
+ if(kind==='computer')return {level:Math.max(0,Math.min(4,Number(farm.computerLevel)||0))};
+ if(kind==='expansion')return {purchased:!!farm.territoryExpanded};if(kind==='garden')return {level:l,trees:(farm.trees||[]).slice(0,12).map((v,i)=>tf2TreeDescriptor(v,farm.tilled?.['t'+i]))};
  if(kind==='animal')return {level:l,animals:[...(farm.animals||[]),...(farm.livestockUnits||[])].filter(v=>!aquaticGroup(v.i)).slice(0,12).map(v=>tf2AnimalDescriptor(v.i)),buildings:[...new Set(Object.keys(farm.livestockTransferred||{}).filter(i=>farm.livestockTransferred[i]).map(i=>animalFamily(+i)))]};
  if(kind==='pond')return {level:0,animals:(farm.animals||[]).filter(v=>aquaticGroup(v.i)).slice(0,12).map(v=>tf2AnimalDescriptor(v.i))};
  if(kind==='dig'){let j=farm.jobs.find(v=>v.kind==='arch');return {active:!!j&&j.end>Date.now(),start:j?.start||0,end:j?.end||0}}
