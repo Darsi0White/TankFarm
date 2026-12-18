@@ -78,9 +78,9 @@ export async function createTerrainRenderer(){
   if(disposed||p.width<1||p.height<1)return null;
   let next=[p.worldX,p.worldY,p.cols,p.rows,+p.winter].join(':');if(next!==key){rebuild(p.worldX,p.worldY,p.cols,p.rows,p.winter);key=next;frame=''}
   let ratio=Math.min(p.pixelRatio||1,1.5,2200/Math.max(p.width,p.height));const rw=Math.max(1,Math.round(p.width*ratio)),rh=Math.max(1,Math.round(p.height*ratio));
-  let stamp=[key,rw,rh,p.width,p.height,p.scale,p.x,p.y,p.yaw].join(':');if(stamp===frame)return cached;
+  let stamp=[key,rw,rh,p.width,p.height,p.scale,p.x,p.y,p.yaw,p.pitch].join(':');if(stamp===frame)return cached;
   if(rw!==pw||rh!==ph){renderer.setSize(rw,rh,false);cached.width=rw;cached.height=rh;pw=rw;ph=rh}
-  const angle=p.yaw+Math.PI/4,e=Math.asin(16/31),dist=Math.max(p.worldX,p.worldY)*2+32,k=p.scale*31*Math.SQRT2;
+  const angle=p.yaw+Math.PI/4,e=p.pitch??Math.asin(16/31),dist=Math.max(p.worldX,p.worldY)*2+32,k=p.scale*31*Math.SQRT2;
   camera.position.set(dist*Math.cos(e)*Math.sin(angle),dist*Math.sin(e),dist*Math.cos(e)*Math.cos(angle));camera.lookAt(0,0,0);
   const offX=p.width*.5+p.x,offY=p.height*.49+p.y;
   camera.left=-offX/k;camera.right=(p.width-offX)/k;camera.top=offY/k;camera.bottom=-(p.height-offY)/k;camera.updateProjectionMatrix();

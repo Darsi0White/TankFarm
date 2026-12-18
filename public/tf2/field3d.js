@@ -7,7 +7,7 @@ export async function createFieldRenderer({reducedMotion=false}={}){
  renderer.setPixelRatio(1);renderer.setClearColor(0,0);
  renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.03;
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
- let disposed=false,seed=17721,width=0,height=0,lastYaw=NaN,lastTime=-Infinity,lastSignature='',lastWinter=null;
+ let disposed=false,seed=17721,width=0,height=0,lastYaw=NaN,lastPitch=NaN,lastTime=-Infinity,lastSignature='',lastWinter=null;
  const resources=new Set(),track=v=>(resources.add(v),v),rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  function tex(base,spread,soil=false){
   const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),im=g.createImageData(256,256);
@@ -156,16 +156,16 @@ export async function createFieldRenderer({reducedMotion=false}={}){
  }
  return {
   logicalSize,
-  renderMap(yaw,winter,states,now=performance.now(),upgrade=0){
+  renderMap(yaw,winter,states,now=performance.now(),upgrade=0,pitch=Math.asin(16/31)){
    if(disposed)return null;const sig=JSON.stringify(states)+'|'+upgrade;
-   const dirty=sig!==lastSignature||winter!==lastWinter||Math.abs(yaw-lastYaw)>.002;
+   const dirty=sig!==lastSignature||winter!==lastWinter||Math.abs(yaw-lastYaw)>.002||Math.abs(pitch-lastPitch)>.002;
    if(dirty||(!reducedMotion&&now-lastTime>=85)){
     if(!dirty&&now-lastTime<38&&!Number.isNaN(lastYaw))return sprite;
     updatePlots(states);snowLayer.visible=!!winter;lawn.visible=!winter;level1.visible=upgrade>=1;level2.visible=upgrade>=2;tractor.visible=upgrade>=3;pose(now);
-    const a=yaw+Math.PI/4,e=Math.asin(16/31),r=20;
+    const a=yaw+Math.PI/4,e=pitch,r=20;
     mapCamera.position.set(r*Math.cos(e)*Math.sin(a),r*Math.sin(e),r*Math.cos(e)*Math.cos(a));mapCamera.lookAt(0,0,0);
     setSize(size,size);renderer.render(mapScene,mapCamera);spriteCtx.clearRect(0,0,size,size);spriteCtx.drawImage(renderer.domElement,0,0);
-    lastYaw=yaw;lastTime=now;lastSignature=sig;lastWinter=winter;
+    lastYaw=yaw;lastPitch=pitch;lastTime=now;lastSignature=sig;lastWinter=winter;
    }return sprite
   },tileImage,
   dispose(){if(disposed)return;disposed=true;cache.clear();releaseInstances(mapRoot);releaseInstances(tileRoot);mapSun.shadow.map?.dispose();tileSun.shadow.map?.dispose();for(const r of resources)r.dispose?.();renderer.dispose()}

@@ -323,3 +323,15 @@ font-size:clamp(10px,1.3vw,13px);line-height:1.35;color:#edf9e9;font-weight:800;
 .nyPairs button{border-radius:10px;background:linear-gradient(145deg,#536e60,#30493f);border-color:#b8c6ae}
 .nyAwardBadge{filter:drop-shadow(0 3px 4px #172c25aa)}
 .tfLovePanel .tf2ZoneOverview{background:radial-gradient(ellipse,#f4e2d9,#cca6b0 75%,#a98097);max-width:620px}
+
+/* Full-width estate viewport. Override the legacy site's centered main container. */
+#tf2Overlay > #tf2Scene{position:relative;display:block;flex:1 1 0;align-self:stretch;width:100%!important;max-width:none!important;min-width:0!important;min-height:0!important;height:auto!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;aspect-ratio:auto!important}
+#tf2Overlay > #tf2Scene[hidden]{display:none!important}
+#tf2Overlay #tf2Canvas{position:absolute;inset:0;display:block;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;aspect-ratio:auto!important;margin:0!important;border:0!important;border-radius:0!important;object-fit:fill}
+#tf2Weather{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:3;contain:strict}
+#tf2Weather span{position:absolute;top:-35px;line-height:1;opacity:var(--tf2-opacity);animation:tf2WeatherFall linear infinite;will-change:transform;user-select:none}
+#tf2Weather[data-mode=winter] span{color:#fff;text-shadow:0 1px 3px #739caf,0 0 4px #a5cbdf}
+#tf2Weather[data-mode=love] span{color:#f18cb0;text-shadow:0 1px 3px #a74b74,0 0 5px #ffdce9}
+#tf2Help,#tf2Error,#tf2LayoutNotice{z-index:5}
+@keyframes tf2WeatherFall{from{transform:translate3d(0,0,0) rotate(0)}to{transform:translate3d(var(--tf2-drift),calc(100vh + 75px),0) rotate(var(--tf2-turn))}}
+@media(prefers-reduced-motion:reduce){#tf2Weather span{animation:none;top:var(--tf2-rest);will-change:auto}}
