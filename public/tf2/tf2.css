@@ -201,3 +201,11 @@ body.tfValentine #tf2Overlay .tf2HangarRoom{background:radial-gradient(ellipse a
 /* Staging-only PWA install action. */
 #tf2Install{background:linear-gradient(115deg,#b38a3b,#806b34)!important;border-color:#e4c176!important;color:#fff4ce!important;font-weight:800!important}
 #tf2Install[hidden]{display:none!important}
+
+/* User GLB model import: persistent on this browser, no server save modification. */
+#tf2Overlay .tf2HangarUpload{display:block;cursor:pointer;padding:9px 7px;border-radius:8px;
+background:linear-gradient(125deg,#2c5948,#315a4b);border:1px solid #85b599;
+font-size:clamp(10px,1.3vw,13px);line-height:1.35;color:#edf9e9;font-weight:800;text-align:center}
+#tf2Overlay .tf2HangarUpload input[type=file]{width:100%;margin-top:5px;font:inherit;font-size:10px;color:#d4e4cc;cursor:pointer;min-width:0}
+#tf2Overlay .tf2HangarUpload input[type=file]::file-selector-button{background:#a18a54;color:#fff4d1;border:1px solid #d5c080;border-radius:6px;margin-right:5px;padding:4px 5px}
+@media(max-width:530px){#tf2Overlay .tf2HangarUpload{padding:5px 3px;font-size:10px}#tf2Overlay .tf2HangarUpload input[type=file]{font-size:9px;max-width:100%}}
