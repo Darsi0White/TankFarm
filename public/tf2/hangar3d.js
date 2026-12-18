@@ -561,22 +561,20 @@ export async function mountHangar3D(host,options={}){
   }
  }
  function updateCamera(){
-  el=Math.max(.12,Math.min(1.34,el));dist=Math.max(5.5,Math.min(16,dist));
-  // Preserve the model in portrait/narrow layouts; user zoom still works.
-  const aspectScale=Math.max(1,Math.min(2.2,.97/Math.max(camera.aspect,.3)));
-  const d=dist*aspectScale;
-  camera.position.set(target.x+d*Math.cos(el)*Math.cos(az),target.y+d*Math.sin(el),target.z+d*Math.cos(el)*Math.sin(az));
+  el=Math.max(.12,Math.min(1.20,el));dist=Math.max(4.5,Math.min(12.0,dist));
+  // Keep the eye inside the actual usable room, even at corners or on narrow screens.
+  // Widen the field of view on portrait screens instead of moving beyond the room.
+  const aspect=Math.max(.2,camera.aspect);
+  const dx=Math.cos(el)*Math.cos(az),dy=Math.sin(el),dz=Math.cos(el)*Math.sin(az);
+  const limit=Math.min((W-.60)/Math.max(.001,Math.abs(dx)),(W-.60)/Math.max(.001,Math.abs(dz)),(H-.62-target.y)/Math.max(.001,dy));
+  const d=Math.min(dist,limit);
+  const zoomScale=dist/Math.max(.5,d),portraitScale=Math.max(1,.92/aspect);
+  camera.fov=Math.min(88,Math.max(42,2*Math.atan(Math.tan(42*Math.PI/360)*zoomScale*portraitScale)*180/Math.PI));
+  camera.updateProjectionMatrix();
+  camera.position.set(target.x+d*dx,target.y+d*dy,target.z+d*dz);
   camera.lookAt(target);
-  // Hide only the near cutaway walls, so camera motion never intersects opaque architecture.
-  let visibilityChanged=false;
-  walls.forEach((wall,i)=>{
-   const a=i*Math.PI/2,localZ=Math.sin(a)*camera.position.x+Math.cos(a)*camera.position.z;
-   const visible=localZ>-3.6;
-   if(wall.visible!==visible){wall.visible=visible;visibilityChanged=true}
-  });
-  const roofVisible=camera.position.y<5.4&&el<.49;
-  if(roof.visible!==roofVisible){roof.visible=roofVisible;visibilityChanged=true}
-  if(visibilityChanged)renderer.shadowMap.needsUpdate=true;
+  // A camera inside the room does not need cutaway walls; eliminate exposed exterior textures.
+  walls.forEach(w=>w.visible=true);roof.visible=true;
   dirty=true
  }
  const canvas=renderer.domElement,pointers=new Map();
