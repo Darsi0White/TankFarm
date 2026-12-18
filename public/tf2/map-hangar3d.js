@@ -19,7 +19,7 @@ export async function createMapHangarSprite({onReady=()=>{},reducedMotion=false}
  const root=new THREE.Group();scene.add(root);
  const resources=new Set(),track=v=>(resources.add(v),v);
  let seed=28191,disposed=false,model=null,abort=new AbortController();
- let lastYaw=NaN,lastPitch=NaN,lastWinter=null,lastRender=-Infinity,lastMotion=NaN,dirty=true;
+ let lastYaw=NaN,lastPitch=NaN,lastSize=0,lastWinter=null,lastRender=-Infinity,lastMotion=NaN,dirty=true;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  function tex(w,h,paint,repeat=[1,1],color=true){
   const c=document.createElement('canvas');c.width=w;c.height=h;
@@ -310,18 +310,20 @@ export async function createMapHangarSprite({onReady=()=>{},reducedMotion=false}
  return {
   logicalSize,
   // Sprite anchor is the exact center of the model's ground footprint.
-  render(yaw,winter=false,now=performance.now(),pitch=Math.asin(16/31)){
+  render(yaw,winter=false,now=performance.now(),pitch=Math.asin(16/31),pixels=size){
    if(disposed)return null;
+   pixels=Math.max(size,Math.min(2048,Math.round(pixels)||size));
    const p=model?motion(now):0;
    // At most 20 renders/s during rotation or animated travel, cached at rest.
-   const changed=dirty||Math.abs(yaw-lastYaw)>.003||Math.abs(pitch-lastPitch)>.003||winter!==lastWinter||Math.abs(p-lastMotion)>.014;
-   if(changed&&(dirty||winter!==lastWinter||Math.abs(yaw-lastYaw)>.003||Math.abs(pitch-lastPitch)>.003||now-lastRender>=50)){
+   const changed=dirty||pixels!==lastSize||Math.abs(yaw-lastYaw)>.003||Math.abs(pitch-lastPitch)>.003||winter!==lastWinter||Math.abs(p-lastMotion)>.014;
+   if(changed&&(dirty||pixels!==lastSize||winter!==lastWinter||Math.abs(yaw-lastYaw)>.003||Math.abs(pitch-lastPitch)>.003||now-lastRender>=50)){
     const a=yaw+Math.PI/4,e=pitch,r=20;
     camera.position.set(r*Math.cos(e)*Math.sin(a),r*Math.sin(e),r*Math.cos(e)*Math.cos(a));camera.lookAt(0,0,0);
     snow.visible=!!winter;setTankPosition(p);
+    if(sprite.width!==pixels){sprite.width=sprite.height=pixels;renderer.setSize(pixels,pixels,false)}
     renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);
-    spriteCtx.clearRect(0,0,size,size);spriteCtx.drawImage(renderer.domElement,0,0);
-    lastYaw=yaw;lastPitch=pitch;lastWinter=winter;lastMotion=p;lastRender=now;dirty=false
+    spriteCtx.clearRect(0,0,pixels,pixels);spriteCtx.drawImage(renderer.domElement,0,0);
+    lastYaw=yaw;lastPitch=pitch;lastSize=pixels;lastWinter=winter;lastMotion=p;lastRender=now;dirty=false
    }
    return sprite
   },

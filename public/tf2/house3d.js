@@ -28,7 +28,7 @@ export async function createHouseRenderer(){
  function lighting(scene,range){scene.add(new T.HemisphereLight(0xe9eff5,0xa18b71,1.8));const sun=new T.DirectionalLight(0xffe7c2,3.2);sun.position.set(6,10,7);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-range,right:range,top:range,bottom:-range,near:.1,far:28});sun.shadow.normalBias=.018;sun.shadow.bias=-.00015;scene.add(sun);const fill=new T.DirectionalLight(0xb2d5ee,1.05);fill.position.set(-5,5,-4);scene.add(fill);return sun}
  const extScene=new T.Scene(),extRoot=new T.Group();extScene.add(extRoot);const extSun=lighting(extScene,6);
  const logicalSize=540,half=logicalSize/(2*Math.SQRT2*31),extCam=new T.OrthographicCamera(-half,half,half,-half,.1,65);
- const extCanvas=document.createElement('canvas');extCanvas.width=extCanvas.height=768;const extCtx=extCanvas.getContext('2d');let extKey='',extYaw=NaN,extPitch=NaN,extWinter=null,extSnow=null;
+ const extCanvas=document.createElement('canvas');extCanvas.width=extCanvas.height=768;const extCtx=extCanvas.getContext('2d');let extKey='',extYaw=NaN,extPitch=NaN,extSize=0,extWinter=null,extSnow=null;
  const extTransient=new Set();function clearExt(){extRoot.clear();for(const g of extTransient)g.dispose();extTransient.clear()}
  function gable(w,d,y,rise,wall,roof,x=0,z=0){
   const shape=new T.Shape();shape.moveTo(-w/2,0);shape.lineTo(w/2,0);shape.lineTo(0,rise);shape.closePath();
@@ -120,10 +120,10 @@ export async function createHouseRenderer(){
   return p
  }
  function setSize(w,h){if(ww!==w||hh!==h){renderer.setSize(w,h,false);ww=w;hh=h}}
- function exterior(v,yaw,winter=false,pitch=Math.asin(16/31)){
-  if(disposed)return null;const key=v.stage+':'+v.wall+':'+v.roof;
+ function exterior(v,yaw,winter=false,pitch=Math.asin(16/31),pixels=768){
+  if(disposed)return null;pixels=Math.max(768,Math.min(2048,Math.round(pixels)||768));const key=v.stage+':'+v.wall+':'+v.roof;
   if(key!==extKey){external(v,winter);extKey=key;extYaw=NaN}
-  if(Math.abs(yaw-extYaw)>.0005||Math.abs(pitch-extPitch)>.0005||!Number.isFinite(extYaw)||extWinter!==winter){const a=yaw+Math.PI/4,e=pitch,r=20;extCam.position.set(r*Math.cos(e)*Math.sin(a),r*Math.sin(e),r*Math.cos(e)*Math.cos(a));extCam.lookAt(0,0,0);extSnow.visible=winter;setSize(768,768);renderer.render(extScene,extCam);extCtx.clearRect(0,0,768,768);extCtx.drawImage(renderer.domElement,0,0);extYaw=yaw;extPitch=pitch;extWinter=winter}return extCanvas
+  if(pixels!==extSize||Math.abs(yaw-extYaw)>.0005||Math.abs(pitch-extPitch)>.0005||!Number.isFinite(extYaw)||extWinter!==winter){const a=yaw+Math.PI/4,e=pitch,r=20;extCam.position.set(r*Math.cos(e)*Math.sin(a),r*Math.sin(e),r*Math.cos(e)*Math.cos(a));extCam.lookAt(0,0,0);extSnow.visible=winter;if(extCanvas.width!==pixels)extCanvas.width=extCanvas.height=pixels;setSize(pixels,pixels);renderer.render(extScene,extCam);extCtx.clearRect(0,0,pixels,pixels);extCtx.drawImage(renderer.domElement,0,0);extYaw=yaw;extPitch=pitch;extSize=pixels;extWinter=winter}return extCanvas
  }
  function card(i,n,t){if(!n||disposed)return null;const key=[i,n,t].join(':');if(cardCache.has(key))return cardCache.get(key);
   cardRoot.clear();cardRoot.add(furniture(i,n,t));setSize(360,220);renderer.render(cardScene,cardCam);const img=renderer.domElement.toDataURL('image/png');cardCache.set(key,img);cardRoot.clear();if(cardCache.size>100)cardCache.delete(cardCache.keys().next().value);return img
