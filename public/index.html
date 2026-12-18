@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#172317">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/pwa/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TankFarm">
 <title>Tank Farm — ТЕСТОВАЯ ВЕРСИЯ</title>
 <link rel="stylesheet" href="/style.css">
 </head>
@@ -15,6 +19,7 @@
     <div><h1>TANK FARM</h1><p>Онлайн-усадьба для игроков «Мира танков»</p></div>
   </div>
   <span class="testTag">🧪 Тестовая версия</span>
+  <button id="tfPwaInstall" type="button" class="secondaryBtn" style="border:1px solid #d5b66d;background:#304b3e;color:#ffe5a0;border-radius:10px;padding:10px 12px;font-weight:800;cursor:pointer">📲 Установить приложение</button>
 </header>
 <main class="landingMain">
   <p id="alerts" aria-live="polite"></p>
@@ -50,4 +55,5 @@
   <p class="testNote">Тестовый сервер: данные и аккаунты не связаны с основной игрой.</p>
 </main>
 <script src="/app.js" defer></script>
+<script src="/pwa-install.js?v=20261218-a" defer></script>
 </body></html>
