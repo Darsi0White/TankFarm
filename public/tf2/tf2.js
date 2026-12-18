@@ -877,7 +877,7 @@ function initializeHangarInterior(panel){
   sceneHost.setAttribute('aria-label','3D танк МС-1. Перемещай пальцем для вращения, своди два пальца для масштаба.');
   room.querySelector('.tf2HangarRoom').appendChild(sceneHost);
   const requestId=++hangar3DRequest;
-  import('/tf2/hangar3d.js?v=20261218-orbit-detail3')
+  import('/tf2/hangar3d.js?v=20261218-ms1-silhouette4')
    .then(module=>module.mountHangar3D(sceneHost,{decor}))
    .then(controller=>{
     if(requestId!==hangar3DRequest||!sceneHost.isConnected){controller.dispose();return}
