@@ -1,9 +1,11 @@
-# TankFarm 2.0 — MS-1 asset
+# TankFarm 2.0 — серверные 3D-модели танков
 
-The MS-1 hangar checks this same-origin path first:
+Все 3D-модели размещаются в статических файлах сайта и автоматически загружаются клиентом при открытии ангара или соответствующей модели коллекции. Игроки не выбирают GLB-файлы вручную, и коллекция не сохраняется в IndexedDB.
 
-`/tf2/assets/MS-1.glb`
+| Танковая модель | Файл на сервере |
+|---|---|
+| МС-1 | `public/tf2/assets/MS-1.glb` |
 
-This path must contain a binary glTF v2 file (GLB). Upload the user's authentic MS-1 source asset under the exact filename `MS-1.glb` in the `staging` branch to enable it for every visitor. The viewer's built-in model is shown only when the GLB is unavailable. A per-device model can also be chosen with **Загрузить МС-1 (.glb)** in the hangar, and is stored in IndexedDB.
+Ожидается бинарный glTF 2.0 (GLB). Для МС-1 получен пользовательский файл `MS-1_TankFarm_optimized.glb` объёмом ~4.76 МБ. **Его бинарные данные ещё не опубликованы в GitHub**; GitHub-connector предоставляет запись текстовых файлов, но в этой операции не смог передать байты из вложения в репозиторий. Пока ассет отсутствует, резервная процедурная модель отображается автоматически.
 
-The optimized user file supplied in chat is not automatically transferred into GitHub by the repository text API. Store the file at the path above to publish it globally. No changes should be made to production (`main`).
+В ветке `staging` интеграция готова: при размещении бинарного файла с точным именем `MS-1.glb` отображение оригинальной модели начнётся автоматически, без изменений игрового кода. В ветку `main` изменения не переносить до тестирования.
