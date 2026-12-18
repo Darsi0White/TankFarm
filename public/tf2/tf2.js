@@ -217,7 +217,7 @@ let visibleZones=[],worldCols=3,worldRows=2,worldSignature='';
 function rebuildWorld(force=false){
  if(district==='zarechye'&&(!expansionStatus().purchased||!expansionStatus().unlocked))district='estate';
  const secondary=district==='zarechye',active=(secondary?zarechyeZones:ZONES).filter(availableZone);
- if(!secondary){if(winterActive())active.push(winterZone);if(loveActive())active.push(loveZone)}
+ if(!secondary){if(winterActive())active.push(winterZone);if(loveActive())active.push(loveZone);const festival=window.TFFestivals?.zone?.();if(festival)active.push(festival)}
  const saved=(secondary?window.TF2EstateBridge?.zarechyeLayout?.():window.TF2EstateBridge?.estateLayout?.())||{};
  const signature=district+'|'+active.map(z=>z.name+':'+(saved[z.name]??'-')).join('|')+'|'+layoutMode;
  if(!force&&signature===worldSignature)return false;
@@ -283,6 +283,7 @@ function availableZone(z){
  if(z.kind==='expansion')return expansionStatus().unlocked;
  if(z.kind==='winter')return winterActive();
  if(z.kind==='love')return loveActive();
+ if(window.TFFestivals?.isZone(z))return window.TFFestivals.zoneActive(z);
  const bridge=window.TF2EstateBridge;
  try{
   if(bridge&&typeof bridge.zoneStatus==='function')return !!bridge.zoneStatus(z.name).open;
@@ -696,7 +697,8 @@ function miniBuilding(z){
  ctx.save();
  if(selectedZone===z)ellipseAt(x+1.6,y+1.7,74,25,'#ffe28b8c');
  if(locked){ctx.restore();return;}
- if(estateArtKinds.has(kind)&&modelEstateArt(z)){}
+ if(window.TFFestivals?.isZone(z)){const p=iso(x+1.6,y+1.6,32);window.TFFestivals.drawMap(ctx,z,p.x,p.y)}
+ else if(estateArtKinds.has(kind)&&modelEstateArt(z)){}
  else if(kind==='love'){modelCupid(z)}
  else if(kind==='winter'){modelWinterTree(z)}
  else if(kind==='garage'){modelHangar(z)}
@@ -849,6 +851,7 @@ function draw(now=performance.now()){
   }}))
  ].sort((a,b)=>a.depth-b.depth);
  for(const d of drawables)d.draw();
+ if(district==='estate'){const count=window.TFFestivals?.ghostCount?.()||0;for(let i=0;i<count;i++){const t=performance.now()/1000;const p=iso(2+((i*5.7+t*.55)%(WORLD_X-4)),2+((i*7.1+t*.38)%(WORLD_Y-4)),70);window.TFFestivals.drawGhost(ctx,p.x,p.y,t,i)}}
  estateArt?.pruneMapFrames?.();
  ctx.restore();
  if(!prefersReduced){clock+=dt;raf=requestAnimationFrame(draw)}
@@ -974,17 +977,17 @@ function profileOpen(){
  add('p','Дом: '+p.house+' · Сыграно боёв: '+format(p.battles));
  const actions=add('div','');actions.className='tf2ProfileActions';for(const [label,action] of [['📖 Справочник',()=>{panel.hidden=true;window.openTankFarmInfo?.()}],['Аккаунт',()=>location.assign('/')]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;actions.append(b)}
  add('h4','🏅 Медали и достижения');
- const medals=[...new Set(p.medalWinter.filter(Number.isFinite))].sort((a,b)=>a-b).map(year=>({year,kind:'winter',name:'Новый год',condition:'Пройти все 20 уровней новогоднего ивента с 11 декабря по 10 января.',bonus:'+1% к заработку монет навсегда.'})).concat([...new Set(p.medalLove.filter(Number.isFinite))].sort((a,b)=>a-b).map(year=>({year,kind:'love',name:'Стрелок Купидона',condition:'Пройти 50 уровней Купидона 14 февраля.',bonus:'+1 процентный пункт к шансу победы в колодце.'})));
+ const medals=[...new Set(p.medalWinter.filter(Number.isFinite))].sort((a,b)=>a-b).map(year=>({year,kind:'winter',name:'Новый год',condition:'Пройти все 20 уровней новогоднего ивента с 11 декабря по 10 января.',bonus:'+1% к заработку монет навсегда.'})).concat([...new Set(p.medalLove.filter(Number.isFinite))].sort((a,b)=>a-b).map(year=>({year,kind:'love',name:'Стрелок Купидона',condition:'Пройти 50 уровней Купидона 14 февраля.',bonus:'+1 процентный пункт к шансу победы в колодце.'}))).concat(window.TFFestivals?.awards?.()||[]);
  if(medals.length){
   const grid=add('div','');grid.className='tf2MedalGrid';
   for(const m of medals){const button=document.createElement('button');button.type='button';button.className='tf2MedalCard';button.dataset.kind=m.kind;button.setAttribute('aria-expanded','false');button.setAttribute('aria-label',m.name+' '+m.year+'. '+m.condition+' '+m.bonus);
-   const img=document.createElement('canvas');img.width=360;img.height=440;img.className='tf2MedalImage';img.setAttribute('aria-hidden','true');drawMedalPreview(img,m.kind);
+   const img=document.createElement('canvas');img.width=360;img.height=440;img.className='tf2MedalImage';img.setAttribute('aria-hidden','true');if(m.kind.startsWith('festival-'))window.TFFestivals?.drawMedal(img,m);else drawMedalPreview(img,m.kind);
    const caption=document.createElement('strong');caption.textContent=m.name;
    const year=document.createElement('span');year.className='tf2MedalYear';year.textContent=m.year;
    const info=document.createElement('span');info.className='tf2MedalInfo';info.textContent=m.condition+' '+m.bonus+' Бонус не суммируется ежегодно.';
    button.append(img,caption,year,info);grid.append(button);
    button.onclick=()=>{const was=button.getAttribute('aria-expanded')==='true';grid.querySelectorAll('button').forEach(b=>b.setAttribute('aria-expanded','false'));button.setAttribute('aria-expanded',String(!was))}
-   renderProfileMedal(img,m.kind);
+   if(!m.kind.startsWith('festival-'))renderProfileMedal(img,m.kind);
   }
  }else add('p','Пока нет праздничных медалей');
  panel.hidden=false
@@ -1316,6 +1319,7 @@ function moveIntoHangarStats(garage,stats){
 }
 function openInterior(z){
  if(!z||!availableZone(z))return;
+ if(window.TFFestivals?.isZone(z)){window.TFFestivals.open(z.kind.slice(9));return}
  if(z.kind==='winter'&&!winterActive())return;
  if(z.kind==='love'&&!loveActive())return;
  if(z.kind==='expansion'){changeDistrict('zarechye');return}
@@ -1469,7 +1473,7 @@ function setup(){
  scene.addEventListener('contextmenu',e=>e.preventDefault());
  scene.addEventListener('dblclick',e=>e.preventDefault());
  window.addEventListener('keydown',e=>{
-  if(!open||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.target.closest?.('input,textarea,select,[contenteditable=true],#tfDevPanel'))return;
+  if(document.getElementById('tfFestival')||!open||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.target.closest?.('input,textarea,select,[contenteditable=true],#tfDevPanel'))return;
   const code=e.code||'',key=({KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',KeyQ:'q',KeyE:'e',KeyR:'r',Equal:'+',Minus:'-'})[code]||e.key.toLowerCase();
   if(key==='escape'){e.preventDefault();const profile=overlay.querySelector('#tf2Profile');if(!profile.hidden){profile.hidden=true;return}if(layoutMode)setLayoutMode(false);else if(interiorActive)closeInterior();else reset();return}
   if(interiorActive){

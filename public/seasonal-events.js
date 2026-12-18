@@ -54,12 +54,12 @@ const eventStatus=()=>({now:now(),mode:season(),simulated:offset!==null,
 if(stagingDev)window.tankFarmSeasonalDev={
  status:eventStatus,
  setDate(value){
-  if(typeof value!=='string'||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$/.test(value))return false;
+  if(!devSnapshot||typeof value!=='string'||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$/.test(value))return false;
   const t=Date.parse(value+':00+04:00');
   if(!Number.isFinite(t))return false;
-  offset=t-Date.now();refresh(true);return true;
+  offset=t-Date.now();refresh(true);window.TFFestivals?.refresh?.();return true;
  },
- resetDate(){offset=null;refresh(true)},
+ resetDate(){offset=null;refresh(true);window.TFFestivals?.refresh?.()},
  cupidStatus(){
   const s=state();
   return {active:season()==='love',level:Math.max(1,Math.min(50,Math.floor(Number(s.level)||1))),medal:!!s.medal};

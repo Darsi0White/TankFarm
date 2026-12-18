@@ -49,6 +49,7 @@ function restore(){
  if(!snapshot)return;
  data=copy(snapshot.data);farm=copy(snapshot.farm);
  snapshot=null;devSnapshot=null;devAllBuildings=false;
+ window.tankFarmSeasonalDev?.resetDate();window.TFFestivals?.refresh();
  renderDevBadge();
  refresh();
 }
@@ -108,11 +109,21 @@ function draw(){
   const dateRow=line(panel),dateField=node(dateRow,'input');
   dateField.type='datetime-local';dateField.value=current.inputDate;dateField.style.minWidth='180px';
   button(dateRow,'Проверить дату',()=>{
+   if(!devSnapshot)activate();
    if(!calendar.setDate(dateField.value))throw Error('Выберите корректную дату');
    draw();
   });
-  button(line(panel),'↩ Вернуть реальное время',()=>{calendar.resetDate();draw()});
-  node(panel,'p','🎄 11 декабря 2026 — 10 января 2027 · 💗 14 февраля 2027. Отдельное плавающее окно календаря убрано.').className='devmuted';
+  button(line(panel),'↩ Вернуть реальное время',()=>{calendar.resetDate();window.TFFestivals?.refresh();draw()});
+  const festivals=window.TFFestivals;
+  const eventRow=line(panel),pick=node(eventRow,'select');
+  const choices=[{name:'Новый год',date:'12-18'},{name:'Купидон',date:'02-14'},...(festivals?.devEvents||[])];
+  for(const entry of choices){const option=node(pick,'option',entry.name);option.value=entry.date}
+  button(eventRow,'Открыть праздник',()=>{const value=pick.value;if(!devSnapshot)activate();calendar.setDate((value.startsWith('12')?'2026':'2027')+'-'+value+'T12:00');festivals?.refresh();opened=false;panel.hidden=true;});
+  const fstatus=festivals?.devStatus();
+  if(fstatus){node(panel,'p',fstatus.name+' · '+fstatus.done+' / '+fstatus.total).className='devmuted';
+   button(line(panel),'Пройти уровень / заказ (тест)',()=>{ensureActive();if(!festivals.devSkip())throw Error('Все уровни пройдены');refresh()},!!devSnapshot&&fstatus.done<fstatus.total);
+   button(line(panel),'Сбросить праздник (тест)',()=>{ensureActive();festivals.devReset();refresh()},!!devSnapshot);}
+  node(panel,'p','Выбор даты автоматически включает песочницу; при выходе вернётся реальная дата.').className='devmuted';
  }else node(panel,'p','События ещё загружаются.').className='devmuted';
  headline('💘 Купидон · проверка уровней');
  const cupid=window.tankFarmSeasonalDev;
