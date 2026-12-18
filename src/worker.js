@@ -1,3 +1,52 @@
+
+/* Staging PWA icons: small indexed-color PNGs rendered on-demand.
+ * No binaries or external CDN are required; all icons stay same-origin. */
+function tankFarmIconPng(size){
+ if(size!==192&&size!==512)throw Error('Unsupported icon size');
+ const rowBytes=1+Math.ceil(size/4),raw=new Uint8Array(rowBytes*size);
+ function pixel(x,y){
+  const u=(x+.5)/size,v=(y+.5)/size;
+  const r=Math.hypot(u-.5,v-.5);
+  let color=r<.47?1:0;
+  // Tank silhouette (tracks, hull, turret, barrel) in gold.
+  const inside=(a,b,c,d)=>u>=a&&u<=c&&v>=b&&v<=d;
+  const tracks=inside(.14,.57,.79,.70)||inside(.18,.70,.77,.77);
+  const hull=inside(.20,.45,.76,.62);
+  const turret=inside(.34,.34,.62,.48);
+  const gun=inside(.59,.385,.90,.424);
+  if(tracks||hull||turret||gun)color=2;
+  if((Math.hypot(u-.25,v-.72)<.045)||(Math.hypot(u-.69,v-.72)<.045))color=3;
+  // Tank hatches and shine.
+  if(inside(.39,.36,.53,.385)||inside(.25,.475,.64,.491))color=3;
+  return color
+ }
+ for(let y=0;y<size;y++){
+  const start=y*rowBytes;raw[start]=0;
+  for(let x=0;x<size;x++){
+   const off=start+1+(x>>2),shift=6-(x%4)*2;
+   raw[off]|=pixel(x,y)<<shift
+  }
+ }
+ const adler=arr=>{let s1=1,s2=0;for(let i=0;i<arr.length;i++){s1=(s1+arr[i])%65521;s2=(s2+s1)%65521}return (s2*65536+s1)>>>0};
+ const u32=n=>[(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255];
+ const z=[0x78,0x01];for(let p=0;p<raw.length;){
+  const len=Math.min(65535,raw.length-p),end=p+len===raw.length;
+  z.push(end?1:0,len&255,(len>>>8)&255,(~len)&255,((~len)>>>8)&255);
+  for(let i=p;i<p+len;i++)z.push(raw[i]);
+  p+=len
+ }
+ z.push(...u32(adler(raw)));
+ const crc32=arr=>{let c=0xffffffff;for(let i=0;i<arr.length;i++){c^=arr[i];for(let j=0;j<8;j++)c=c&1?(c>>>1)^0xedb88320:c>>>1}return (c^0xffffffff)>>>0};
+ const chunk=(type,data)=>{
+  const t=[...type].map(ch=>ch.charCodeAt(0)),body=[...t,...data];
+  return [...u32(data.length),...body,...u32(crc32(body))]
+ };
+ const ihdr=[...u32(size),...u32(size),2,3,0,0,0];
+ const palette=[0x14,0x2b,0x25,0x36,0x5c,0x48,0xd4,0xb0,0x64,0xf5,0xe7,0xb9];
+ const out=new Uint8Array([137,80,78,71,13,10,26,10,...chunk('IHDR',ihdr),...chunk('PLTE',palette),...chunk('IDAT',z),...chunk('IEND',[])]);
+ return out
+}
+
 const enc=new TextEncoder();
 const json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...headers}});
 function fail(code,message){return Object.assign(new Error(message),{code})}
@@ -219,6 +268,10 @@ return new Response(html,{headers:{'content-type':'text/html; charset=utf-8','ca
 export default {async fetch(req,env){try{
 const url=new URL(req.url),origin=req.headers.get('origin');
 if(origin&&new URL(origin).origin!==url.origin)throw fail(403,'Недопустимый источник');
+if(req.method==='GET'&&/^\/pwa\/icon-(192|512)\.png$/.test(url.pathname)){
+ const size=Number(url.pathname.match(/(192|512)/)[1]);
+ return new Response(tankFarmIconPng(size),{headers:{'content-type':'image/png','cache-control':'public, max-age=86400','x-content-type-options':'nosniff'}})
+}
 if(url.pathname.startsWith('/api/'))return await api(req,env,url);
 if(url.pathname==='/game')return await serveGame(req,env);
 if(url.pathname==='/widget'){try{return await serveGame(req,env)}catch(e){if(e.code===401)return Response.redirect(url.origin+'/',302);throw e}}
