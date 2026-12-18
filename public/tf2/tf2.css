@@ -307,3 +307,19 @@ font-size:clamp(10px,1.3vw,13px);line-height:1.35;color:#edf9e9;font-weight:800;
 .marketList:has(.tf2AssetIcon)>article{min-width:0;display:block;padding:10px;border-radius:10px}
 .marketList:has(.tf2AssetIcon)>article .row{flex-wrap:wrap}
 @media(max-width:600px){.tf2AnimalGrid,.tf2AnimalShop{grid-template-columns:repeat(2,minmax(0,1fr))}.tf2AnimalTabs button{font-size:12px;padding:7px 9px}.tf2ZoneOverview{margin-bottom:8px}.marketList:has(.tf2AssetIcon){grid-template-columns:repeat(2,minmax(0,1fr))}.marketList .tf2AssetIcon{height:90px}}
+/* Estate 2.0 world art: clear centered scenes, responsive model plates. */
+.tf2ZoneOverview{background:radial-gradient(ellipse at 50% 38%,#a7b49b,#617c6e 68%,#304b40);border:1px solid #c0aa7d75;box-shadow:inset 0 0 32px #263e3866,0 5px 15px #101e1938;max-width:760px}
+.tf2LibraryTabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:12px 0}
+.tf2LibraryTabs button{background:linear-gradient(145deg,#6e523a,#3a3229);border-color:#b08f63;color:#f4e3bd;padding:12px 9px}
+.tf2LibraryTabs button.chosen{border-color:#f5d28f;background:#8b6a46}
+.productionTabs .tf2AssetIcon{width:120px;height:76px;margin:0 auto 4px}
+.nyTreePreview:has(.tf2ZoneOverview){width:min(380px,100%);max-width:100%;flex:1}
+.nyTreePreview .tf2ZoneOverview{margin:0;width:100%;height:auto}
+.nyEvent{background:linear-gradient(150deg,#2c443e,#20342f)!important;border-color:#b0b6a1!important;border-radius:16px}
+.nyQuest{background:linear-gradient(145deg,#3b5549,#273c34)!important;border-color:#a1b291!important;box-shadow:0 3px 10px #14282033}
+.nyWordGrid{padding:10px;background:#506b6980;border-radius:12px;box-shadow:inset 0 0 14px #223a36}
+.nyWordGrid button{border:1px solid #c3d2c9!important;border-radius:7px;box-shadow:0 2px 3px #102e3355}
+.nySimon button{border-radius:12px;box-shadow:inset 0 0 13px #dce5ca30,0 4px 7px #18342a66}
+.nyPairs button{border-radius:10px;background:linear-gradient(145deg,#536e60,#30493f);border-color:#b8c6ae}
+.nyAwardBadge{filter:drop-shadow(0 3px 4px #172c25aa)}
+.tfLovePanel .tf2ZoneOverview{background:radial-gradient(ellipse,#f4e2d9,#cca6b0 75%,#a98097);max-width:620px}

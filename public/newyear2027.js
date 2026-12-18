@@ -523,7 +523,7 @@ function eventPanel(parent){
  const event=storage(),shown=event.completed?20:event.level;
  h('h2','🎄 Новогодний ивент · '+eventYear(),a);
  const top=h('div',undefined,a,'nyEventTop');
- const art=h('div',undefined,top,'nyTreePreview');art.innerHTML=ornamentSvg(shown,event.completed);
+ const art=h('div',undefined,top,'nyTreePreview');if(window.tankFarm2Beta?.isOpen?.())window.TF2MountZoneOverview?.(art,'winter',{level:shown});else art.innerHTML=ornamentSvg(shown,event.completed);
  const info=h('div',undefined,top);
  const timer=h('p',undefined,info,'nyCountdown');
  const caption=h('span','⏳ До конца новогоднего ивента: ',timer);
