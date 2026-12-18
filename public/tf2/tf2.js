@@ -344,82 +344,73 @@ function modelPost(z){
  ctx.restore()
 }
 
-/* Hangar reference: curved olive corrugated-steel military shed, full-width arch,
- * deep dark entrance, structural ribs, hazard-striped portal and tank inside. */
-
-/* Automatic garage animation: hold partly visible -> drive inside -> pause
- * in darkness -> reverse to the same position; no road crossing. */
-function hangarTankOffset(){
- if(prefersReduced)return {offset:.05,alpha:1};
- const phase=(performance.now()%11500)/11500;
- const smooth=t=>t*t*(3-2*t);
- let offset=.05;
- if(phase<.22)offset=.05-1.85*smooth(phase/.22);
- else if(phase<.44)offset=-1.80;
- else if(phase<.73)offset=-1.80+1.85*smooth((phase-.44)/.29);
- const alpha=Math.max(0,Math.min(1,(offset+1.60)/.95));
- return {offset,alpha};
+/* Render the real 3D workshop into the 2.5D map, aligned with iso().
+ * The previous curved, low-detail shed and placeholder tank are removed. */
+let mapHangarSprite=null,mapHangarLoading=false,mapHangarFailed=false,mapHangarRequest=0;
+function disposeMapHangar(){
+ mapHangarRequest++;mapHangarLoading=false;
+ if(mapHangarSprite){mapHangarSprite.dispose();mapHangarSprite=null}
+}
+function ensureMapHangar(){
+ if(mapHangarSprite||mapHangarLoading||mapHangarFailed||!open||interiorActive)return;
+ const request=++mapHangarRequest;mapHangarLoading=true;
+ import('/tf2/map-hangar3d.js?v=20261218-exterior-hangar1')
+ .then(module=>module.createMapHangarSprite({reducedMotion:prefersReduced,onReady:()=>{if(request===mapHangarRequest)renderOnce()}}))
+ .then(sprite=>{
+  if(request!==mapHangarRequest){sprite.dispose();return}
+  mapHangarLoading=false;
+  if(!open||interiorActive){sprite.dispose();return}
+  mapHangarSprite=sprite;renderOnce()
+ }).catch(err=>{
+  if(request!==mapHangarRequest)return;
+  console.warn('TankFarm 3D map hangar:',err);mapHangarLoading=false;mapHangarFailed=true;renderOnce()
+ })
+}
+// An accessible emergency outline only if this device cannot create WebGL.
+// The old tank model is never shown, even if the GLB fails.
+function drawMapHangarFallback(z){
+ const x=z.x,y=z.y,w=6.2,d=5.16,h=85;
+ boxIso(x-.34,y-.28,7.92,5.72,6,'#a8b0a5','#737c71','#979d93');
+ boxIso(x,y,w,d,h,'#788b80','#727e71','#99a69b',6);
+ const points=[[x-.16,y-.15],[x+w+.16,y-.15],[x+w+.16,y+d+.15],[x-.16,y+d+.15]];
+ const ridge1=iso(x-.16,y+d/2,126),ridge2=iso(x+w+.16,y+d/2,126);
+ const faces=[
+  {pts:[iso(...points[0],91),iso(...points[1],91),ridge2,ridge1],mid:depth(x+w/2,y),fill:'#849688'},
+  {pts:[iso(...points[2],91),iso(...points[3],91),ridge1,ridge2],mid:depth(x+w/2,y+d),fill:'#62786c'},
+  {pts:[iso(...points[0],91),iso(...points[3],91),ridge1],mid:depth(x,y+d/2),fill:'#719084'},
+  {pts:[iso(...points[1],91),iso(...points[2],91),ridge2],mid:depth(x+w,y+d/2),fill:'#95a79c'}
+ ];
+ faces.sort((a,b)=>a.mid-b.mid).forEach(f=>pPath(f.pts,f.fill,'#455849',1));
+ for(let i=0;i<18;i++){
+  const xx=x-.1+(w+.2)*i/17;
+  for(const yy of [y-.1,y+d+.1])if(depth(xx,yy)>depth(xx,y+d/2))pLine([iso(xx,yy,92),iso(xx,y+d/2,126)],'#3e584b70',1.25)
+ }
+ if(depth(x+w,y+d/2)>depth(x,y+d/2)){
+  const a=y+d/2-1.15,b=y+d/2+1.15,xx=x+w+.02;
+  pPath([iso(xx,a,7),iso(xx,b,7),iso(xx,b,75),iso(xx,a,75)],'#21302b','#a5b2a8',2);
+  for(let i=0;i<8;i++)pLine([iso(xx,a,52+i*3),iso(xx,b,52+i*3)],'#8d9c91',1);
+  for(const yy of [a,b])pLine([iso(xx+.02,yy,7),iso(xx+.02,yy,30)],'#d6b455',3);
+ }
+ labelAbove(x+3.1,y+2.6,20,'3D недоступно')
 }
 function modelHangar(z){
- const x=z.x,y=z.y,span=5.35,len=6.2,steps=22;
- const back=x,front=x+len,arch=(t)=>({
-  yy:y+span*t,
-  zz:8+24+92*Math.sin(Math.PI*t)
- });
- boxIso(x-.34,y-.28,len+.73,span+.56,6,'#aab0a6','#737b71','#979d93');
- // Rear wall, sealed olive-green.
- const rear=[iso(back,y,8),...Array.from({length:steps+1},(_,i)=>{const a=arch(i/steps);return iso(back,a.yy,a.zz)}),iso(back,y+span,8)];
- pPath(rear,'#657268','#34483d',2);
- // Arc roof is built from coherent quadrilaterals using identical curve vertices.
- for(let i=0;i<steps;i++){
-  const t0=i/steps,t1=(i+1)/steps,a=arch(t0),b=arch(t1);
-  const k=Math.round(Math.abs(i-steps/2)*1.3);
-  const tone=shadeHex('#78867b',i%3===0?4-k:-k);
-  pPath([iso(back,a.yy,a.zz),iso(front,a.yy,a.zz),iso(front,b.yy,b.zz),iso(back,b.yy,b.zz)],tone,'#586b5c5b',.7)
- }
- // Large dark opening with a strongly outlined arch, only when looking at its front.
- const facing=depth(front,y+span/2)>=depth(back,y+span/2);
- if(facing){
-  const inner=(t)=>({yy:y+.57+(span-1.14)*t,zz:8+19+77*Math.sin(Math.PI*t)});
-  const outline=[iso(front+.06,y+.57,8),...Array.from({length:steps+1},(_,i)=>{const q=inner(i/steps);return iso(front+.06,q.yy,q.zz)}),iso(front+.06,y+span-.57,8)];
-  pPath(outline,'#182321','#a2aaa0',1.8);
-  // Tank is animated on the same axis as the garage: in, hidden, then back out.
-  // Keep the protruding nose visible at the doorway. Tank opacity fades to
-  // darkness once it has driven far enough into the covered interior.
-  const motion=hangarTankOffset();
-  const tx=front+motion.offset,ty=y+span*.49;
-  ctx.save();
-  ctx.globalAlpha*=motion.alpha;
-  boxIso(tx-.65,ty-.75,1.35,1.5,12,'#515a47','#2a332c','#454c3f',8);
-  boxIso(tx-.7,ty-.78,1.4,.25,12,'#222923','#151c19','#28312c',8);
-  boxIso(tx-.7,ty+.52,1.4,.25,12,'#222923','#151c19','#28312c',8);
-  boxIso(tx-.34,ty-.43,.72,.86,13,'#6e7960','#3d493c','#59634e',20);
-  pLine([iso(tx,ty,33),iso(tx+.75,ty,37)],'#3f4b3b',10);
-  pLine([iso(tx+.4,ty,37),iso(tx+.85,ty,37)],'#222a26',5);
-  ctx.restore();
-  for(let i=0;i<steps;i+=2){
-   const t=i/steps,q=inner(t);const p=iso(front+.085,q.yy,q.zz);
-   if(i<3||i>steps-3)continue;
-   const q2=inner((i+1)/steps);
-   pLine([p,iso(front+.085,q2.yy,q2.zz)],'#5d695c',2)
-  }
-  // Warning-painted portal posts.
-  for(const yy of [y+.58,y+span-.58]){
-   pLine([iso(front+.1,yy,8),iso(front+.1,yy,31)],'#f1c75a',5);
-   for(let h=12;h<31;h+=9){const p=iso(front+.12,yy,h);pLine([{x:p.x-4,y:p.y+3},{x:p.x+4,y:p.y-3}],'#30342c',3)}
+ ensureMapHangar();
+ if(mapHangarSprite){
+  try{
+   const sprite=mapHangarSprite.render(view.yaw,winterActive(),performance.now());
+   if(sprite){
+    const p=iso(z.x+3.2,z.y+2.7,0),s=mapHangarSprite.logicalSize;
+    ctx.drawImage(sprite,p.x-s/2,p.y-s/2,s,s);return
+   }
+  }catch(err){
+   console.warn('TankFarm 3D map render:',err);disposeMapHangar();mapHangarFailed=true
   }
  }
- // Structural rear/side ribs, persistent from all camera angles.
- for(let i=0;i<=steps;i+=3){
-  const a=arch(i/steps);
-  pLine([iso(back,a.yy,a.zz+1),iso(front,a.yy,a.zz+1)],'#4b5e51',1.4)
- }
- for(const xx of [back,front]){
-  const curve=Array.from({length:steps+1},(_,i)=>{const q=arch(i/steps);return iso(xx,q.yy,q.zz)});
-  pLine(curve,'#33463e',3.3)
- }
- // Hangar vent and service door details.
- boxIso(back+1,y+.06,1.7,.3,18,'#5e7163','#445549','#526459',45);
+ if(mapHangarFailed){drawMapHangarFallback(z);return}
+ // No old model is flashed while the new asset is being built.
+ const x=z.x,y=z.y;
+ rectIso(x-.34,y-.28,7.92,5.72,1,'#929d904f','#667b68');
+ labelAbove(x+3.2,y+2.7,12,'Загрузка 3D-ангара…')
 }
 function modelWinterTree(z){
  const x=z.x+1.9,y=z.y+1.8,p=iso(x,y,0);
@@ -515,7 +506,7 @@ function miniBuilding(z){
  }else{
   modelBuilding(z,{w:3.7,d:3.3,h:kind==='house'?71:49,wall:'#dec6a6',roof:sampleFarm().house>10?'#895449':'#b76851',style:'cottage'});
  }
- if(kind!=='winter'&&kind!=='love')labelAbove(x+(kind==='garage'?3.2:1.7),y+(kind==='garage'?2.7:1.6),kind==='garage'?162:kind==='factory'?138:kind==='well'?112:kind==='trophy'||kind==='exchange'?139:kind==='house'?139:112,z.label);
+ if(kind!=='winter'&&kind!=='love')labelAbove(x+(kind==='garage'?3.2:1.7),y+(kind==='garage'?2.7:1.6),kind==='garage'?145:kind==='factory'?138:kind==='well'?112:kind==='trophy'||kind==='exchange'?139:kind==='house'?139:112,z.label);
  ctx.restore()
 }
 function fitScale(w,h){
@@ -987,6 +978,7 @@ function openInterior(z){
  overlay.querySelector('#tf2InteriorName').textContent=z.label;
  const content=overlay.querySelector('#tf2InteriorContent');
  if(isGarage){
+  disposeMapHangar();
   initializeHangarInterior(content);
  }else{
   moveIntoInterior(elPanel);elPanel.hidden=false;
@@ -1014,10 +1006,10 @@ function zoom(f){
  renderOnce()
 }
 function reset(){view={x:0,y:0,zoom:1,yaw:0};renderOnce();clientRotate(0)}
-function hide(){if(!open)return;closeInterior();open=false;overlay.hidden=true;cancelAnimationFrame(raf);raf=0;pointer.clear();gesture=null;moving=false;document.body.style.overflow=overlay.dataset.prevOverflow||''}
+function hide(){if(!open)return;closeInterior();open=false;disposeMapHangar();overlay.hidden=true;cancelAnimationFrame(raf);raf=0;pointer.clear();gesture=null;moving=false;document.body.style.overflow=overlay.dataset.prevOverflow||''}
 function show(){
  if(open)return;
- open=true;overlay.hidden=false;overlay.dataset.prevOverflow=document.body.style.overflow;document.body.style.overflow='hidden';
+ open=true;mapHangarFailed=false;overlay.hidden=false;overlay.dataset.prevOverflow=document.body.style.overflow;document.body.style.overflow='hidden';
  rebuildWorld(true);refreshViewData();requestAnimationFrame(draw)
 }
 
