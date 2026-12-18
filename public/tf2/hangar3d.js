@@ -27,6 +27,38 @@ export async function mountHangar3D(host,options={}){
  rubber=mat(0x202827,.12,.91),black=mat(0x101915,.05,.97),
  rivet=mat(0xb3b6a8,.8,.44),bronze=mat(0xaca17b,.53,.52);
  const tank=new THREE.Group();scene.add(tank);
+ // GLB provided by the player is preferred to our approximate procedural MS-1.
+ // Both desktop and mobile Three.js support this self-hosted loader.
+ const modelStatus=options.onModelStatus||(()=>{});
+ let realTank=null;
+ const modelPromise=(async()=>{
+  try{
+   const {GLTFLoader}=await import('/tf2/GLTFLoader.js');
+   const loader=new GLTFLoader();
+   let data=options.glbData;
+   if(!data){
+    const res=await fetch('/tf2/assets/MS-1.glb',{cache:'default'});
+    if(!res.ok)throw Error('GLB asset not published ('+res.status+'); using fallback');
+    data=await res.arrayBuffer()
+   }
+   if(!data||new DataView(data).getUint32(0,true)!==0x46546c67)throw Error('Not a valid binary glTF asset');
+   const gltf=await loader.parseAsync(data,'');
+   const obj=gltf.scene;
+   const box3=new THREE.Box3().setFromObject(obj);
+   if(box3.isEmpty())throw Error('Empty GLB scene');
+   const extent=box3.getSize(new THREE.Vector3()),middle=box3.getCenter(new THREE.Vector3());
+   const scale=4.55/Math.max(extent.x,extent.z,1);
+   obj.scale.setScalar(scale);
+   obj.position.set(-middle.x*scale,-box3.min.y*scale,-middle.z*scale);
+   obj.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+   realTank=obj;
+   if(!disposed){scene.add(obj);tank.visible=false;modelStatus('loaded')}
+  }catch(err){
+   console.warn('TankFarm MS-1 GLB unavailable; using procedural model:',err);
+   modelStatus('fallback',err)
+  }
+ })();
+
  // X forward (gun points +X), Y up. Length about 4.65 m, track gauge 2.0 m.
  const box=(parent,w,h,d,x,y,z,material)=>{
   const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
