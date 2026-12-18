@@ -882,7 +882,7 @@ function initializeHangarInterior(panel){
   sceneHost.setAttribute('aria-label','3D модель МС-1. Вращай пальцем или мышью; двумя пальцами меняй масштаб.');
   room.querySelector('.tf2HangarRoom').appendChild(sceneHost);
   const requestId=++hangar3DRequest;
-  import('/tf2/hangar3d.js?v=20261218-server-assets3')
+  import('/tf2/hangar3d.js?v=20261218-ms1-glb-verify4')
   .then(module=>module.mountHangar3D(sceneHost,{
    decor,
    modelUrl:TF2_MODEL_ASSET[shown],
