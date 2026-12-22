@@ -129,13 +129,13 @@ function draw(){
  const cupid=window.tankFarmSeasonalDev;
  if(cupid?.cupidStatus){
   const progress=cupid.cupidStatus();
-  node(panel,'p','Уровень '+progress.level+' / 50'+(progress.medal?' • 🏅 Медаль получена':'')+(progress.active?' • событие активно':' • установи 14 февраля в календаре')).className='devmuted';
+  node(panel,'p','Уровень '+progress.level+' / 20'+(progress.medal?' • 🏅 Медаль получена':'')+(progress.active?' • событие активно':' • установи 14 февраля в календаре')).className='devmuted';
   button(line(panel),'⏭️ Пропустить текущий уровень Купидона',()=>{
    ensureActive();
-   if(!cupid.skipCupidLevel())throw Error('Для пропуска установите 14 февраля и убедитесь, что все 50 уровней ещё не пройдены');
+   if(!cupid.skipCupidLevel())throw Error('Для пропуска установите 14 февраля и убедитесь, что все 20 уровней ещё не пройдены');
    refresh();
   },!!devSnapshot&&progress.active&&!progress.medal);
-  node(panel,'p','Пропускается один уровень. На 50-м уровне выдаётся тестовая медаль. Только в песочнице.').className='devmuted';
+  node(panel,'p','Пропускается один уровень. На 20-м уровне выдаётся тестовая медаль. Только в песочнице.').className='devmuted';
  }else node(panel,'p','Ивент Купидона ещё не загрузился.').className='devmuted';
  if(!devSnapshot){node(panel,'p','Чтобы пропускать уровни, сначала включите безопасный режим проверки.').className='devmuted';return}
  headline('Уровень усадьбы');

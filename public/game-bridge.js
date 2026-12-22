@@ -243,9 +243,9 @@ async function updateOnline(){
  try{
   const r=await fetch('/api/presence',{method:'POST',credentials:'same-origin'});
   if(!r.ok)throw Error('HTTP '+r.status);
-  const d=await r.json();const el=document.getElementById('tfOnlineGame');
-  if(el)el.textContent='🟢 Онлайн: '+Number(d.online||0).toLocaleString('ru-RU');
- }catch(e){const el=document.getElementById('tfOnlineGame');if(el)el.textContent='Онлайн: —'}
+  const d=await r.json();const el=document.getElementById('tfOnlineGame'),tf2=document.getElementById('tf2OnlineGame');
+  window.TFOnlineCount=Number(d.online||0);for(const node of [el,tf2])if(node)node.textContent='🟢 Онлайн: '+window.TFOnlineCount.toLocaleString('ru-RU');
+ }catch(e){const el=document.getElementById('tfOnlineGame'),tf2=document.getElementById('tf2OnlineGame');for(const node of [el,tf2])if(node)node.textContent='Онлайн: —'}
 }
 updateOnline();setInterval(updateOnline,45000);setTimeout(poll,1200);
 })();

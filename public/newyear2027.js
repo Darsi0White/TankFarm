@@ -588,7 +588,7 @@ function profilePanel(parent){
    if(farm.valentine2027?.medal&&!valentines.includes(2027))valentines.push(2027);
    for(const year of valentines.sort((a,b)=>a-b))
     awardBadge(medalsGrid,'love',year,'День всех влюблённых '+year,
-     'Пройти 50 уровней Купидона, попадая по сердечкам во время события 14 февраля.',
+     'Пройти 20 уровней Купидона, попадая по сердечкам во время события 14 февраля.',
      'Награда: медаль «Стрелок Купидона» и +1 процентный пункт к шансу победы в колодце (не суммируется ежегодно).');
 
    h('p','Боёв сыграно: '+Math.floor(farm.totals?.battles||0),achievements);
