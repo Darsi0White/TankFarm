@@ -978,6 +978,7 @@ function profileOpen(){
  add('p','Всего опыта: '+format(p.xp));
  add('p','Дом: '+p.house+' · Сыграно боёв: '+format(p.battles));
  const actions=add('div','');actions.className='tf2ProfileActions';for(const [label,action] of [['📖 Справочник',()=>{panel.hidden=true;window.openTankFarmInfo?.()}],['Аккаунт',()=>location.assign('/')]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;actions.append(b)}
+ if(stagingDeveloper){const hero=document.createElement('button');hero.type='button';hero.className='tf2HeroEntry';hero.textContent='✦ Мой персонаж · гардероб и навыки';hero.onclick=()=>{if(window.TFCharacter){panel.hidden=true;window.TFCharacter.open()}else import('/tf2/character.js?v=20261222-hero-v1').then(()=>{panel.hidden=true;window.TFCharacter?.open()}).catch(()=>alert('Не удалось загрузить персонажа. Обновите страницу.'))};actions.append(hero)}
  add('h4','🏅 Медали и достижения');
  const medals=[...new Set(p.medalWinter.filter(Number.isFinite))].sort((a,b)=>a-b).map(year=>({year,kind:'winter',name:'Новый год',condition:'Пройти все 20 уровней новогоднего ивента с 11 декабря по 10 января.',bonus:'+1% к заработку монет навсегда.'})).concat([...new Set(p.medalLove.filter(Number.isFinite))].sort((a,b)=>a-b).map(year=>({year,kind:'love',name:'Стрелок Купидона',condition:'Пройти 20 уровней Купидона 14 февраля.',bonus:'+1 процентный пункт к шансу победы в колодце.'}))).concat(window.TFFestivals?.awards?.()||[]);
  if(medals.length){
@@ -999,6 +1000,7 @@ function refreshHudMail(){
  if(mail){const n=window.TF2EstateBridge?.mailCount?.()??0;mail.textContent='✉ Почта ('+n+')'}
 }
 function refreshViewData(){
+ window.TFCharacter?.refresh?.();
  const f=sampleFarm();
  overlay.querySelector('#tf2Level').textContent='Уровень '+format(f.zoneCount);
  overlay.querySelector('#tf2Coins').textContent='🪙 '+format(f.coins);

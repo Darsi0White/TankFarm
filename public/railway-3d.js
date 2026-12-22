@@ -58,7 +58,8 @@ function loft(p,rows,m,power=.72,start=0,end=Math.PI*2,offset=0){
  m.side=T.DoubleSide;return put(p,geom,m,0,0,0)
 }
 function pantograph(p,x,y,z,stage){bevel(p,x,y,0,.92,.16,.88,iron(),.06);for(let zz of [-.32,.32]){for(let dx of [-.28,.28]){cy(p,x+dx,y+.15,zz,.07,.22,M('#916b4c'));for(let i=0;i<3;i++)cy(p,x+dx,y+.07+i*.07,zz,.105,.035,M('#ad9167'))}beam(p,[x-.31,y+.25,zz],[x+.22,y+.60+stage*.045,zz],.037,steel());beam(p,[x+.22,y+.60+stage*.045,zz],[x-.03,y+.95+stage*.05,zz],.039,stage>=3?M('#cad1c9',.7,.32):iron())}beam(p,[x-.03,y+.95+stage*.05,-.57],[x-.03,y+.95+stage*.05,.57],.050,dark())}
-function modernPalette(id,cos){let j=Math.max(0,id-93), body=['#7b9b8e','#d1d1b3','#e6e2d5','#e7e4dc','#d0e7e9','#d9e3e5','#dce5e9','#f2f2eb'][j]||'#e3e7e6',stripe=['#286851','#3c7b5c','#b14438','#447b69','#4b7295','#cf5b46','#b94746','#2c6eae'][j]||'#376c87';if(cos>=3)body='#f0eee3';if(cos>=4)stripe='#b19a59';return {body:M(body,.32,cos>=2?.29:.48),stripe:M(stripe,.32,.34),roof:M('#697b81',.38,.42),win:blackGlass()}}
+const legacyPaint={bronze:['#714c34','#d2a46c'],silver:['#526471','#dce9ec'],gold:['#263e3a','#d7ad4c'],aurora:['#30294e','#63c7c7']};
+function modernPalette(id,cos,livery){let j=Math.max(0,id-93), body=['#7b9b8e','#d1d1b3','#e6e2d5','#e7e4dc','#d0e7e9','#d9e3e5','#dce5e9','#f2f2eb'][j]||'#e3e7e6',stripe=['#286851','#3c7b5c','#b14438','#447b69','#4b7295','#cf5b46','#b94746','#2c6eae'][j]||'#376c87';if(cos>=3)body='#f0eee3';if(cos>=4)stripe='#b19a59';if(legacyPaint[livery]){[body,stripe]=legacyPaint[livery]}return {body:M(body,.32,cos>=2?.29:.48),stripe:M(stripe,.32,.34),roof:M('#697b81',.38,.42),win:blackGlass()}}
 function streamlinedHead(t,{tail=false}={}){
  const id=t.model||100,cos=tier(level(t,'cosmetics')),eng=tier(level(t,'engine')),gear=tier(level(t,'gears')),fuel=tier(level(t,'fuel')),br=tier(level(t,'brakes'),15),rel=tier(level(t,'reliability')),auto=tier(level(t,'automation'),10),couple=tier(level(t,'coupler'),15);
  const p=new T.Group(),older=id<=95,commuter=id<=97,L=(older?6.6:id===98?7.2:id===99?8.2:9.05)+eng*.16,W=(commuter?1.77:1.88)+rel*.025,R=.30+gear*.012;
@@ -66,7 +67,7 @@ function streamlinedHead(t,{tail=false}={}){
  bevel(p,L*.04,base-.17,0,L*.78,.24,W*.83,iron(),.06);for(let x of ax){for(let z of [-W*.34,W*.34])wheel(p,x,R,z,false)}
  for(let x of [-L*.15,L*.345])bevel(p,x,base-.24,0,1.30+gear*.09,.24,W*.84,iron(),.07);
  const nose=older?.66:id===96?1.0:id===97?1.42:id===98?1.60:id===99?2.16:2.86,tip=-L/2,shoulder=tip+nose,rows=[[tip,y-.29,.06,.10],[tip+.07,y-.25,.12,.24],[tip+nose*.17,y-.21,.24,rx*.48],[tip+nose*.42,y-.11,.47,rx*.80],[tip+nose*.74,y-.035,H*.85,rx*.98],[shoulder,y,H,rx],[L/2-.16,y,H,rx],[L/2-.03,y,H*.94,rx*.94],[L/2,y,.04,.04]];
- const {body,stripe,roof,win}=modernPalette(id,cos);loft(p,rows,body,older?.48:.73);
+ const {body,stripe,roof,win}=modernPalette(id,cos,t.livery);loft(p,rows,body,older?.48:.73);
  // Real curved front windscreen: lies exactly on the taper, not a flat coach window.
  loft(p,rows.slice(3,6),win,older?.48:.73,-.80,.80,.018);loft(p,rows.slice(1,8),stripe,older?.48:.73,1.87,2.13,.014);loft(p,rows.slice(1,8),stripe,older?.48:.73,4.15,4.41,.014);
  // The entire lower nose is a seamless aerodynamic skirt; unlike a classic locomotive, no visible buffers.
@@ -95,7 +96,7 @@ function streamlinedHead(t,{tail=false}={}){
 function dieselElectricSection(t,section=0){
  const p=new T.Group(),id=t.model,f=familyOf(id),cos=tier(level(t,'cosmetics')),eng=tier(level(t,'engine')),gear=tier(level(t,'gears')),fuel=tier(level(t,'fuel')),br=tier(level(t,'brakes'),15),rel=tier(level(t,'reliability')),auto=tier(level(t,'automation'),10),couple=tier(level(t,'coupler'),15);
  const shunter=id>=21&&id<=30,hood=shunter||[48,90].includes(id),modern=id>=70,L=(shunter?4.7:modern?6.15:5.25)+eng*.16+(id%3)*.10,W=(modern?1.83:1.65)+rel*.035,R=.32+gear*.017,ax=shunter?[-L*.32,-L*.16,L*.15,L*.31]:[-L*.34,-L*.25,-L*.16,L*.16,L*.25,L*.34],base=chassis(p,L*.94,W,ax,R,false,level(t,'coupler'));
- const paint=palette[(id*7+Math.floor(id/4))%palette.length],c=M(cos>=3?modern?'#dce4df':paint:paint,.23+cos*.055,.62-cos*.075),stripe=M(cos>=4?'#d8c184':modern||cos>=2?'#e4d9b8':'#a9a293',.35,.38),lower=base+.06,height=1.38+eng*.06;
+ const paint=legacyPaint[t.livery]?.[0]||palette[(id*7+Math.floor(id/4))%palette.length],c=M(t.livery&&legacyPaint[t.livery]?paint:cos>=3?modern?'#dce4df':paint:paint,.23+cos*.055,.62-cos*.075),stripe=M(legacyPaint[t.livery]?.[1]||(cos>=4?'#d8c184':modern||cos>=2?'#e4d9b8':'#a9a293'),.35,.38),lower=base+.06,height=1.38+eng*.06;
  if(hood){
   let cab=shunter?L*.21:-L*.24;bevel(p,cab,base+.82,0,L*.26,1.62,W,c,.13);bevel(p,cab,base+1.64,0,L*.29,.16,W*1.07,iron(),.07);bevel(p,shunter?-L*.14:L*.12,base+.54+eng*.04,0,L*.58,.97+eng*.12,W*.70,c,.12);
   for(let side of [-1,1]){let z=side*W*.52;plate(p,cab,base+1.13,z,.59,.56,glass());bevel(p,cab+.32,base+.52,z,.23,.70,.06,c,.02);for(let x of [-L*.44,L*.44])beam(p,[x,base+.18,z],[x,base+.88,z],.035,steel());beam(p,[-L*.46,base+.78,z],[L*.46,base+.78,z],.036,steel());for(let i=0;i<6;i++)beam(p,[-L*.43+i*L*.17,base+.20,z],[-L*.43+i*L*.17,base+.78,z],.025,steel());for(let i=0;i<9+eng*3;i++)box(p,-L*.32+i*.10,base+.59,z*.74,.035,.50,.05,dark())}
@@ -113,7 +114,7 @@ function dieselElectricSection(t,section=0){
 function steamLocomotive(t){
  const p=new T.Group(),id=t.model,cos=tier(level(t,'cosmetics')),eng=tier(level(t,'engine')),gear=tier(level(t,'gears')),fuel=tier(level(t,'fuel')),br=tier(level(t,'brakes'),15),rel=tier(level(t,'reliability')),auto=tier(level(t,'automation'),10),couple=tier(level(t,'coupler'),15);
  const compact=[1,11,12,13,14,15].includes(id),stream=id===18||id===10,L=(compact?3.75:id===20?6.3:4.7)+eng*.24+(id%3)*.12,W=1.60+rel*.035,R=(compact?.39:.49)+gear*.029,ax=compact?[-L*.30,-L*.02,L*.26]:[-L*.35,-L*.16,L*.02,L*.20,L*.37],base=chassis(p,L,W,ax,R,true,level(t,'coupler'));
- const finish=cos===0?M('#484a43',.25,.83):M(palette[(id*5)%palette.length],.25+cos*.10,.62-cos*.085),accent=cos>=3?brass():M('#a34c3b',.25,.58),r=.46+eng*.055+(id%3)*.02,by=base+r+.15,bL=L*.63,bX=-L*.125,cabX=L*.29;
+ const finish=legacyPaint[t.livery]?M(legacyPaint[t.livery][0],.48,.4):cos===0?M('#484a43',.25,.83):M(palette[(id*5)%palette.length],.25+cos*.10,.62-cos*.085),accent=legacyPaint[t.livery]?M(legacyPaint[t.livery][1],.62,.35):cos>=3?brass():M('#a34c3b',.25,.58),r=.46+eng*.055+(id%3)*.02,by=base+r+.15,bL=L*.63,bX=-L*.125,cabX=L*.29;
  // Replacement boiler, smokebox, expansion of the steam circuit and cab.
  cy(p,bX,by,0,r,bL,finish,'x');for(let i=0;i<4;i++)cy(p,bX-bL*.44+i*bL*.27,by,0,r+.032,.07,cos>=2?accent:iron(),'x');
  cy(p,-L*.441,by,0,r*.96,.34,iron(),'x');cy(p,-L*.48,by,0,r*.88,.09,dark(),'x');cy(p,-L*.492,by,0,r*.76,.055,finish,'x');beam(p,[-L*.53,by-.14,0],[-L*.53,by+.14,0],.042,steel());for(let i=0;i<8;i++){let a=i*Math.PI/4;ball(p,-L*.51,by+r*.81*Math.sin(a),r*.81*Math.cos(a),.035,steel())}
@@ -287,6 +288,13 @@ function createInterior(subject){
   if(id==='doubledeck'){for(let i=0;i<7;i++)box(p,L*.38, .20+i*.17,.32-i*.10,.53,.10,.27,iron());box(p,L*.18,1.55,-.84,L*.48,.12,1.10,plank());for(let i=0;i<3;i++){const q=seat(p,L*.04+i*.87,1.62,-.84,upholstery);q.rotation.y=Math.PI/2}}
   if(['panorama','observation'].includes(id)){bevel(p,0,2.45,-1.10,L*.72,.14,.75,glass(),.045);for(let i=0;i<5;i++)box(p,-L*.31+i*L*.155,2.51,-1.1,.07,.07,.75,white())}
  }
+ // Purchased services are visible as equipment in the cutaway.
+ const svc=w.service||0;
+ if(svc>=1){for(let x of [-L*.385,L*.385]){bevel(p,x,1.97,-1.34,.40,.22,.07,M('#263e48'),.02);for(let n=0;n<3;n++)box(p,x-.12+n*.1,1.97,-1.292,.045,.045,.018,M(n===1?'#96dce5':'#e9cc83',.08,.35,.6))}}
+ if(svc>=2){for(let i=0;i<5;i++){let x=-L*.36+i*L*.16;if(restaurant){cy(p,x,1.14,-.65,.065,.13,white());cy(p,x+.13,1.08,-.65,.10,.018,steel());}else if(!service){bevel(p,x,1.13,-1.30,.25,.19,.09,M('#768f87'),.04);}}}
+ if(svc>=3){bevel(p,L*.41,.72,.90,.38,1.14,.42,M('#3d515a'),.05);bevel(p,L*.41,1.19,.665,.28,.18,.035,blackGlass(),.018);box(p,L*.41,.96,.665,.22,.045,.042,steel());cy(p,L*.41,.88,.62,.055,.12,white())}
+ if(svc>=4){for(let i=0;i<6;i++)bevel(p,-L*.38+i*L*.152,2.25,-.94,.76,.045,.10,M('#e2f2ff',.02,.35,.85),.012)}
+ if(svc>=5){for(let x of [-L*.43,L*.43]){bevel(p,x,.81,.97,.45,1.22,.55,plank(),.05);bevel(p,x,1.46,.97,.49,.09,.58,brass(),.03);for(let n=0;n<5;n++)bevel(p,x-.14+n*.069,1.57,.96,.051,.16,.28,M(cloth[n]),.012)}}
  if(s>=4){box(p,0,.11,.20,L*.88,.035,.52,M('#8d5342'));for(let x of [-L*.36,L*.36])bevel(p,x,2.12,-.96,.28,.11,.31,brass(),.025)}
  return p
 }
