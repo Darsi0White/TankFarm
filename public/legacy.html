@@ -1027,8 +1027,37 @@ function marketPanel(a){window.TF2MountZoneOverview?.(a,'market');tf2UpgradePane
 
 var mailTab='news';
 function mailCount(){return (farm.mail||[]).filter(m=>!m.claimed).length+(farm.news||[]).filter(m=>!m.read).length}
-function syncMail(){farm.news??=[];let l=level();let prev=farm.newsLevel;let owned=farm.animalOwned||{};let visible={};let add=(key,name,u)=>{if(l>=u)visible[key]={name,u}};crops.forEach((x,i)=>add('crop:'+i,x,cropInfo(i).unlock));trees.forEach((x,i)=>add('tree:'+i,x,treeInfo(i).unlock));for(let [g,ids] of Object.entries(animalGroups))ids.forEach((i,j)=>{if(j===0||owned[ids[j-1]]||owned[i])add('animal:'+i,animals[i][0],animalInfo(i).unlock)});for(let [x,u] of Object.entries(zoneLevels))if(u>1&&x!=='Коллекции')add('zone:'+x,x,u);enterprise62.forEach(([x,i,u])=>add('enterprise:'+i,x,u));if(zoneOpen('Акваферма'))add('pond','Акваферма',1);let seen=farm.newsSeen??={};let fresh=[];if(prev!==undefined&&l>prev)fresh.push({title:l===prev+1?'Достигнут уровень '+l:'Достигнуты уровни '+(prev+1)+'–'+l,read:false,date:Date.now()});for(let [k,v] of Object.entries(visible)){if(!seen[k]&&(prev!==undefined||l===1))fresh.push({title:(k.startsWith('zone:')?'Доступно строительство: ':'Открыто: ')+v.name,read:false,date:Date.now()});seen[k]=true}farm.newsLevel=l;farm.news.unshift(...fresh);}
-function mailPanel(a){art(a,'<ellipse cx="120" cy="132" rx="68" ry="9" fill="#46583e"/><path d="M108 74L124 70V131L108 136Z" fill="#8c6947"/><path d="M124 70L133 75V128L124 131Z" fill="#62482e"/><path d="M48 53Q48 25 77 19L153 5Q183 4 190 34V77L82 103 48 85Z" fill="#476c83"/><path d="M82 61L190 34V77L82 103Z" fill="#31536b"/><path d="M48 53Q48 25 77 19Q99 20 100 48V91L82 103 48 85Z" fill="#7296a9"/><path d="M57 56L88 49" stroke="#233d50" stroke-width="6" stroke-linecap="round"/><path d="M145 58V18H172V32H153V58" fill="#ce5546"/><circle cx="145" cy="58" r="5" fill="#d5b76d"/><path d="M58 67L87 60V80L58 87Z" fill="#e9dfc4"/><path d="M58 67L73 76 87 60" fill="none" stroke="#8d806b"/>','marketHero');let tabs=el('div',undefined,a);tabs.className='marketTabs';for(let [id,label,count] of [['news','Оповещения',(farm.news||[]).filter(m=>!m.read).length],['xp','Опыт за бои',farm.mail.filter(m=>!m.claimed).length]]){let b=btn(tabs,label+' ('+count+')',()=>{mailTab=id;renderFarm()});b.classList.toggle('chosen',mailTab===id)}if(mailTab==='news'){fb(a,'Прочитать все',()=>farm.news.forEach(m=>m.read=true));let list=el('div',undefined,a);list.className='marketList';if(!farm.news.length)el('p','Пока нет оповещений.',list);for(let m of farm.news){let d=el('article',undefined,list);el('b',(m.read?'':'● ')+m.title,d);el('p',new Date(m.date).toLocaleString('ru-RU'),d);if(!m.read)fb(d,'Прочитано',()=>m.read=true)}}else{const pendingRewards=farm.mail.filter(m=>!m.claimed);
+function syncMail(){
+ farm.news??=[];const l=level(),prev=farm.newsLevel,owned=farm.animalOwned||{},visible={};
+ const add=(key,name,u,category='')=>{if(Number.isFinite(u)&&l>=u)visible[key]={name,u,category}};
+ crops.forEach((name,i)=>add('crop:'+i,name,cropInfo(i).unlock,'Семена'));
+ trees.forEach((name,i)=>add('tree:'+i,name,treeInfo(i).unlock,'Саженцы'));
+ for(let [g,ids] of Object.entries(animalGroups))ids.forEach((i,j)=>{if(j===0||owned[ids[j-1]]||owned[i])add('animal:'+i,animals[i][0],animalInfo(i).unlock,'Животные')});
+ for(let [name,u] of Object.entries(zoneLevels))if(u>1&&name!=='Коллекции')add('zone:'+name,name,u,'Постройки');
+ enterprise62.forEach(([name,i,u])=>add('enterprise:'+i,name,u,'Производство'));
+ add('feature:machines','Культиватор и сеялка',100,'Техника');
+ add('feature:expansion','Заречье (покупка территории за 100 000 монет)',600,'Территории');
+ add('feature:fisher','Рыбак (после покупки Заречья)',600,'Заречье');
+ add('feature:security','Охрана (после покупки Заречья)',650,'Заречье');
+ add('feature:computer','Компьютерный центр (после покупки Заречья)',700,'Заречье');
+ if(window.__TANKFARM_DEV_ALLOWED__){add('feature:railway','Железная дорога',window.tankFarmRailway?.unlockLevel||800,'Территории')}
+ if(zoneOpen('Акваферма'))add('pond','Акваферма',1,'Постройки');
+ const seen=farm.newsSeen??={},fresh=[],levelUp=Number.isFinite(prev)&&l>prev,details=[];
+ for(const [k,v] of Object.entries(visible)){
+  if(!seen[k]&&(prev!==undefined||l===1)){
+   if(levelUp&&v.u>prev)details.push({level:v.u,category:v.category,name:v.name});
+   else fresh.push({title:(k.startsWith('zone:')?'Доступно строительство: ':'Открыто: ')+v.name,read:false,date:Date.now()})
+  }
+  seen[k]=true;
+ }
+ if(levelUp){
+  if(window.TFCharacter?.unlocks)details.push(...window.TFCharacter.unlocks(prev,l));
+  details.sort((a,b)=>a.level-b.level||a.category.localeCompare(b.category)||a.name.localeCompare(b.name));
+  fresh.unshift({title:l===prev+1?'Достигнут уровень '+l:'Достигнуты уровни '+(prev+1)+'–'+l,details,from:prev+1,to:l,read:false,date:Date.now()});
+ }
+ farm.newsLevel=l;farm.news.unshift(...fresh);
+}
+function mailPanel(a){art(a,'<ellipse cx="120" cy="132" rx="68" ry="9" fill="#46583e"/><path d="M108 74L124 70V131L108 136Z" fill="#8c6947"/><path d="M124 70L133 75V128L124 131Z" fill="#62482e"/><path d="M48 53Q48 25 77 19L153 5Q183 4 190 34V77L82 103 48 85Z" fill="#476c83"/><path d="M82 61L190 34V77L82 103Z" fill="#31536b"/><path d="M48 53Q48 25 77 19Q99 20 100 48V91L82 103 48 85Z" fill="#7296a9"/><path d="M57 56L88 49" stroke="#233d50" stroke-width="6" stroke-linecap="round"/><path d="M145 58V18H172V32H153V58" fill="#ce5546"/><circle cx="145" cy="58" r="5" fill="#d5b76d"/><path d="M58 67L87 60V80L58 87Z" fill="#e9dfc4"/><path d="M58 67L73 76 87 60" fill="none" stroke="#8d806b"/>','marketHero');let tabs=el('div',undefined,a);tabs.className='marketTabs';for(let [id,label,count] of [['news','Оповещения',(farm.news||[]).filter(m=>!m.read).length],['xp','Опыт за бои',farm.mail.filter(m=>!m.claimed).length]]){let b=btn(tabs,label+' ('+count+')',()=>{mailTab=id;renderFarm()});b.classList.toggle('chosen',mailTab===id)}if(mailTab==='news'){fb(a,'Прочитать все',()=>farm.news.forEach(m=>m.read=true));let list=el('div',undefined,a);list.className='marketList';if(!farm.news.length)el('p','Пока нет оповещений.',list);for(let m of farm.news){let d=el('article',undefined,list);el('b',(m.read?'':'● ')+m.title,d);if(Array.isArray(m.details)){let info=el('div',undefined,d);info.className='levelMailDetails';el('strong',m.details.length?'Что открылось:':'На этом уровне новых возможностей нет.',info);let groups={};for(let item of m.details){let k=item.level+'|'+item.category;(groups[k]??=[]).push(item.name)}for(let [k,names] of Object.entries(groups)){let [lv,cat]=k.split('|');el('p',(m.from!==m.to?'Ур. '+lv+' — ':'')+cat+': '+names.join(', '),info)}}el('p',new Date(m.date).toLocaleString('ru-RU'),d);if(!m.read)fb(d,'Прочитано',()=>m.read=true)}}else{const pendingRewards=farm.mail.filter(m=>!m.claimed);
  let allRewards=fb(a,'Получить опыт за все бои',()=>{
   for(const m of farm.mail)if(!m.claimed){farm.xp+=Math.max(0,Number(m.fxp)||0);m.claimed=true}
  });

@@ -2,6 +2,9 @@
 (()=>{
 'use strict';
 if(!window.__TANKFARM_DEV_ALLOWED__||location.hostname!=='tankfarm-staging.cvote3.workers.dev')return;
+const RAILWAY_UNLOCK_LEVEL=800;
+const demoMode=/^\/railway-preview(?:\.html)?\/?$/.test(location.pathname);
+const railwayUnlocked=()=>demoMode||(typeof level==='function'&&level()>=RAILWAY_UNLOCK_LEVEL);
 const MODELS=["Паровоз Ов","Паровоз Э","Паровоз Эу","Паровоз СО17","Паровоз Су","Паровоз Л","Паровоз ЛВ","Паровоз ФД","Паровоз ИС","Паровоз П36","GWR 5700 Pannier Tank","LNER J94","LMS Fowler 3F Jinty","DRG Class 64","DRG Class 86","DRG Class 01","DRG Class 03","LNER A4 Mallard","PRR K4s","Union Pacific Big Boy 4000","ТГК2","ТГМ1","ТГМ4","ТГМ6","ТЭМ1","ТЭМ2","ТЭМ7","ТЭМ18ДМ","ЧМЭ2","ЧМЭ3","ТЭ1","ТЭ2","ТЭ3","ТЭ7","ТЭ10","2ТЭ10Л","2ТЭ10В","2ТЭ10М","М62","2М62","ТЭП10","ТЭП60","2ТЭП60","ТЭП70","ТЭП70БС","ТЭП75","ТЭП80","Class 37","Class 47","EMD F7","ВЛ19","ВЛ22М","ВЛ8","ВЛ10","ВЛ10У","ВЛ11","ВЛ60К","ВЛ80К","ВЛ80Т","ВЛ80С","ЧС1","ЧС2","ЧС2Т","ЧС4","ЧС4Т","ЧС6","ЧС7","ЧС8","ЧС200","ЭП1М","2ТЭ116","2ТЭ116У","2ТЭ25КМ","3ТЭ25К2М","2ЭС4К «Дончак»","2ЭС5К «Ермак»","3ЭС5К «Ермак»","2ЭС6 «Синара»","2ЭС10 «Гранит»","2ЭС5 «Скиф»","Siemens Eurosprinter ES64F4","Siemens Vectron MS","Siemens Vectron AC","Siemens Vectron DC","Siemens Smartron","Siemens Vectron Dual Mode","Bombardier TRAXX F140 MS","Alstom Prima II","Stadler EuroDual","GE ES44AC","ЭП20 «Олимп»","ЭП2К","ЭР2","ЭД4М","ЭД9М","ЭП2Д","ЭГ2Тв «Иволга»","ЭС1 «Ласточка»","ЭВС1 «Сапсан»","Shinkansen N700"];
 const ROUTES=[["Ближняя деревня",15,10,1],["Фермерский посёлок",30,25,1],["Лесной склад",45,45,2],["Малая станция",60,70,3],["Районный центр",120,160,4],["Промышленная зона",180,260,5],["Угольный карьер",240,400,6],["Речной порт",300,550,7],["Областной город",360,720,8],["Металлургический завод",480,1100,9],["Северный терминал",600,1500,10],["Столичный вокзал",720,2100,11],["Большой морской порт",960,3200,12],["Горный перевал",1200,4700,13],["Межрегиональный узел",1440,6500,14],["Пограничная станция",1800,9500,15],["Европейский грузовой терминал",2160,14000,16],["Контейнерный хаб",2880,22000,17],["Трансконтинентальный маршрут",3600,35000,18],["Международный экспресс",4320,55000,19],["Полярный экспресс",4320,80000,21],["Трансевразийский коридор",5760,125000,23],["Межконтинентальный маршрут",7200,200000,25],["Великий торговый путь",8640,320000,27],["Кругосветный экспресс",10080,500000,30]];
 // The catalogue keeps V2 IDs for saved wagons. Modern equipment is gated by era.
@@ -457,8 +460,9 @@ function trainDrawing(t){
 }
 function createSign(){
  const map=$('estateMap');if(!map)return;
- // Staging-only preview: every test account can enter without changing estate level.
- if(map.querySelector('#estateRailwaySign'))return;
+ const existing=map.querySelector('#estateRailwaySign');
+ if(!railwayUnlocked()){existing?.remove();return}
+ if(existing)return;
  const ns='http://www.w3.org/2000/svg',sign=document.createElementNS(ns,'g');
  sign.id='estateRailwaySign';sign.setAttribute('transform','translate(1005 308) scale(.58)');sign.setAttribute('role','button');sign.setAttribute('tabindex','0');sign.setAttribute('aria-label','Перейти на железнодорожную станцию');
  sign.style.cursor='pointer';
@@ -492,10 +496,11 @@ function css(){
 
 }
 function open(){
+ if(!railwayUnlocked()){if(typeof alert==='function')alert('Железная дорога открывается на '+RAILWAY_UNLOCK_LEVEL+' уровне усадьбы.');return false}
  sync();persist();css();createSign();
  const screenNode=screen||$('railwayScreen')||h('div',document.body,undefined,'railwayScreen');
  screen=screenNode;screen.id='railwayScreen';screen.hidden=false;
- render();window.scrollTo(0,0);
+ render();window.scrollTo(0,0);return true;
 }
 function close(){sync();persist();disposeRail3D();if(screen)screen.hidden=true;if(!window.tankFarm2Beta?.isOpen?.())showWorld();else window.tankFarm2Beta?.refresh?.();window.scrollTo(0,0)}
 function render(){
@@ -652,8 +657,8 @@ function updateLive(){
  screen.querySelectorAll('.railTicker').forEach(e=>{let t=owned(s,Number(e.dataset.train));if(!t)return;e.textContent=e.dataset.kind==='dispatch'?'🛤 В пути: '+time(t.eta-now()):'Локомотив №'+t.model+' · '+(t.status==='running'?'В пути, осталось '+time(t.eta-now()):'В депо')+' · износ '+Math.round(t.wear||0)+'%'})
 }
 css();createSign();
-window.tankFarmRailway={open,close,render,
- devGetCredits(){return state().credits},
+window.tankFarmRailway={open,close,render,unlockLevel:RAILWAY_UNLOCK_LEVEL,isUnlocked:railwayUnlocked,
+ devGetCredits(){return farm.railway?.credits??150},
  devSetCredits(value){
   if(!window.__TANKFARM_DEV_ALLOWED__||location.hostname!=='tankfarm-staging.cvote3.workers.dev'||!devSnapshot)throw Error('Сначала включите песочницу разработчика');
   const amount=Math.floor(Number(value));
