@@ -61,14 +61,11 @@ function options(){
  return opts.length?opts:[{kind:'crop',name:'Пшеница',label:'Собрать: Пшеница'}];
 }
 function questSelection(n){
- const opts=options();
- const wheat=opts.find(o=>o.kind==='crop'&&o.name==='Пшеница')||opts[0];
- const carrot=opts.find(o=>o.kind==='crop'&&o.name==='Морковь');
- const first=n===1?wheat:opts[(n*3)%opts.length];
- const second=n===1?(carrot||{kind:'crop',name:'*',label:'Собрать любые открытые культуры'}):
-  opts.find((o,i)=>i>=(n*7+1)%opts.length&&(o.kind!==first.kind||o.name!==first.name))||
-  opts.find(o=>o.kind!==first.kind||o.name!==first.name)||
-  {kind:'crop',name:'*',label:'Собрать любые открытые культуры'};
+ const opts=options(),rotation=seasonYear()-2026,mod=(a,b)=>((a%b)+b)%b;
+ const wheat=opts.find(o=>o.kind==='crop'&&o.name==='Пшеница')||opts[0],carrot=opts.find(o=>o.kind==='crop'&&o.name==='Морковь');
+ const first=rotation===0&&n===1?wheat:opts[mod(n*3+rotation,opts.length)];
+ const others=opts.filter(o=>o.kind!==first.kind||o.name!==first.name);
+ const second=rotation===0&&n===1&&carrot?carrot:others.length?others[mod(n*7+rotation*2+1,others.length)]:{kind:'crop',name:'*',label:'Собрать любые открытые культуры'};
  return [first,second];
 }
 function makeQuest(o,n,i){
@@ -77,8 +74,8 @@ function makeQuest(o,n,i){
 }
 function makeStage(n){
  const tasks=questSelection(n).map((o,i)=>makeQuest(o,n,i));
- const games=n===1?[]:n<5?['word','simon']:n<8?['word','pairs','simon']:n<12?['simon','math','word']:n<16?['pairs','math','word','simon']:['word','simon','pairs','math'];
- return {tasks,games,done:{},started:holidayNow()};
+ let games=n===1?[]:n<5?['word','simon']:n<8?['word','pairs','simon']:n<12?['simon','math','word']:n<16?['pairs','math','word','simon']:['word','simon','pairs','math'];
+ if(games.length&&seasonYear()!==2026){const r=((seasonYear()-2026)%games.length+games.length)%games.length;games=[...games.slice(r),...games.slice(0,r)]}return {tasks,games,done:{},started:holidayNow()};
 }
 function stageState(){
  const event=storage(),n=Math.max(1,Math.min(20,event.level||1));
@@ -305,7 +302,7 @@ const holidayDictionary=new Set(holidayWords);
 function wordPuzzle(n){
  const tier=n<=4?0:n<=8?1:n<=13?2:3;
  const size=[7,9,10,12][tier],minLen=[3,5,6,7][tier],maxLen=[5,7,9,12][tier];
- const random=seeded(n*311+eventYear()),alphabet='АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЫЭЮЯ';
+ const random=seeded(n*311+eventYear()+(eventYear()-2027)*104729),alphabet='АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЫЭЮЯ';
  const candidates=[...new Set(holidayWords)].filter(w=>w.length>=minLen&&w.length<=maxLen);
  const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
  // Embed five guaranteed legitimate words, not just random letters.
@@ -396,7 +393,7 @@ function simonGame(container){
   }
  }));
  function setup(){
-  const length=Math.min(18,3+Math.floor(n/3)+round*2),random=seeded(700+n*31+round*919);
+  const length=Math.min(18,3+Math.floor(n/3)+round*2),random=seeded(700+n*31+round*919+(eventYear()-2027)*104729);
   seq=Array.from({length},()=>Math.floor(random()*4));
   position=0;ready=false;
   status.textContent='Раунд '+(round+1)+'/3 • '+length+' цветов. Нажми «Показать».';
@@ -441,7 +438,7 @@ function pairsGame(container){
  function renderRound(){
   const round=stage.pairsRound;
   if(round>=3){rewardGame('pairs');return}
-  const count=pairCount(round),rnd=seeded(n*177+round*997+71);
+  const count=pairCount(round),rnd=seeded(n*177+round*997+71+(eventYear()-2027)*65537);
   const items=symbols.slice(0,count);
   const deck=[...items,...items].map((emoji,i)=>({emoji,id:i}));
   // A reproducible Fisher-Yates shuffle, rather than sorting on a random comparator.
@@ -588,7 +585,7 @@ function profilePanel(parent){
    if(farm.valentine2027?.medal&&!valentines.includes(2027))valentines.push(2027);
    for(const year of valentines.sort((a,b)=>a-b))
     awardBadge(medalsGrid,'love',year,'День всех влюблённых '+year,
-     'Пройти 50 уровней Купидона, попадая по сердечкам во время события 14 февраля.',
+     'Пройти 20 уровней Купидона, попадая по сердечкам во время события 14 февраля.',
      'Награда: медаль «Стрелок Купидона» и +1 процентный пункт к шансу победы в колодце (не суммируется ежегодно).');
 
    h('p','Боёв сыграно: '+Math.floor(farm.totals?.battles||0),achievements);
