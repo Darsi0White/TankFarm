@@ -1,5 +1,5 @@
-import {CATEGORIES,STATS,NODES,NODE_MAP,SLOTS,ITEMS,ITEM_MAP,APPEARANCE,normalize,bonuses,available,compatible,visibleSlots,switchGender,defaults,withItem} from './character-data.js?v=20261222-hero-v5';
-import {mountCharacter} from './character-3d.js?v=20261222-hero-v5';
+import {CATEGORIES,STATS,NODES,NODE_MAP,SLOTS,ITEMS,ITEM_MAP,APPEARANCE,normalize,bonuses,available,compatible,visibleSlots,switchGender,defaults,withItem} from './character-data.js?v=20261222-hero-v6';
+import {mountCharacter} from './character-3d.js?v=20261222-hero-v6';
 const staging=window.__TANKFARM_DEV_ALLOWED__===true&&location.hostname==='tankfarm-staging.cvote3.workers.dev';
 const demo=/^\/character-preview(?:\.html)?\/?$/.test(location.pathname);
 const active=staging||demo;
@@ -15,13 +15,16 @@ function persist(){const x=data();x.profiles[x.gender]={appearance:x.appearance,
 function pay(n){if(!Number.isFinite(n)||n<0||farm.coins<n)return false;farm.coins-=n;return true}
 function purchase(item,equip=true){let x=data();item=ITEM_MAP.get(item?.id);if(!compatible(item,x.gender)||level()<item.level)return false;if(!x.owned.includes(item.id)){if(!pay(item.cost))return false;x.owned.push(item.id)}if(equip)x.equipped=withItem(x.equipped,item);persist();return true}
 function skillBuy(node){const x=data();node=NODE_MAP.get(node?.id);if(!node||!available(node,x,level())||!pay(node.cost))return false;x.skills.push(node.id);bonusState=null;persist();return true}
+const thumbCache=new Map();let thumbObserver=null,thumbQueue=[],thumbTimer=0,thumbEpoch=0;
+function stopThumbs(){thumbEpoch++;thumbObserver?.disconnect();thumbObserver=null;thumbQueue=[];clearTimeout(thumbTimer);thumbTimer=0}
+function startThumbs(grid,profile,slot){stopThumbs();if(!view?.thumbnail||typeof IntersectionObserver!=='function')return;let epoch=thumbEpoch;function drain(){thumbTimer=0;if(epoch!==thumbEpoch||!grid.isConnected||!view)return;let card=thumbQueue.shift();if(!card)return;let item=ITEM_MAP.get(card.dataset.id),key=profile.gender+'|'+item.id;let target=card.querySelector('.tfCharSwatch');if(target&&item){try{let src=thumbCache.get(key);if(!src){let base={...profile,appearance:{...profile.appearance},equipped:withItem(profile.equipped,item)};src=view.thumbnail(base,item.slot);if(src){if(thumbCache.size>120)thumbCache.delete(thumbCache.keys().next().value);thumbCache.set(key,src)}}if(src){let img=document.createElement('img');img.src=src;img.alt='';target.replaceChildren(img);target.classList.add('tfCharThumbReady')}}catch(e){console.warn('Превью предмета',e);stopThumbs();return}}if(thumbQueue.length)thumbTimer=setTimeout(drain,110)}thumbObserver=new IntersectionObserver(entries=>{for(let entry of entries){if(!entry.isIntersecting)continue;thumbObserver?.unobserve(entry.target);thumbQueue.push(entry.target)}if(!thumbTimer&&thumbQueue.length)thumbTimer=setTimeout(drain,60)},{root:matchMedia('(max-width:780px)').matches?null:grid,rootMargin:'40px'});for(let c of grid.querySelectorAll('.tfCharItem'))thumbObserver.observe(c)}
 let modal=null,body=null,view=null,tab='wardrobe',slotId='top',preview=null,category='owner',selectedNode=null,portrait=false,graphDispose=null,renderedState=null,frameReq=0,shopFilter='all',status='';
-function close(){cancelAnimationFrame(frameReq);if(graphDispose){graphDispose();graphDispose=null}try{view?.dispose()}catch(e){console.warn('Character dispose',e)}view=null;if(modal){if(modal.open&&typeof modal.close==='function')modal.close();modal.remove()}modal=null;body=null;preview=null;document.removeEventListener('keydown',escapeKey,true)}
+function close(){stopThumbs();cancelAnimationFrame(frameReq);if(graphDispose){graphDispose();graphDispose=null}try{view?.dispose()}catch(e){console.warn('Character dispose',e)}view=null;if(modal){if(modal.open&&typeof modal.close==='function')modal.close();modal.remove()}modal=null;body=null;preview=null;document.removeEventListener('keydown',escapeKey,true)}
 function escapeKey(e){if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}}
 function open(){
  if(!active)return false;
  close();
- if(!document.getElementById('tfCharStyle')){let css=h('link',document.head);css.id='tfCharStyle';css.rel='stylesheet';css.href='/tf2/character.css?v=20261222-hero-v5'}
+ if(!document.getElementById('tfCharStyle')){let css=h('link',document.head);css.id='tfCharStyle';css.rel='stylesheet';css.href='/tf2/character.css?v=20261222-hero-v6'}
  try{
   data();
   // Native modal top layer stays above the estate's own high z-index, even on mobile.
@@ -38,7 +41,7 @@ function open(){
 function look(){const x=data();return preview?{...x,equipped:withItem(x.equipped,preview)}:x}
 function updateModel(){cancelAnimationFrame(frameReq);frameReq=requestAnimationFrame(()=>{view?.setCharacter(look())})}
 function balance(){const x=data();if(!modal)return;modal.querySelectorAll('[data-hero-balance]').forEach(e=>e.textContent=money(farm.coins)+' монет');modal.querySelectorAll('[data-hero-count]').forEach(e=>e.textContent=x.skills.length+' / '+NODES.length+' навыков')}
-function render(){if(!modal)return;cancelAnimationFrame(frameReq);view?.dispose();view=null;if(graphDispose){graphDispose();graphDispose=null}modal.replaceChildren();let x=data();renderedState=x;
+function render(){if(!modal)return;stopThumbs();cancelAnimationFrame(frameReq);view?.dispose();view=null;if(graphDispose){graphDispose();graphDispose=null}modal.replaceChildren();let x=data();renderedState=x;
  const header=h('header',modal,undefined,'tfCharHeader');let brand=h('div',header);h('small',brand,'Усадьба · личный профиль');h('h1',brand,'Мой персонаж');const info=h('div',header,undefined,'tfCharBal');h('strong',info,'').dataset.heroBalance='';h('small',info,'Уровень '+level()+' · '+x.owned.filter(id=>compatible(ITEM_MAP.get(id),x.gender)).length+' предметов');btn(header,'Закрыть ×',close,false,'tfCharClose');
  let nav=h('nav',modal,undefined,'tfCharNav');for(let [id,name]of [['wardrobe','Гардероб'],['appearance','Внешность'],['tree','Дерево навыков'],['stats','Мои бонусы']])btn(nav,name,()=>{tab=id;preview=null;status='';render()},false,tab===id?'active':'');
  body=h('main',modal,undefined,'tfCharBody');if(tab==='tree')treePage(body);else if(tab==='stats')statsPage(body);else avatarPage(body);balance()
@@ -69,7 +72,7 @@ function wardrobePage(panel,label){
  for(let item of ITEMS.filter(i=>compatible(i,x.gender)&&i.slot===slotId&&(shopFilter==='all'||shopFilter==='owned'&&x.owned.includes(i.id)||shopFilter==='available'&&level()>=i.level&&!x.owned.includes(i.id)||shopFilter==='locked'&&level()<i.level))){
   let card=btn(grid,'',()=>{preview=item;view?.setCharacter(look());label.textContent='Предпросмотр · '+item.label;grid.querySelectorAll('button').forEach(e=>e.classList.toggle('chosen',e.dataset.id===item.id));refreshChoice()},false,'tfCharItem');card.dataset.id=item.id;if((preview?.id||x.equipped[slotId])===item.id)card.classList.add('chosen');let sw=h('span',card,undefined,'tfCharSwatch');sw.style.background='linear-gradient(135deg,'+item.color+',#1d282e)';let text=h('span',card);h('strong',text,item.label);h('small',text,x.equipped[item.slot]===item.id?(x.gender==='female'&&ITEM_MAP.get(x.equipped.dress)?.style>0&&['top','bottom'].includes(item.slot)?'Под платьем':'✓ Надето'):x.owned.includes(item.id)?'Куплено':(level()<item.level?'🔒 Ур. '+item.level+' · ':'')+money(item.cost));}
  if(!grid.children.length)h('p',grid,'Нет предметов в этой категории.');
- refreshChoice()
+ refreshChoice();startThumbs(grid,x,slotId)
 }
 function treePage(root){
  const x=data();let panel=h('div',root,undefined,'tfCharTree');let toolbar=h('div',panel,undefined,'tfCharTreeToolbar');let tabs=h('div',toolbar,undefined,'tfCharSlots');for(let c of CATEGORIES)btn(tabs,c.name+' · '+x.skills.filter(id=>id.startsWith(c.id+'-')).length+'/216',()=>{category=c.id;selectedNode=null;render()},false,c.id===category?'active':'');h('span',toolbar,'').dataset.heroCount='';
