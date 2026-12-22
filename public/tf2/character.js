@@ -16,9 +16,25 @@ function pay(n){if(!Number.isFinite(n)||n<0||farm.coins<n)return false;farm.coin
 function purchase(item,equip=true){let x=data();if(!ITEM_MAP.has(item.id)||level()<item.level)return false;if(!x.owned.includes(item.id)){if(!pay(item.cost))return false;x.owned.push(item.id)}if(equip)x.equipped[item.slot]=item.id;persist();return true}
 function skillBuy(node){const x=data();if(!available(node,x,level())||!pay(node.cost))return false;x.skills.push(node.id);bonusState=null;persist();return true}
 let modal=null,body=null,view=null,tab='wardrobe',slotId='top',preview=null,category='owner',selectedNode=null,portrait=false,graphDispose=null,renderedState=null,frameReq=0,shopFilter='all',status='';
-function close(){cancelAnimationFrame(frameReq);if(graphDispose){graphDispose();graphDispose=null}view?.dispose();view=null;modal?.remove();modal=null;body=null;preview=null;document.removeEventListener('keydown',escapeKey,true)}
+function close(){cancelAnimationFrame(frameReq);if(graphDispose){graphDispose();graphDispose=null}try{view?.dispose()}catch(e){console.warn('Character dispose',e)}view=null;if(modal){if(modal.open&&typeof modal.close==='function')modal.close();modal.remove()}modal=null;body=null;preview=null;document.removeEventListener('keydown',escapeKey,true)}
 function escapeKey(e){if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}}
-function open(){if(!active)return;close();if(!document.getElementById('tfCharStyle')){let css=h('link',document.head);css.id='tfCharStyle';css.rel='stylesheet';css.href='/tf2/character.css?v=20261222-hero-v1'}data();modal=h('div',document.body,undefined,'tfCharModal');modal.id='tfCharacter';modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-label','Персонаж усадьбы');document.addEventListener('keydown',escapeKey,true);render()}
+function open(){
+ if(!active)return false;
+ close();
+ if(!document.getElementById('tfCharStyle')){let css=h('link',document.head);css.id='tfCharStyle';css.rel='stylesheet';css.href='/tf2/character.css?v=20261222-hero-v2'}
+ try{
+  data();
+  // Native modal top layer stays above the estate's own high z-index, even on mobile.
+  modal=h('dialog',document.body,undefined,'tfCharModal');modal.id='tfCharacter';
+  modal.setAttribute('aria-modal','true');modal.setAttribute('aria-label','Персонаж усадьбы');
+  // Essential styles are immediate even while the stylesheet is downloading.
+  Object.assign(modal.style,{position:'fixed',inset:'0',width:'100%',height:'100%',maxWidth:'none',maxHeight:'none',margin:'0',padding:'0',border:'0',zIndex:'2147483647',background:'#111e26',color:'#e3e7df',overflow:'auto'});
+  modal.addEventListener('cancel',e=>{e.preventDefault();close()});
+  if(typeof modal.showModal==='function'){try{modal.showModal()}catch(e){modal.setAttribute('open','')}}else modal.setAttribute('open','');
+  document.addEventListener('keydown',escapeKey,true);
+  render();return true;
+ }catch(e){close();throw e}
+}
 function look(){const x=data();return preview?{...x,equipped:{...x.equipped,[preview.slot]:preview.id}}:x}
 function updateModel(){cancelAnimationFrame(frameReq);frameReq=requestAnimationFrame(()=>{view?.setCharacter(look())})}
 function balance(){const x=data();if(!modal)return;modal.querySelectorAll('[data-hero-balance]').forEach(e=>e.textContent=money(farm.coins)+' монет');modal.querySelectorAll('[data-hero-count]').forEach(e=>e.textContent=x.skills.length+' / '+NODES.length+' навыков')}
