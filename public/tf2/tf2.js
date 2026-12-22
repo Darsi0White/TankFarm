@@ -659,19 +659,19 @@ function modelHouse(z){
 }
 
 
-const estateArtKinds=new Set(['garden','market','animal','exchange','well','pond','factory','mine','trophy','collection','dig','travel','winter','love','fisher','security','computer','expansion','return']);
+const estateArtKinds=new Set(['garden','market','animal','exchange','well','pond','factory','mine','trophy','collection','dig','travel','winter','love','fisher','security','computer','expansion','return','detective']);
 let estateArt=null,estateArtLoading=false,estateArtFailed=false,estateArtRequest=0,estateCardRAF=0;
 function disposeEstateArt(){estateArtRequest++;estateArtLoading=false;if(estateArt){estateArt.dispose();estateArt=null}if(estateCardRAF)cancelAnimationFrame(estateCardRAF);estateCardRAF=0}
 function ensureEstateArt(){
  if(estateArt||estateArtLoading||estateArtFailed||!open)return;
- estateArtLoading=true;const request=++estateArtRequest;import('/tf2/estate-art3d.js?v=20261222-staging-hd').then(m=>m.createEstateArt()).then(r=>{
+ estateArtLoading=true;const request=++estateArtRequest;import('/tf2/estate-art3d.js?v=20261222-bureau-v2').then(m=>m.createEstateArt()).then(r=>{
   if(request!==estateArtRequest||!open){r.dispose();return}estateArt=r;estateArtLoading=false;queueEstateCards();renderOnce();
   for(let svg of overlay.querySelectorAll('[data-plot^="t"]')){let i=Number(svg.dataset.plot.slice(1));if(!Number.isFinite(i))continue;let node=svg.querySelector('svg');if(node)node.innerHTML=plotArt(farm.trees[i],farm.tilled?.['t'+i],true,treeInfo)}
  }).catch(e=>{if(request!==estateArtRequest)return;estateArtLoading=false;estateArtFailed=true;console.warn('TankFarm estate artwork',e);for(let c of overlay.querySelectorAll('.tf2ZoneOverview'))c.hidden=true})
 }
 function modelEstateArt(z){
  ensureEstateArt();if(!estateArt)return false;
- try{const d=10.8*31*Math.SQRT2,img=estateArt.render(z.kind,view.yaw,{...(window.TFFestivals?.isZone(z)?window.TFFestivals.visualState?.(z.kind):window.TF2EstateBridge?.visualZone?.(z.kind)||{}),winter:winterActive()},prefersReduced?0:performance.now(),false,view.pitch,mapSpritePixels(d));
+ try{const d=10.8*31*Math.SQRT2,img=estateArt.render(z.kind,view.yaw,{...(window.TFFestivals?.isZone(z)?window.TFFestivals.visualState?.(z.kind):z.kind==='detective'?{level:Math.max(1,Math.min(6,Number(farm.detective?.level)||1))}:window.TF2EstateBridge?.visualZone?.(z.kind)||{}),winter:winterActive()},prefersReduced?0:performance.now(),false,view.pitch,mapSpritePixels(d));
  const p=iso(z.x+3.1,z.y+2.8);ctx.drawImage(img,p.x-d/2,p.y-d/2,d,d);return true}catch(e){console.warn('TankFarm estate map',e);return false}
 }
 window.TF2FestivalPreview=(kind,state,canvas,t=0)=>{ensureEstateArt();if(!estateArt)return false;const img=estateArt.render('festival-'+kind,0,state,t,true,undefined,Math.max(640,canvas.width)),g=canvas.getContext('2d');g.clearRect(0,0,canvas.width,canvas.height);const ratio=Math.min(canvas.width/img.width,canvas.height/img.height),w=img.width*ratio;g.drawImage(img,(canvas.width-w)/2,(canvas.height-w)/2,w,w);return true};
@@ -758,7 +758,7 @@ function miniBuilding(z){
  }else if(kind==='expansion'){
   modelBuilding(z,{w:3.4,d:3.2,h:40,wall:'#d7c99f',roof:'#8f9b63'});
   textAt(x+1.6,y+1.7,'➜','900 25px system-ui','#f5e5bb');
- }else if(kind==='detective'){modelBuilding(z,{w:3.4,d:2.9,h:58,wall:'#a0a9a2',roof:'#40595b'});boxIso(x+.9,y+2.62,1.8,.22,29,'#c7c9b8','#8e9388','#acb4ab');textAt(x+1.7,y+3.1,'ДЕЛА','800 11px system-ui','#eadbb1')}else if(kind==='tasks'){
+ }else if(kind==='detective'){modelBuilding(z,{w:3.4+Math.min(2,(Number(farm.detective?.level)||1)*.25),d:2.9,h:48+(Number(farm.detective?.level)||1)*10,wall:'#a0a9a2',roof:'#40595b'});boxIso(x+.9,y+2.62,1.8,.22,29,'#c7c9b8','#8e9388','#acb4ab');textAt(x+1.7,y+3.1,'ДЕЛА','800 11px system-ui','#eadbb1')}else if(kind==='tasks'){
   modelBuilding(z,{w:3.35,d:3.2,h:43,wall:'#d3c7b2',roof:'#776793'});
   textAt(x+1.6,y+1.4,'✓','900 24px system-ui','#f3e7d6');
  }else if(kind==='mail'){
@@ -779,9 +779,12 @@ function ensureTerrain(){
  }).catch(e=>{if(request!==terrainRequest)return;terrainLoad=false;terrainFailed=true;console.warn('TankFarm terrain:',e);renderOnce()})
 }
 function disposeTerrain(){terrainRequest++;terrainLoad=false;if(terrainRenderer){terrainRenderer.dispose();terrainRenderer=null}}
-function localNight(date=new Date()){const h=date.getHours()+date.getMinutes()/60;return h>=20||h<6?1:h>=19?h-19:h<7?7-h:0}
+let visualTime=null;
+function localNight(date=new Date()){const h=visualTime===null?date.getHours()+date.getMinutes()/60:visualTime/60;return h>=20||h<6?1:h>=19?h-19:h<7?7-h:0}
 let cachedNight=0,nightChecked=0;
 function currentNight(){const ts=Date.now();if(ts-nightChecked>15000||ts<nightChecked){nightChecked=ts;cachedNight=Math.round(localNight()*20)/20}return cachedNight}
+function timePreviewStatus(){const d=new Date(),minutes=visualTime??d.getHours()*60+d.getMinutes();return {simulated:visualTime!==null,minutes,night:localNight(d),time:String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')}}
+function setPreviewTime(minutes){if(!stagingDeveloper)return false;if(minutes!==null&&(!Number.isInteger(minutes)||minutes<0||minutes>1439))return false;visualTime=minutes;nightChecked=-Infinity;currentNight();if(open&&!interiorActive)draw();return true}
 function roadLanterns(){const items=[];for(let i=0;i<worldRows;i++)for(let j=0;j<worldCols;j++){let x=5+j*11+8.1-.40,y=5+i*11+8.1-.40;if(x<=WORLD_X-1&&y<=WORLD_Y-1)items.push({x,y})}return items}
 function paintFallbackLanterns(){for(let {x,y} of roadLanterns()){boxIso(x-.09,y-.09,.18,.18,4,'#948c78','#70634e','#85745c');pLine([iso(x,y,4),iso(x,y,48)],'#484b42',3);boxIso(x-.10,y-.10,.20,.20,9,'#bdb3a0','#776b54','#bfb49a',43);pPath([iso(x-.12,y-.12,53),iso(x+.12,y-.12,53),iso(x+.12,y+.12,53),iso(x-.12,y+.12,53),iso(x,y,61)],'#5d5947','#3b3f36',.7)}}
 function paintNight(w,h,scale,night){if(!night)return;ctx.save();ctx.fillStyle='rgba(16,28,66,'+(.34*night)+')';ctx.fillRect(0,0,w,h);ctx.translate(w*.5+view.x,h*.49+view.y);ctx.scale(scale,scale);ctx.globalCompositeOperation='screen';for(let {x,y} of roadLanterns()){let ground=iso(x,y,1),bulb=iso(x,y,47);ctx.save();ctx.translate(ground.x,ground.y);ctx.scale(1,Math.max(.20,Math.sin(view.pitch)));let g=ctx.createRadialGradient(0,0,1,0,0,70);g.addColorStop(0,'rgba(255,215,132,'+(.36*night)+')');g.addColorStop(.35,'rgba(255,191,91,'+(.21*night)+')');g.addColorStop(1,'rgba(255,179,73,0)');ctx.fillStyle=g;ctx.fillRect(-70,-70,140,140);ctx.restore();let glow=ctx.createRadialGradient(bulb.x,bulb.y,0,bulb.x,bulb.y,29);glow.addColorStop(0,'rgba(255,241,178,'+(.94*night)+')');glow.addColorStop(.17,'rgba(255,210,111,'+(.70*night)+')');glow.addColorStop(.50,'rgba(255,173,68,'+(.23*night)+')');glow.addColorStop(1,'rgba(255,177,73,0)');ctx.fillStyle=glow;ctx.fillRect(bulb.x-29,bulb.y-29,58,58)}ctx.restore()}
@@ -1337,7 +1340,7 @@ function moveIntoHangarStats(garage,stats){
  }
  stats.append(garage);
 }
-async function openAddon(kind){try{if(kind==='pets'&&petUnlocked()){if(!window.TFCompanions)await import('/pets.js?v=20261222-companions-v1');window.TFCompanions?.open()}else if(kind==='detective'&&detectiveUnlocked()){if(!window.TFDetective)await import('/detective.js?v=20261222-detective-v1');window.TFDetective?.open()}}catch(e){console.error(e);alert('Не удалось открыть раздел. Обнови страницу.')}}
+async function openAddon(kind){try{if(kind==='pets'&&petUnlocked()){if(!window.TFCompanions)await import('/pets.js?v=20261222-companions-v1');window.TFCompanions?.open()}else if(kind==='detective'&&detectiveUnlocked()){if(!window.TFDetective)await import('/detective.js?v=20261222-detective-v2');window.TFDetective?.open()}}catch(e){console.error(e);alert('Не удалось открыть раздел. Обнови страницу.')}}
 function openInterior(z){
  if(!z)return;if(z.kind==='pets'||z.kind==='detective'){openAddon(z.kind);return}if(buildableZone(z)){constructionDialog(z.name);return}if(!availableZone(z))return;
  if(window.TFFestivals?.isZone(z)){window.TFFestivals.open(z.kind.slice(9));return}
@@ -1497,7 +1500,7 @@ function setup(){
  scene.addEventListener('contextmenu',e=>e.preventDefault());
  scene.addEventListener('dblclick',e=>e.preventDefault());
  window.addEventListener('keydown',e=>{
-  if(document.getElementById('tfFestival')||!open||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.target.closest?.('input,textarea,select,[contenteditable=true],#tfDevPanel'))return;
+  if(document.getElementById('tfFestival')||!open||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.target.closest?.('input,textarea,select,[contenteditable=true],#tfDevPanel,#tfDetective,.railwayScreen'))return;
   const code=e.code||'',key=({KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',KeyQ:'q',KeyE:'e',KeyR:'r',Equal:'+',Minus:'-'})[code]||e.key.toLowerCase();
   if(key==='escape'){e.preventDefault();const profile=overlay.querySelector('#tf2Profile');if(!profile.hidden){profile.hidden=true;return}if(layoutMode)setLayoutMode(false);else if(interiorActive)closeInterior();else reset();return}
   if(interiorActive){
@@ -1523,7 +1526,7 @@ function setup(){
  if(name==='Почта'){openInterior({name:'Почта',kind:'mail',label:'Почта'});return true}
  return false
 }};
- if(stagingDeveloper)window.tankFarm2Beta.openLegacyForDev=hide;
+ if(stagingDeveloper){window.tankFarm2Beta.openLegacyForDev=hide;window.tankFarm2Beta.timePreview={status:timePreviewStatus,set:setPreviewTime,reset:()=>setPreviewTime(null)}}
  // Route all existing return buttons and construction completion actions into 2.0.
  if(typeof refreshZones==='function'){const legacyRefresh=refreshZones;refreshZones=function(){if(open)return;return legacyRefresh.apply(this,arguments)}}
  if(typeof showWorld==='function'){const legacyWorld=showWorld;showWorld=function(){if(open){closeInterior();return}return legacyWorld.apply(this,arguments)}}

@@ -332,6 +332,31 @@ export function createEstateArt(){
   }
  }
 
+ // Bureau grows from a rented brick office into a multi-wing investigative academy.
+ function bureauExterior(p,state,moving){
+  let lv=Math.min(6,Math.max(1,Math.floor(Number(state.level)||1))),stone=lv<3?'#ae9b83':lv<5?'#bcbdb3':'#d0cfc5',trim=lv<3?'#d9c6a9':'#e0dbca',roofColor=lv<3?'#52616a':'#415b64';
+  pavement(p,6.20,5.25,lv<3?'#a69980':'#a9aca5');
+  const w=lv===1?2.75:lv===2?3.35:lv<=4?3.55:4.42,d=lv<3?2.25:2.55,x=lv===4?-.80:0,z=-.48,top=lv>=5?2.75:lv>=3?1.95:1.55;
+  function block(x,z,w,d,h,co,glass=false){
+   B(p,'#797d76',x,.18,z,w+.14,.22,d+.14);B(p,co,x,.28+h*.5,z,w,h,d);
+   B(p,trim,x,.31+h,z,w+.17,.13,d+.17);B(p,roofColor,x,.39+h,z,w+.20,.10,d+.20);
+   for(let floor=0;floor<(h>2.3?2:1);floor++){let y=.85+floor*1.14;for(let j=0;j<Math.max(2,Math.floor(w/.68));j++){let px=x-w*.40+j*(w*.8/(Math.max(2,Math.floor(w/.68))-1));if(Math.abs(px-x)<.29&&floor===0)continue;B(p,trim,px,y,z+d/2+.009,.44,.61,.09);B(p,glass?'#80a8b4':'#698b98',px,y,z+d/2+.066,.35,.50,.02);B(p,trim,px,y,z+d/2+.081,.026,.50,.022);B(p,trim,px,y,z+d/2+.082,.35,.027,.02)}
+    for(let side of [-1,1])for(let j=0;j<3;j++){let pz=z-d*.34+j*d*.34;B(p,trim,x+side*(w*.5+.02),y,pz,.08,.56,.45);B(p,'#62818a',x+side*(w*.5+.065),y,pz,.02,.46,.34);B(p,trim,x+side*(w*.5+.08),y,pz,.025,.46,.03)}
+    if(floor)B(p,trim,x,1.56,z+d*.50+.05,w,.08,.10)
+   }
+  }
+  block(x,z,w,d,top,stone,lv>=5);
+  if(lv<=2)roof(p,x,top+.39,z,w+.22,d+.20,roofColor);
+  const front=z+d/2;B(p,trim,x,.71,front+.075,.72,1.06,.12);B(p,'#504b43',x,.71,front+.15,.54,.88,.06);B(p,'#8ba6a5',x,.88,front+.19,.37,.45,.019);B(p,'#c7af78',x+.19,.60,front+.20,.05,.05,.02);
+  for(let i=0;i<3;i++)B(p,'#bab5a6',x,.12+i*.066,front+.48-i*.12,1.15,.10,.46-i*.08);
+  if(lv>=2){for(let q of [-1,1]){B(p,'#827c64',x+q*.91,.42,front+.32,.42,.55,.42);E(p,'#64825a',x+q*.91,.88,front+.32,.38,.48,.38)}B(p,trim,x,1.31,front+.20,1.26,.14,.62);sign(p,'БЮРО',x,1.45,front+.5,1.19)}
+  else sign(p,'СЫЩИК',x,1.40,front+.14,1.15);
+  if(lv>=3){for(let q of [-1,1]){C(p,'#dad2bd',x+q*.70,.93,front+.43,.10,1.42);C(p,'#b3a78e',x+q*.70,1.64,front+.43,.17,.10)}B(p,roofColor,x,1.76,front+.34,1.77,.16,.89);sign(p,'РАССЛЕДОВАНИЯ',x,1.77,front+.82,1.70);lit(p,-2.62,1.8,1.13);lit(p,2.62,1.8,1.13)}
+  if(lv===4){block(1.95,-.63,1.58,2.25,1.52,'#b4c2c0',true);sign(p,'ЛАБОРАТОРИЯ',1.95,1.45,.61,1.25);B(p,'#65797c',1.95,2.07,-.63,.93,.12,.87);for(let i=0;i<3;i++)B(p,'#a9c7c7',1.61+i*.34,2.15,-.63,.27,.11,.73)}
+  if(lv>=5){for(let q of [-1,1]){B(p,trim,x+q*2.03,1.9,z, .14,3.10,2.75);B(p,'#6a9bab',x+q*1.57,2.46,z+d/2+.14,.58,.40,.05)}B(p,'#6b8c99',0,3.23,-.52,2.8,.15,1.92);for(let j=0;j<6;j++)B(p,'#c3cdd0',-1.20+j*.48,3.32,-.52,.04,.055,1.92)}
+  if(lv===6){for(let q of [-1,1]){block(q*2.58,-.54,1.00,2.20,2.23,'#b4c4c6',true);B(p,'#627e8b',q*2.58,2.83,-.54,1.14,.46,1.62);for(let j=0;j<3;j++)B(p,'#b9d1d6',q*2.58,2.85,-1.02+j*.48,1.10,.14,.37)}let atrium=G(p,0,2.87,-.50);C(atrium,'#b29d76',0,.28,0,.62,.56);C(atrium,'#80a6b3',0,.68,0,.54,.35,.39);C(atrium,'#586b80',0,.92,0,.40,.14,.08);sign(p,'АКАДЕМИЯ',0,2.74,front+.10,2.15)}
+  for(let side of [-1,1]){if(lv<5){for(let j=0;j<3;j++)E(p,'#7c9465',side*(2.61-j*.29),.23,-1.95,.24,.31,.29)}let o=person(p,side*1.5,1.95,false,side===1?1:3);o.scale.setScalar(.60);moving.push({o,type:'sway',n:side+1})}
+ }
  function build(kind,state,inner){const scene=new T.Scene();scene.add(new T.HemisphereLight('#fff4dd','#697a64',2.4));let sun=new T.DirectionalLight('#fff0d6',3.0);sun.position.set(-5,9,7);scene.add(sun);let fill=new T.DirectionalLight('#c3e1ff',1.0);fill.position.set(6,4,-7);scene.add(fill);let p=G(scene),moving=[],l=Number(state.level)||0;
  if(kind==='tree'){tree(p,0,0,state)}else if(kind==='product'){product(p,state.name||'',state.group)}else if(kind==='pet'){animal(p,0,0,state)}else if(kind==='trophyItem'||kind==='archItem'){B(p,'#775638',0,.025,0,1.08,.055,.94);B(p,'#c7a773',0,.065,0,1.01,.028,.89);buildCollectible(p,state,collectibleApi)}else{
  base(p,6.5,5.8,!!state.winter);if(kind.startsWith('festival-'))seasonalModel(p,kind,state,inner,moving);
@@ -339,6 +364,7 @@ export function createEstateArt(){
  if(kind==='fisher')fishingDistrict(p,state,inner,moving);
  if(kind==='security')securityDistrict(p,state,inner,moving);
  if(kind==='computer')computerDistrict(p,state,inner,moving);
+ if(kind==='detective')bureauExterior(p,state,moving);
  if(kind==='garden'){fence(p,0,0,6.35,5.55);let ts=state.trees||[];for(let j=0;j<12;j++){let x=(j%4-1.5)*1.45,z=(Math.floor(j/4)-1)*1.48;let v=ts[j]||{stage:0};let g=tree(p,x,z,v);if(v.stage>=2&&v.stage!==6)moving.push({o:g,type:'sway',n:j})}
   // All amenities live outside the planting rectangles, in narrow perimeter strips.
   if(l>=1){for(let j=0;j<12;j++){let x=-2.77+j*.50;B(p,'#c7ae83',x,.105,2.48,.46,.045,.36)}for(let q of [-1,1])lit(p,q*2.86,2.49,.62)}

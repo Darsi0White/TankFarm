@@ -49,7 +49,7 @@ function restore(){
  if(!snapshot)return;
  data=copy(snapshot.data);farm=copy(snapshot.farm);
  snapshot=null;devSnapshot=null;devAllBuildings=false;
- window.tankFarmSeasonalDev?.resetDate();window.TFFestivals?.refresh();
+ window.tankFarmSeasonalDev?.resetDate();window.tankFarm2Beta?.timePreview?.reset();window.TFFestivals?.refresh();
  renderDevBadge();
  refresh();
 }
@@ -101,6 +101,18 @@ function draw(){
  button(top,devSnapshot?'Сбросить тестовые изменения':'Включить безопасный режим',()=>{if(devSnapshot)restore();else activate()});
  button(top,'Закрыть панель',()=>{opened=false;panel.hidden=true});
  button(line(panel),window.tankFarm2Beta?.isOpen?.()?'Открыть старую версию 1.0':'Вернуться в TankFarm 2.0',()=>{if(window.tankFarm2Beta?.isOpen?.())window.tankFarm2Beta.openLegacyForDev?.();else window.tankFarm2Beta?.open?.();draw()});
+ headline('🌗 Время суток на карте');
+ const visualClock=window.tankFarm2Beta?.timePreview;
+ if(visualClock){
+  const cur=visualClock.status();
+  node(panel,'p','Освещение: '+cur.time+(cur.simulated?' • тестовое время':' • время устройства')+' · фонари '+Math.round(cur.night*100)+'%').className='devmuted';
+  const clockRow=line(panel),clockInput=node(clockRow,'input');clockInput.type='time';clockInput.step='60';clockInput.value=cur.time;clockInput.setAttribute('aria-label','Время суток для карты');
+  const applyClock=minutes=>{if(!visualClock.set(minutes))throw Error('Некорректное время');draw()};
+  button(clockRow,'Применить',()=>{let [h,m]=clockInput.value.split(':').map(Number);if(!clockInput.value)throw Error('Укажите часы и минуты');applyClock(h*60+m)});
+  const quick=line(panel);for(const [label,mins] of [['🌅 Рассвет 06:30',390],['☀ День 12:00',720],['🌇 Закат 19:30',1170],['🌙 Ночь 23:00',1380]])button(quick,label,()=>applyClock(mins));
+  button(line(panel),'Вернуть время устройства',()=>{visualClock.reset();draw()});
+  node(panel,'p','Меняется только освещение карты. Таймеры роста, операции, рейсы и календарь не ускоряются.').className='devmuted';
+ }else node(panel,'p','Карта усадьбы ещё загружается.').className='devmuted';
  headline('📅 Календарь проверки событий');
  const calendar=window.tankFarmSeasonalDev;
  if(calendar){
@@ -146,6 +158,10 @@ function draw(){
  let hv=line(panel),houses=node(hv,'select');for(let i=1;i<=150;i++){const o=node(houses,'option',i+' • '+houseStage(i).name);o.value=String(i)}houses.value=String(farm.house);
  button(hv,'Показать дом',()=>{setHouse(houses.value);opened=false;panel.hidden=true;refresh();if(!window.tankFarm2Beta?.isOpen?.())window.tankFarm2Beta?.open?.();window.tankFarm2Beta?.navigate?.('Дом')});
  button(line(panel),'Улучшить весь интерьер текущего дома',()=>{fillInterior();refresh()});
+ headline('Детективное бюро · проверка модели');
+ const bureauRow=line(panel),bureauInput=input(bureauRow,Math.max(1,Math.min(6,Number(farm.detective?.level)||1)),1,6);
+ button(bureauRow,'Уровень бюро',()=>{ensureActive();if(level()<400)setLevel(400);(farm.detective??={}).level=clamp(bureauInput.value,1,6);window.tankFarm2Beta?.refresh?.();refresh()});
+ node(panel,'p','Просмотр всех шести внешних и внутренних этапов. Для проверки дел недели воспользуйтесь календарём выше.').className='devmuted';
  headline('Валюта и материалы');
  let c=line(panel),coins=input(c,farm.coins,0,1000000000);
  button(c,'Установить монеты',()=>{farm.coins=clamp(coins.value,0,1000000000);refresh()});
