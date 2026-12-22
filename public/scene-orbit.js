@@ -1,0 +1,11 @@
+/* Shared mouse, touch and keyboard orbit controls. A tap remains a pick, a drag never does. */
+export function bindOrbit(canvas,{rotate,zoom,reset,pick}) {
+ const points=new Map();let moved=false,start=null,pair=null;canvas.style.touchAction='none';canvas.style.cursor='grab';canvas.tabIndex=0;
+ const down=e=>{if(e.pointerType==='mouse'&&e.button!==0&&e.button!==2)return;e.preventDefault();e.stopPropagation();if(!points.size){moved=false;start={x:e.clientX,y:e.clientY};canvas.focus({preventScroll:true})}points.set(e.pointerId,{x:e.clientX,y:e.clientY});if(points.size>1){moved=true;pair=null}try{canvas.setPointerCapture(e.pointerId)}catch{}canvas.style.cursor='grabbing'};
+ const move=e=>{let old=points.get(e.pointerId);if(!old)return;e.preventDefault();e.stopPropagation();let next={x:e.clientX,y:e.clientY};points.set(e.pointerId,next);if(points.size>=2){let [a,b]=[...points.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pair&&d>5)zoom(-Math.log(d/pair)*.8);pair=d;moved=true;return}if(!moved&&Math.hypot(next.x-start.x,next.y-start.y)>5){moved=true;rotate(-(next.x-start.x)*.008,(next.y-start.y)*.006);return}if(moved)rotate(-(next.x-old.x)*.008,(next.y-old.y)*.006)};
+ const up=e=>{if(!points.has(e.pointerId))return;e.preventDefault();e.stopPropagation();points.delete(e.pointerId);pair=null;if(!points.size){canvas.style.cursor='grab';if(!moved&&e.type==='pointerup'&&e.button!==2)pick?.(e)}};
+ const wheel=e=>{e.preventDefault();e.stopPropagation();zoom(Math.max(-.18,Math.min(.18,e.deltaY*.001)))};
+ const key=e=>{let k=e.key.toLowerCase(),used=true;if(k==='arrowleft'||k==='q')rotate(-.25,0);else if(k==='arrowright'||k==='e')rotate(.25,0);else if(k==='arrowup')rotate(0,.15);else if(k==='arrowdown')rotate(0,-.15);else if(k==='+'||k==='=')zoom(-.12);else if(k==='-')zoom(.12);else if(k==='r'||k==='home')reset?.();else used=false;if(used){e.preventDefault();e.stopPropagation()}};
+ const menu=e=>e.preventDefault();const events=[['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',up],['lostpointercapture',up],['wheel',wheel],['keydown',key],['contextmenu',menu]];for(let [n,f] of events)canvas.addEventListener(n,f,{passive:false});
+ return ()=>{for(let [n,f] of events)canvas.removeEventListener(n,f);points.clear();};
+}

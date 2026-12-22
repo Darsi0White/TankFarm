@@ -9,7 +9,7 @@ export async function createTerrainRenderer(){
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,1000);
  const cached=document.createElement('canvas'),cachedCtx=cached.getContext('2d');
  const sun=new T.DirectionalLight(0xffe6ba,2.1);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00015;sun.shadow.normalBias=.035;sun.shadow.radius=3;
- scene.add(sun,sun.target,new T.HemisphereLight(0xd9edff,0x596644,2.25));
+ const ambient=new T.HemisphereLight(0xd9edff,0x596644,2.25);scene.add(sun,sun.target,ambient);
  const common=new Set(),built=new Set(),track=(v,set=common)=>(set.add(v),v);
  let seed=762889,random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),root=null,key='',frame='',disposed=false,pw=0,ph=0;
  const r=(a,b)=>a+(b-a)*random();
@@ -25,7 +25,7 @@ export async function createTerrainRenderer(){
  }
  const grassTex=texture('grass'),snowTex=texture('snow'),gravel=texture('path'),soilTex=texture('soil');
  const material=(color,map=null,roughness=.95)=>track(new T.MeshStandardMaterial({color,map,roughness,bumpMap:map,bumpScale:map ? .045 : 0}));
- const groundMat=material(0xffffff,grassTex),snowMat=material(0xffffff,snowTex),pathMat=material(0xffffff,gravel),earthMat=material(0xb78d63,soilTex),rimMat=material(0x697044),stoneMat=material(0xada99a),stoneDark=material(0x8a8778),trunkMat=material(0x6a4830),leafMat=material(0x48763a),leafLight=material(0x73954e),pineMat=material(0x355d37),pineLight=material(0x557c45),snowLeaf=material(0xdfeaec),bladeMat=material(0x769c49),flowerMat=material(0xfde5a4),purpleMat=material(0xaba1cd),rockMat=material(0x84867b),lampMat=material(0x574e40),lightMat=track(new T.MeshStandardMaterial({color:0xffe0a1,emissive:0xfbbd60,emissiveIntensity:.28,roughness:.5}));
+ const groundMat=material(0xffffff,grassTex),snowMat=material(0xffffff,snowTex),pathMat=material(0xffffff,gravel),earthMat=material(0xb78d63,soilTex),rimMat=material(0x697044),stoneMat=material(0xada99a),stoneDark=material(0x8a8778),trunkMat=material(0x6a4830),leafMat=material(0x48763a),leafLight=material(0x73954e),pineMat=material(0x355d37),pineLight=material(0x557c45),snowLeaf=material(0xdfeaec),bladeMat=material(0x769c49),flowerMat=material(0xfde5a4),purpleMat=material(0xaba1cd),rockMat=material(0x84867b),lampMat=material(0x574e40),lightMat=track(new T.MeshStandardMaterial({color:0xffe0a1,emissive:0xfbbd60,emissiveIntensity:0,roughness:.5}));
  const cube=track(new T.BoxGeometry(1,1,1)),sphere=track(new T.IcosahedronGeometry(1,2)),rock=track(new T.IcosahedronGeometry(1,0)),cyl=track(new T.CylinderGeometry(1,1,1,8)),cone=track(new T.ConeGeometry(1,1,9));
  function add(g,m,x,y,z,sx,sy,sz,ry=0,rx=0,shadow=true){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.set(rx,ry,0);o.castShadow=shadow;o.receiveShadow=true;root.add(o);return o}
  function flat(w,d,x,z,m,y=0,repeat=4){const g=track(new T.PlaneGeometry(w,d),built),uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*w/repeat,uv.getY(i)*d/repeat);
@@ -80,7 +80,7 @@ export async function createTerrainRenderer(){
   let next=[p.worldX,p.worldY,p.cols,p.rows,+p.winter,p.district].join(':');if(next!==key){rebuild(p.worldX,p.worldY,p.cols,p.rows,p.winter,p.district);key=next;frame=''}
   let limit=p.interactive?1600:matchMedia('(pointer: coarse)').matches?2200:3000;
   let ratio=Math.min(p.pixelRatio||1,2,limit/Math.max(p.width,p.height));const rw=Math.max(1,Math.round(p.width*ratio)),rh=Math.max(1,Math.round(p.height*ratio));
-  let stamp=[key,rw,rh,p.width,p.height,p.scale,p.x,p.y,p.yaw,p.pitch].join(':');if(stamp===frame)return cached;
+  let night=Math.max(0,Math.min(1,Number(p.night)||0));sun.intensity=2.1-1.42*night;sun.color.set('#ffe6ba').lerp(new T.Color('#9ab7fa'),night);ambient.intensity=2.25-.52*night;ambient.color.set('#d9edff').lerp(new T.Color('#8ba8ed'),night*.6);lightMat.emissiveIntensity=night*3.1;lightMat.color.set('#c8c0ab').lerp(new T.Color('#ffe0a1'),night);let stamp=[key,rw,rh,p.width,p.height,p.scale,p.x,p.y,p.yaw,p.pitch,night].join(':');if(stamp===frame)return cached;
   if(rw!==pw||rh!==ph){renderer.setSize(rw,rh,false);cached.width=rw;cached.height=rh;pw=rw;ph=rh}
   const angle=p.yaw+Math.PI/4,e=p.pitch??Math.asin(16/31),dist=Math.max(p.worldX,p.worldY)*2+32,k=p.scale*31*Math.SQRT2;
   camera.position.set(dist*Math.cos(e)*Math.sin(angle),dist*Math.sin(e),dist*Math.cos(e)*Math.cos(angle));camera.lookAt(0,0,0);
