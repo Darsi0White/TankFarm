@@ -93,6 +93,8 @@ const WORKERS=[
  {id:'engineer',name:'Инженер путей',description:'Снижает расходы на рейсы',cost:600},
  {id:'logist',name:'Логист',description:'Увеличивает доходы',cost:820},
  {id:'cashier',name:'Кассир',description:'Усиливает пассажирские перевозки',cost:700},
+ {id:'conductor',name:'Проводник',description:'Повышает выручку пассажирских рейсов',cost:850},
+ {id:'porter',name:'Багажный рабочий',description:'Ускоряет подготовку грузов и обслуживание составов',cost:460},
  {id:'guard',name:'Охранник',description:'Повышает надёжность перевозок',cost:420},
  {id:'chief',name:'Начальник станции',description:'Общий бонус на прибыль',cost:2300}
 ];
@@ -114,7 +116,7 @@ function showRail3D(container,t,s,mode){
  container.parentElement?.querySelectorAll('[data-rail-mode]').forEach(e=>e.hidden=e.dataset.railMode!==mode);
  const loading=h('p',container,'Загружается 3D-сцена…','rail3DNotice');
  const fallback=()=>{container.innerHTML=mode==='station'?stationDrawing(s):mode==='train'?trainDrawing(t):'<p>Объёмный просмотр недоступен на этом устройстве.</p>';h('p',container,'3D недоступно — запасной вид.','rail3DNotice')};
- const load=rail3DImport??=(import('/railway-3d.js?v=20261222-rail-v8'));
+ const load=rail3DImport??=(import('/railway-3d.js?v=20261222-rail-v10'));
  load.then(module=>{
   if(request!==rail3DRequest||!container.isConnected||!screen||screen.hidden)return;
   try{rail3DInstance=module.mount(container,t,{mode,state:s})}catch(err){console.warn('3D scene could not start',err);fallback()}
@@ -160,7 +162,7 @@ const maxWagons=t=>Math.min(30,2+Math.floor(stat(t,'coupler')*1.2)+Math.floor(st
 const maxWeight=t=>115+t.model*7+stat(t,'engine')*65+stat(t,'coupler')*35;
 const wagonAllowed=(t,w)=>!!w&&(family(t)!=='speed'||w.type==='пассажир'||w.id==='service'||w.id==='mail');
 const consistWeight=t=>(t.wagons||[]).reduce((a,w)=>a+(WAGONS.find(x=>x.id===w.id)?.weight||55),0);
-const duration=(t,r,s)=>Math.max(12000,Math.round(r[1]*1800*(1+.36*consistWeight(t)/Math.max(1,maxWeight(t)))/( (1+(stat(t,'gears')-1)*.025+(s.tracks-1)*.015+(s.workers.loader||0)*.018+(t.model-1)*.012+driverFactor(s,t,'speed')+(stopLevel(s,ROUTES.indexOf(r))-1)*.025+(['electric','speed'].includes(family(t))?(s.electric||0)*.035:0))*prestigeSpeed(s))));
+const duration=(t,r,s)=>Math.max(12000,Math.round(r[1]*1800*(1+.36*consistWeight(t)/Math.max(1,maxWeight(t)))/( (1+(stat(t,'gears')-1)*.025+(s.tracks-1)*.015+effective(s,'loader')*.018+effective(s,'porter')*.012+(t.model-1)*.012+driverFactor(s,t,'speed')+(stopLevel(s,ROUTES.indexOf(r))-1)*.025+(['electric','speed'].includes(family(t))?(s.electric||0)*.035:0))*prestigeSpeed(s))));
 const isSpeed=t=>family(t)==='speed';
 function initialTrain(){return {uid:1,model:1,upgrades:{engine:1,gears:1,fuel:1,brakes:1,coupler:1,reliability:1,automation:1,cosmetics:1},wagons:[{id:'box',level:1}],route:0,status:'idle',eta:0,departure:0,auto:false,wear:0,completed:0}}
 function state(){
@@ -179,7 +181,7 @@ function state(){
  let assigned=new Set();for(const t of s.trains){if(t.driver&&s.drivers.some(d=>d.uid===t.driver)&&!assigned.has(t.driver))assigned.add(t.driver);else t.driver=0;for(let w of t.wagons){w.level=Math.max(1,Math.min(20,Number(w.level)||1));w.service=Math.max(0,Math.min(5,Math.floor(Number(w.service)||0)));s.wagonSeen[w.id]=true}}
  for(const t of s.trains.filter(x=>!x.driver)){let d=s.drivers.find(d=>!assigned.has(d.uid)&&trained(s,t,d));if(d){t.driver=d.uid;assigned.add(d.uid)}}
  s.legacy??={points:Math.max(0,s.prestige*3),talents:{},museum:[],wagonMuseum:[],records:[]};s.legacy.talents??={};s.legacy.museum??=[];s.legacy.wagonMuseum??=[];s.legacy.records??=[];s.legacy.points=Math.max(0,Number(s.legacy.points)||0);s.cargo??={};s.deliveries??={};s.familyTrips??={};s.trains.forEach(t=>{t.priority??=2; if(!s.legacy.museum.includes(t.model))s.legacy.museum.push(t.model);for(let w of t.wagons)if(!s.legacy.wagonMuseum.includes(w.id))s.legacy.wagonMuseum.push(w.id)});if(s.version!==8){s.cargo.general=Math.max(24,Number(s.cargo.general)||0);s.creditMigration=s.version||3;s.version=8;for(let t of s.trains){if(t.status==='running'&&!t.manifest)t.manifest={items:[],reward:Math.max(1,Math.floor((ROUTES[t.route]?.[2]||10)*.65)),wear:.9,legacy:true};} }
- s.credits=bounded(s.credits);s.stored=bounded(s.stored);return s;
+ s.workerTraining??={};s.contracts??=[];s.contractHistory??=[];s.dispatchMode??='fixed';for(let t of s.trains){t.maintenanceUntil=Number(t.maintenanceUntil)||0;t.overhaul=Math.max(0,Math.min(5,Math.floor(t.overhaul||0)))}s.credits=bounded(s.credits);s.stored=bounded(s.stored);return s;
 }
 const industries=[
  {id:'yard',n:'Погрузочная бригада',cost:25,rate:.6,unlock:1,desc:'Погрузка и сортировка грузов'},
@@ -199,11 +201,30 @@ const GOODS={
  mail:['Почта','mail'],chemical:['Химические грузы','express'],container:['Контейнеры','express'],
  vehicle:['Автомобили','express'],heavy:['Тяжёлые грузы','network'],passenger:['Пассажиры','network']};
 const goodsFor={box:['general','grain'],open:['coal','cement','timber'],flat:['timber','heavy','vehicle'],wood:['timber'],animal:['livestock'],tank:['fuel'],coal:['coal'],mail:['mail'],pass:['passenger'],grain:['grain'],cement:['cement'],platz:['passenger'],cold:['cold'],coupe:['passenger'],container:['container'],oil:['fuel'],restaurant:[],carcarrier:['vehicle'],lux:['passenger'],gas:['fuel','chemical'],covered:['general','grain','mail'],heavy:['heavy'],doubledeck:['passenger'],chemical:['chemical'],intermodal:['container'],panorama:['passenger'],service:[],express:['passenger'],business:['passenger'],buffet:[],autoexpress:['vehicle'],cryogenic:['chemical','cold'],premium:['passenger'],observation:['passenger'],royal:['passenger']};
+const effective=(s,k)=>(Number(s.workers[k])||0)*(1+(Number(s.workerTraining?.[k])||0)*.10);
+const staffTrainingCost=(s,k)=>Math.round((WORKERS.find(w=>w.id===k)?.cost||400)*2.5*Math.pow(1.7,s.workerTraining?.[k]||0));
+function trainStaff(k){act(s=>{let lv=s.workerTraining[k]||0,cost=staffTrainingCost(s,k);if(k==='driver'||!s.workers[k]||lv>=10||s.stationLevel<3||s.credits<cost)return false;s.credits-=cost;s.workerTraining[k]=lv+1;return true})}
+const railDay=at=>Math.floor(at/86400000);
+function offers(s,at=now()){let day=railDay(at),result=[];for(let i of s.routes){let r=ROUTES[i],goods=routeGoods(r),k=goods[(day+i*17)%goods.length],qty=Math.round((12+i*4)*(1+((day+i)%3)*.25)),reward=Math.round(qty*r[2]/10*(.55+(.08*((day+i)%4))));let id=day+':'+i+':'+k;result.push({id,route:i,goods:k,qty,reward,expires:(day+1)*86400000})}return result}
+function contractReady(s,c){return c.delivered>=c.qty&&!c.claimed}
+function acceptContract(id){act(s=>{let c=offers(s).find(x=>x.id===id);if(!c||s.contracts.some(x=>x.id===id)||s.contractHistory.includes(id)||s.contracts.filter(x=>!x.claimed&&x.expires>now()&&x.delivered<x.qty).length>=Math.min(6,1+Math.floor(s.stationLevel/6)))return false;s.contracts.push({...c,accepted:now(),delivered:0,claimed:false});return true})}
+function creditContract(s,t,m,at){for(let item of m.items||[]){let remaining=item.qty;for(let c of s.contracts){if(c.route!==t.route||c.goods!==item.id||c.claimed||c.accepted>t.departure||at>c.expires||remaining<=0)continue;let got=Math.min(remaining,Math.max(0,c.qty-c.delivered));c.delivered+=got;remaining-=got}}}
+function claimContract(id){act(s=>{let c=s.contracts.find(x=>x.id===id);if(!c||!contractReady(s,c)||totalCapacity(s)-s.stored<c.reward)return false;deposit(s,c.reward);s.totalRevenue=bounded(s.totalRevenue+c.reward);idle(s).profit=bounded(idle(s).profit+c.reward);c.claimed=true;s.contractHistory.push(id);s.contractHistory=s.contractHistory.slice(-150);return true})}
+function clearContracts(s,at){s.contracts=s.contracts.filter(c=>!c.claimed&& (c.expires>=at||c.delivered>=c.qty)||c.claimed&&c.expires+86400000>=at).slice(-180)}
+const repairSlots=s=>Math.min(6,1+Math.floor((s.repair-1)/4));
+const busyBays=(s,at=now())=>s.trains.filter(t=>t.maintenanceUntil>at).length;
+const serviceTime=(t,s)=>Math.max(15000,Math.round((25+t.wear*1.35+t.model*.6)*1000/(1+(s.repair-1)*.075+effective(s,'mechanic')*.05)));
+function beginService(s,t,at){if(t.status==='running'||t.maintenanceUntil>at||!t.wear||busyBays(s,at)>=repairSlots(s))return false;let cost=repairCost(t,s);if(s.credits<cost)return false;s.credits-=cost;t.maintenanceUntil=at+serviceTime(t,s);return true}
+function finishService(s,at){for(let t of s.trains)if(t.maintenanceUntil>0&&t.maintenanceUntil<=at){t.wear=0;t.maintenanceUntil=0}}
+const overhaulPrice=t=>Math.round((150+t.model*18)*Math.pow(2.4,t.overhaul||0));
+function overhaul(uid){act(s=>{let t=owned(s,uid);if(!t||t.status==='running'||t.maintenanceUntil>now()||t.overhaul>=5||s.stationLevel<5||s.credits<overhaulPrice(t))return false;s.credits-=overhaulPrice(t);t.overhaul++;return true})}
+function chooseDispatch(s,t,at=now()){if(s.dispatchMode!=='smart'||t.status==='running')return;let best=null;for(let i of s.routes){let r=ROUTES[i];if(!routeCompatible(t,r,s))continue;let m=trainManifest(t,r,s);if(!m)continue;let bonus=0;for(let c of s.contracts){if(c.route!==i||c.claimed||c.expires<at||c.delivered>=c.qty)continue;let units=m.items.filter(q=>q.id===c.goods).reduce((n,q)=>n+q.qty,0);bonus+=Math.min(units,c.qty-c.delivered)*c.reward/c.qty}let score=(m.reward+bonus)/duration(t,r,s);if(!best||score>best.score)best={i,score}}if(best)t.route=best.i}
+function departAll(){act(s=>{let changed=false;for(let t of s.trains.slice().sort((a,b)=>a.priority-b.priority||a.uid-b.uid)){chooseDispatch(s,t);if(startTrip(s,t,now()))changed=true}return changed})}
 const demand=[
  ['general','grain'],['general','grain','livestock'],['timber','general'],['general','mail','passenger'],['general','passenger','cold','mail'],['cement','fuel','general'],['coal','fuel'],['timber','container','cold','general'],['passenger','mail','cold'],['coal','heavy','cement'],['fuel','cold','mail','general'],['passenger','mail'],['container','vehicle','fuel','grain'],['passenger','general','timber'],['container','passenger','general','mail'],['vehicle','chemical','mail','passenger'],['container','heavy','fuel','cement'],['container','chemical','vehicle'],['heavy','container','fuel','general'],['passenger','mail'],['passenger','cold','fuel'],['container','heavy','chemical','general'],['container','vehicle','cold','passenger'],['grain','chemical','heavy','container'],['passenger','mail','container','general']];
 const unitRate=(d,n)=>n*d.rate*.085*Math.pow(1.32,Math.floor(n/10));
 const supplyCap=(s,k)=>Math.round(75*(1+Math.pow(s.warehouse,1.42))*(1+.12*(s.stationLevel-1))*(1+(talents(s).storage||0)*.12));
-function multiplier(s){return (1+(s.stationLevel-1)*.035)*(1+(s.workers.loader||0)*.045)*(1+(talents(s).supply||0)*.055)}
+function multiplier(s){return (1+(s.stationLevel-1)*.035)*(1+effective(s,'loader')*.045+effective(s,'porter')*.025)*(1+(talents(s).supply||0)*.055)}
 function supplyRate(s,k){const d=industries.find(d=>d.id===GOODS[k][1]),n=idle(s).buildings[d.id]||0;let base=k==='general'?.24:['grain','timber','livestock'].includes(k)?.12:k==='passenger'&&s.stationLevel>=6?.20:k==='mail'&&s.stationLevel>=5?.16:0;return (base+unitRate(d,n)/Math.max(1,Object.values(GOODS).filter(g=>g[1]===d.id).length))*multiplier(s)}
 function industryRate(s,d){return Object.keys(GOODS).filter(k=>GOODS[k][1]===d.id).reduce((a,k)=>a+supplyRate(s,k),0)}
 function rawCps(s){return s.trains.filter(t=>t.status==='running').reduce((n,t)=>n+(t.manifest?.reward||0)/Math.max(12,(t.eta-t.departure)/1000),0)}
@@ -212,7 +233,7 @@ let selectedCargo='general';
 function generate(s,seconds){if(seconds<=0)return;for(let k of Object.keys(GOODS))s.cargo[k]=Math.min(supplyCap(s,k),Math.max(0,Number(s.cargo[k])||0)+supplyRate(s,k)*seconds)}
 function routeGoods(r){return demand[ROUTES.indexOf(r)]||demand[0]}
 function wagonCapacity(w){const spec=WAGONS.find(x=>x.id===w.id);return Math.round(7+spec.weight*.19+(w.level-1)*.38+(w.service||0)*1.5)}
-function operatorSlots(s){return Math.min(maxActive(s),2*(s.workers.dispatcher||0)+(talents(s).dispatcher||0))}
+function operatorSlots(s){return Math.min(maxActive(s),Math.floor(2*effective(s,'dispatcher'))+(talents(s).dispatcher||0))}
 function autoRunning(s){return s.trains.filter(t=>t.status==='running'&&t.auto).length}
 function epochUnlock(s,id){if(id<=20)return true;let f=family({model:id});if(f==='diesel')return s.totalTrips>=12||s.trains.some(t=>family(t)==='diesel');if(f==='electric')return s.electric>=1&&(s.familyTrips.diesel>=18||s.trains.some(t=>family(t)==='electric'));return s.electric>=5&&s.tracks>=10&&(s.familyTrips.electric>=20||s.trains.some(t=>family(t)==='speed'))}
 function epochText(id){return family({model:id})==='diesel'?'12 завершённых рейсов':family({model:id})==='electric'?'18 рейсов тепловозов и электрификация 1':'20 рейсов электровозов, рельсы 10, электрификация 5'}
@@ -229,17 +250,17 @@ function trainManifest(t,r,s,consume=false){
  }
  if(!items.length)return null;
  const comfort=pass?1+Math.min(.5,restaurant*.06)*(Math.min(1,pass/25)):1;
- const labor=1+(s.workers.logist||0)*.012+(s.workers.chief||0)*.018+(pass?(s.workers.cashier||0)*.025:0);
- const routeBase=r[2]/10;const gross=routeBase*base*comfort*labor*(1+(t.model-1)*.012)*(1+(stat(t,'engine')-1)*.015)*(1+(stat(t,'automation')-1)*.025+(s.workers.guard||0)*.006)*(1+driverFactor(s,t,'profit'))*(1+(stopLevel(s,ROUTES.indexOf(r))-1)*.055)*prestigeBonus(s);
+ const labor=1+effective(s,'logist')*.012+effective(s,'chief')*.018+(pass?effective(s,'cashier')*.025+effective(s,'conductor')*.02:0);
+ const routeBase=r[2]/10;const gross=routeBase*base*comfort*labor*(1+(t.model-1)*.012)*(1+(stat(t,'engine')-1)*.015)*(1+(stat(t,'automation')-1)*.025+effective(s,'guard')*.006)*(1+driverFactor(s,t,'profit'))*(1+(stopLevel(s,ROUTES.indexOf(r))-1)*.055)*prestigeBonus(s);
  const weight=consistWeight(t)/Math.max(1,maxWeight(t)),electric=['electric','speed'].includes(family(t))?(s.electric||0)*.017:0;
- const risk=1+(ROUTES.indexOf(r)||0)*.006+([12,13,20].includes(ROUTES.indexOf(r))?.12:0);const fuel=gross*(.12+weight*.12)*risk*Math.max(.35,1-(stat(t,'fuel')-1)*.014-electric)/(1+(s.workers.assistant||0)*.035+(s.workers.engineer||0)*.025);
- const wages=gross*.08;const wear=Math.max(.15,(.75+weight*.65)*(1+(ROUTES.indexOf(r)||0)*.018)-(stat(t,'brakes')-1)*.018-(stat(t,'reliability')-1)*.012-(s.workers.mechanic||0)*.025-driverFactor(s,t,'care')*.45-Math.min(.25,service*.05)-(talents(s).repair||0)*.015);
+ const risk=1+(ROUTES.indexOf(r)||0)*.006+([12,13,20].includes(ROUTES.indexOf(r))?.12:0);const fuel=gross*(.12+weight*.12)*risk*Math.max(.35,1-(stat(t,'fuel')-1)*.014-electric)/(1+effective(s,'assistant')*.035+effective(s,'engineer')*.025);
+ const wages=gross*.08;const wear=Math.max(.15,(.75+weight*.65)*(1+(ROUTES.indexOf(r)||0)*.018)-(stat(t,'brakes')-1)*.018-(stat(t,'reliability')-1)*.012-effective(s,'mechanic')*.025-driverFactor(s,t,'care')*.45-Math.min(.25,service*.05)-(talents(s).repair||0)*.015-(t.overhaul||0)*.075);
  if(consume)for(let k of Object.keys(stock))s.cargo[k]=Math.max(0,stock[k]||0);
  return {items,reward:Math.max(1,Math.min(MAX_CREDITS,Math.floor(gross-fuel-wages))),gross, fuel:Math.ceil(fuel),wages:Math.ceil(wages),wear,pass,service,restaurant};
 }
-function readyTrain(s,t,automatic=false){let r=ROUTES[t.route];return t.status!=='running'&&!(t.pending>0)&&!!r&&routeCompatible(t,r,s)&&trained(s,t)&&t.wagons.length>0&&t.wear<95&&running(s)<maxActive(s)&&(!automatic||autoRunning(s)<operatorSlots(s))&&canStore(s)&&!!trainManifest(t,r,s)}
+function readyTrain(s,t,automatic=false){let r=ROUTES[t.route];return t.status!=='running'&&!(t.maintenanceUntil>0)&&!(t.pending>0)&&!!r&&routeCompatible(t,r,s)&&trained(s,t)&&t.wagons.length>0&&t.wear<95&&running(s)<maxActive(s)&&(!automatic||autoRunning(s)<operatorSlots(s))&&canStore(s)&&!!trainManifest(t,r,s)}
 function startTrip(s,t,ts,automatic=false){if(!readyTrain(s,t,automatic))return false;let r=ROUTES[t.route],m=trainManifest(t,r,s,true);t.manifest=m;t.status='running';t.departure=ts;t.eta=ts+duration(t,r,s);return true}
-function manualCargo(s){return Math.max(1,Math.floor(4+(s.stationLevel-1)*.35+(idle(s).buildings.yard||0)*.08+(s.workers.loader||0)*.25))}
+function manualCargo(s){return Math.max(1,Math.floor(4+(s.stationLevel-1)*.35+(idle(s).buildings.yard||0)*.08+effective(s,'loader')*.25))}
 function buyQuote(s,d,count=buyAmount){let n=idle(s).buildings[d.id],cost=0,k=0;while(n+k<INDUSTRY_CAP&&k<(count==='max'?INDUSTRY_CAP:count)){let price=unitCost(s,d,n+k);if(count==='max'&&cost+price>s.credits)break;cost+=price;k++}return {cost,count:k}}
 function clickValue(s){return manualCargo(s)}
 function loadFreight(){sync();const s=state(),a=idle(s),d=GOODS[selectedCargo];if(!d)return;let ts=now();if(ts-(a.lastManual||0)<350)return;a.lastManual=ts;if(supplyRate(s,selectedCargo)<=0)return;const qty=Math.min(supplyCap(s,selectedCargo)-(s.cargo[selectedCargo]||0),manualCargo(s));if(qty>0){s.cargo[selectedCargo]=(s.cargo[selectedCargo]||0)+qty;a.loaded+=qty}if(ts-lastPersist>=1000){lastPersist=ts;persist()}updateLive()}
@@ -257,18 +278,18 @@ function net(t,route,s){return t.status==='running'?(t.manifest?.reward||0):trai
 function sync(){
  const s=state(),ts=now(),cap=offlineCap(s)*(1+Math.min(.5,(talents(s).storage||0)*.025)),a=idle(s);
  let cursor=Math.max(Math.min(ts,Number(a.last)||ts),ts-cap),loops=0;
- function progressTo(next){let seconds=Math.max(0,(next-cursor)/1000);generate(s,seconds);settleManager(s,seconds);cursor=next}
+ function progressTo(next){let seconds=Math.max(0,(next-cursor)/1000);generate(s,seconds);settleManager(s,seconds);finishService(s,next);cursor=next}
  const order=()=>s.trains.slice().sort((x,y)=>(x.priority||2)-(y.priority||2)||x.uid-y.uid);
- function autoStart(at){for(const t of order()){if(t.pending>0){let got=deposit(s,t.pending);t.pending-=got;s.totalRevenue=bounded(s.totalRevenue+got);a.profit=bounded(a.profit+got)}if(t.status==='running'||!t.auto||!s.workers.dispatcher)continue;if(autoRunning(s)>=operatorSlots(s)||running(s)>=maxActive(s))break;if(!trained(s,t)||!routeCompatible(t,ROUTES[t.route],s))continue;if(t.wear>=95&&s.workers.mechanic){let c=repairCost(t,s);if(s.credits>=c){s.credits-=c;t.wear=0}}startTrip(s,t,at,true)}}
+ function autoStart(at){finishService(s,at);for(const t of order()){if(t.pending>0){let got=deposit(s,t.pending);t.pending-=got;s.totalRevenue=bounded(s.totalRevenue+got);a.profit=bounded(a.profit+got)}if(t.status==='running'||!t.auto||!s.workers.dispatcher)continue;if(autoRunning(s)>=operatorSlots(s)||running(s)>=maxActive(s))break;if(t.maintenanceUntil>at||!trained(s,t))continue;chooseDispatch(s,t,at);if(!routeCompatible(t,ROUTES[t.route],s))continue;if(t.wear>=80&&s.workers.mechanic){if(beginService(s,t,at))continue}startTrip(s,t,at,true)}}
  while(loops++<24000){
   let due=s.trains.filter(t=>t.status==='running'&&Number.isFinite(t.eta)&&t.eta<=ts).sort((a,b)=>a.eta-b.eta)[0];
   if(!due){if(cursor<ts){autoStart(cursor);due=s.trains.filter(t=>t.status==='running'&&Number.isFinite(t.eta)&&t.eta<=ts).sort((a,b)=>a.eta-b.eta)[0]}if(!due){const waiting=s.trains.some(t=>t.auto&&t.status!=='running'&&trained(s,t)&&routeCompatible(t,ROUTES[t.route],s)&&t.wagons.length>0&&s.workers.dispatcher);if(waiting&&cursor+60000<ts){progressTo(cursor+60000);autoStart(cursor);continue}progressTo(ts);autoStart(ts);break}}
   progressTo(Math.max(cursor,due.eta));
   const m=due.manifest||{reward:1,items:[],wear:1},profit=deposit(s,m.reward||0);due.pending=Math.max(0,(m.reward||0)-profit);s.totalRevenue=bounded(s.totalRevenue+profit);a.profit=bounded(a.profit+profit);s.totalTrips++;due.completed=(due.completed||0)+1;let driver=trainDriver(s,due);if(driver)driver.trips=(driver.trips||0)+1;let f=family(due);s.familyTrips[f]=(s.familyTrips[f]||0)+1;
-  for(let item of m.items||[])s.deliveries[item.id]=(s.deliveries[item.id]||0)+item.qty;
+  creditContract(s,due,m,due.eta);for(let item of m.items||[])s.deliveries[item.id]=(s.deliveries[item.id]||0)+item.qty;
   due.wear=Math.min(100,(due.wear||0)+(m.wear||1));due.status='idle';due.eta=0;due.departure=0;due.manifest=null;autoStart(cursor);
  }
- if(cursor<ts)progressTo(ts);a.last=ts;s.lastTick=ts;
+ if(cursor<ts)progressTo(ts);finishService(s,ts);clearContracts(s,ts);a.last=ts;s.lastTick=ts;
 }
 const repairCost=(t,s)=>Math.max(1,Math.round((15+t.model*3)*t.wear/10/(1+s.repair*.1+(talents(s).repair||0)*.06)));
 function act(fn){sync();let changed=fn(state());if(changed!==false){persist();render()}else render()}
@@ -292,7 +313,7 @@ function buyWagon(uid,id){act(s=>{const t=owned(s,uid),w=WAGONS.find(w=>w.id===i
 function upgradeWagon(uid,index){act(s=>{const t=owned(s,uid),w=t?.wagons?.[index];if(!w||t.status==='running'||w.level>=20)return false;const price=Math.round((WAGONS.find(x=>x.id===w.id)?.cost||150)*Math.pow(1.23,w.level));if(s.credits<price)return false;s.credits-=price;w.level++;return true})}
 function removeWagon(uid,index){act(s=>{const t=owned(s,uid);if(!t||t.status==='running'||!t.wagons[index])return false;const w=t.wagons.splice(index,1)[0];s.credits+=Math.floor((WAGONS.find(x=>x.id===w.id)?.cost||100)*.3);return true})}
 function dispatch(uid){act(s=>{const t=owned(s,uid);return !!t&&startTrip(s,t,now())})}
-function repairTrain(uid){act(s=>{const t=owned(s,uid);if(!t||t.status==='running'||!t.wear)return false;let cost=repairCost(t,s);if(s.credits<cost)return false;s.credits-=cost;t.wear=0;return true})}
+function repairTrain(uid){act(s=>{const t=owned(s,uid);return !!t&&beginService(s,t,now())})}
 function setRoute(uid,id){act(s=>{const t=owned(s,uid);if(!s.routes.includes(id)||!t||t.status==='running'||!routeCompatible(t,ROUTES[id],s))return false;t.route=id;return true})}
 function buyRoute(id){act(s=>{const r=ROUTES[id];if(!r||s.routes.includes(id)||s.stationLevel<r[3])return false;const cost=Math.round(100*Math.pow(1.6,id));if(s.credits<cost)return false;s.credits-=cost;s.routes.push(id);return true})}
 function changeAuto(uid){act(s=>{const t=owned(s,uid);if(!t||!s.workers.dispatcher)return false;t.auto=!t.auto;return true})}
@@ -318,7 +339,7 @@ function prestigeChecks(s){
 }
 function doPrestige(){sync();const s=state();if(prestigeChecks(s).some(([,v,m])=>v<m))return false;
  const rank=s.prestige+1;if(!window.confirm('Начать престиж '+rank+'? Парк, кредиты и развитие Ж/Д сбросятся; музей, таланты и усадьба останутся.'))return false;
- const legacy=s.legacy;legacy.points+=3;legacy.records.push({rank,trips:s.totalTrips,revenue:s.totalRevenue,at:now()});if(legacy.records.length>100)legacy.records.shift();farm.railway=null;const fresh=state();fresh.legacy=legacy;fresh.prestige=rank;fresh.credits=bounded(150+Math.floor(Math.sqrt(rank)*250));fresh.lifetimeTrips=(s.lifetimeTrips||0)+s.totalTrips;fresh.bestRevenue=Math.max(s.bestRevenue||0,s.totalRevenue||0);selected=1;activeTab='overview';persist();render();return true
+ const legacy=s.legacy;legacy.points+=3;legacy.stationStyles??=[];if([1,3,5,10,20,50].includes(rank))legacy.stationStyles.push(rank);legacy.records.push({rank,trips:s.totalTrips,revenue:s.totalRevenue,at:now()});if(legacy.records.length>100)legacy.records.shift();farm.railway=null;const fresh=state();fresh.legacy=legacy;fresh.prestige=rank;fresh.credits=bounded(150+Math.floor(Math.sqrt(rank)*250));fresh.lifetimeTrips=(s.lifetimeTrips||0)+s.totalTrips;fresh.bestRevenue=Math.max(s.bestRevenue||0,s.totalRevenue||0);selected=1;activeTab='overview';persist();render();return true
 }
 function time(ms){if(ms<=0)return 'Готово';let secs=Math.ceil(ms/1000),days=Math.floor(secs/86400),hours=Math.floor((secs%86400)/3600),mins=Math.floor((secs%3600)/60);return (days?days+' д. ':'')+(hours?hours+' ч. ':'')+mins+' мин. '+String(secs%60).padStart(2,'0')+' сек.'}
 function stationDrawing(s){
@@ -502,10 +523,10 @@ function open(){
  screen=screenNode;screen.id='railwayScreen';screen.hidden=false;
  render();window.scrollTo(0,0);return true;
 }
-function close(){sync();persist();disposeRail3D();if(screen)screen.hidden=true;if(!window.tankFarm2Beta?.isOpen?.())showWorld();else window.tankFarm2Beta?.refresh?.();window.scrollTo(0,0)}
+function close(){sync();persist();disposeNetwork();disposeRail3D();if(screen)screen.hidden=true;if(!window.tankFarm2Beta?.isOpen?.())showWorld();else window.tankFarm2Beta?.refresh?.();window.scrollTo(0,0)}
 function render(){
  if(!screen||screen.hidden)return;
- disposeRail3D();
+ disposeNetwork();disposeRail3D();
  const s=state();screen.replaceChildren();
  const header=h('header',screen,undefined,'railHeader');
  const heading=h('div',header);h('h2',heading,'🚂 Железнодорожная империя');h('small',heading,'Отдельная idle-экономика · тестовая версия');
@@ -513,9 +534,13 @@ function render(){
  const stats=h('div',screen,undefined,'railStats');
  [['💳 Баланс',money(s.credits),'balance'],['📦 На складе',money(s.stored)+' / '+money(totalCapacity(s)),'stored'],['⚙ Доход активных рейсов',rateText(cps(s))+' ЖК/с (в пути)','rate'],['🏠 Станция','ур. '+s.stationLevel+'/30'],['Престиж',fmt(s.prestige)+' · ×'+prestigeBonus(s).toFixed(2)],['🚆 Поезда',s.trains.length+' / '+maxTrains(s)],['⏱️ Рейсы',running(s)+' / '+maxActive(s),'trips']].forEach(([a,v,key])=>{let c=h('div',stats,undefined,'railStat');h('small',c,a);let label=h('strong',c,v);if(key)label.dataset.railLive=key});
  const nav=h('nav',screen,undefined,'railTabs');
- [['overview','Станция'],['fleet','Поезда'],['routes','Маршруты'],['drivers','Машинисты'],['workers','Персонал'],['upgrades','Строительство'],['prestige','Престиж'],['exchange','Обмен']].forEach(([id,label])=>{let a=b(nav,label,()=>{activeTab=id;render()});if(activeTab===id)a.classList.add('active')});
+ [['overview','Станция'],['dispatch','Диспетчерская'],['contracts','Контракты'],['network','Карта ЖД'],['depot','Депо'],['fleet','Поезда'],['routes','Маршруты'],['drivers','Машинисты'],['workers','Персонал'],['upgrades','Строительство'],['prestige','Престиж'],['exchange','Обмен']].forEach(([id,label])=>{let a=b(nav,label,()=>{activeTab=id;render()});if(activeTab===id)a.classList.add('active')});
  const body=h('main',screen,undefined,'railBody');
  if(activeTab==='overview')overview(body,s);
+ if(activeTab==='dispatch')dispatchPage(body,s);
+ if(activeTab==='contracts')contractsPage(body,s);
+ if(activeTab==='network')networkPage(body,s);
+ if(activeTab==='depot')depotPage(body,s);
  if(activeTab==='fleet')fleet(body,s);
  if(activeTab==='routes')routesPage(body,s);
  if(activeTab==='workers')workersPage(body,s);
@@ -556,7 +581,7 @@ function fleet(root,s){
  function inspect(subject,mode,title){picker.querySelector('.railService')?.remove();disposeRail3D();preview.dataset.railOwnView='0';preview.textContent=title;showRail3D(host,subject,s,mode);picker.scrollIntoView({block:'start',behavior:'smooth'})}
  const nav=h('div',picker,undefined,'railActions');b(nav,'Показать свой состав',()=>render());
  if(family(t)==='speed'){h('small',picker,'Моторвагонный состав с головной и хвостовой секциями. Дополнительные вагоны — пассажирские или служебные.')}
- const liveries=[['','Заводская',0],['bronze','Бронзовое наследие',1],['silver','Серебряная магистраль',3],['gold','Золотой экспресс',5],['aurora','Полярное сияние',10]];
+ const liveries=[['','Заводская',0],['bronze','Бронзовое наследие',1],['silver','Серебряная магистраль',3],['gold','Золотой экспресс',5],['aurora','Полярное сияние',10],['royal','Императорская магистраль',20],['cosmic','Звёздный рейс',50]];
  const paintRow=h('div',picker,undefined,'railActions'),paintSelect=h('select',paintRow,undefined,'railSelect');for(let [id,label,rank] of liveries){let o=h('option',paintSelect,label+(rank?' · престиж '+rank:''));o.value=id;o.disabled=s.prestige<rank;o.selected=(t.livery||'')===id}paintSelect.disabled=t.status==='running';paintSelect.onchange=()=>act(s=>{let q=owned(s,t.uid),l=liveries.find(l=>l[0]===paintSelect.value);if(!q||!l||s.prestige<l[2]||q.status==='running')return false;q.livery=l[0];return true});h('small',paintRow,'Окраски наследия сохраняются по рангу престижа.');
  p(picker,'Модель: '+model(t)+' · Вагонов '+equippedCount(t)+'/'+maxWagons(t)+' · Тяга '+Math.round(maxWeight(t))+' · Вес состава '+consistWeight(t));
  const accepted=routeGoods(ROUTES[t.route]);p(picker,'Спрос маршрута: '+accepted.map(k=>GOODS[k][0]).join(' · '));const quote=t.status==='running'?t.manifest:trainManifest(t,ROUTES[t.route],s);p(picker,quote?.items?.length?'Партия: '+quote.items.map(i=>GOODS[i.id][0]+' '+i.qty).join(' · ')+' · топливо '+money(quote.fuel||0)+' · экипаж '+money(quote.wages||0):'Нет подходящего груза / пассажиров. Подготовь запасы и поставь нужные вагоны.');if(t.pending>0)p(picker,'Оплата ожидает свободного места на складе: '+money(t.pending));p(picker,'Состояние: '+Math.round(100-(t.wear||0))+'% · Рейсов: '+(t.completed||0)+' · Доход за рейс '+money(net(t,ROUTES[t.route],s))+' · '+time(duration(t,ROUTES[t.route],s)));
@@ -566,7 +591,7 @@ function fleet(root,s){
  s.drivers.forEach(d=>{let spec=driverSpec(d),other=s.trains.find(x=>x.driver===d.uid&&x.uid!==t.uid),o=h('option',driverPick,spec.person+' · '+spec.name+' · ур. '+driverLevel(d)+(other?' ('+model(other)+')':''));o.value=String(d.uid);o.selected=t.driver===d.uid;o.disabled=other?.status==='running'||!trained(s,t,d)});driverPick.disabled=t.status==='running';driverPick.addEventListener('change',()=>assignDriver(t.uid,Number(driverPick.value)));
  b(control,'Машинисты',()=>{activeTab='drivers';render()});
  const dispatchButton=b(control,t.status==='running'?'В пути: '+time(t.eta-now()):'Отправить в рейс',()=>dispatch(t.uid),!readyTrain(s,t));dispatchButton.dataset.railDispatch=String(t.uid);if(t.status==='running'){dispatchButton.classList.add('railTicker');dispatchButton.dataset.train=t.uid;dispatchButton.dataset.kind='dispatch'}
- const prio=h('select',control,undefined,'railSelect');for(let n=1;n<=3;n++){let o=h('option',prio,'Приоритет '+n);o.value=n;o.selected=t.priority===n}prio.onchange=()=>act(s=>{owned(s,t.uid).priority=Number(prio.value);return true});b(control,'Автоотправка: '+(t.auto?'ВКЛ':'ВЫКЛ'),()=>changeAuto(t.uid),!s.workers.dispatcher);if(t.wear>0)affordable(control,'Ремонт · '+money(repairCost(t,s)),()=>repairTrain(t.uid),repairCost(t,s),t.status==='running');
+ const prio=h('select',control,undefined,'railSelect');for(let n=1;n<=3;n++){let o=h('option',prio,'Приоритет '+n);o.value=n;o.selected=t.priority===n}prio.onchange=()=>act(s=>{owned(s,t.uid).priority=Number(prio.value);return true});b(control,'Автоотправка: '+(t.auto?'ВКЛ':'ВЫКЛ'),()=>changeAuto(t.uid),!s.workers.dispatcher);if(t.maintenanceUntil>now())p(picker,'В ремонте ещё '+time(t.maintenanceUntil-now()));else if(t.wear>0)affordable(control,'Ремонт · '+money(repairCost(t,s)),()=>repairTrain(t.uid),repairCost(t,s),t.status==='running'||busyBays(s)>=repairSlots(s));
  const fleetCtrl=h('div',picker,undefined,'railActions');b(fleetCtrl,'Автоотправка всех',()=>act(s=>{if(!s.workers.dispatcher)return false;s.trains.forEach(x=>x.auto=true);return true}),!s.workers.dispatcher);b(fleetCtrl,'Остановить автоотправку',()=>act(s=>{s.trains.forEach(x=>x.auto=false);return true}));p(picker,'Диспетчеры: '+autoRunning(s)+' / '+operatorSlots(s)+' автоматических составов одновременно');
  const parts=section(root,'Модернизация локомотива');const bar=h('div',parts,undefined,'railActions');b(bar,'Улучшить все доступные узлы',()=>upgradeAllTrain(t.uid),t.status==='running');
  const grid=h('div',parts,undefined,'railGrid');
@@ -608,13 +633,46 @@ function prestigePage(root,s){
  const checks=prestigeChecks(s),grid=h('div',panel,undefined,'railGrid');for(let [name,v,m]of checks){let c=h('article',grid,undefined,'railCard');h('b',c,(v>=m?'✓ ':'')+name);h('small',c,Math.min(v,m)+' / '+m);progress(c,v,m)}
  b(panel,'Начать престиж '+(s.prestige+1),doPrestige,checks.some(([,v,m])=>v<m)).classList.add('railPrestigeButton');
  const heritage=section(root,'Наследие империи · '+s.legacy.points+' оч.');const tg=h('div',heritage,undefined,'railGrid');for(let [id,name,effect] of [['income','Контрактная репутация','+4,5% к базовой ставке'],['speed','Магистрали','+2,5% к скорости'],['storage','Тыловая логистика','+12% к вместимости грузов и офлайн до +50%'],['supply','Товарные связи','+5,5% к подготовке грузов'],['repair','Инженерный стандарт','Меньше износ и стоимость ремонта'],['dispatcher','Диспетчерский центр','+1 автоматический состав']]){let lv=talents(s)[id]||0,c=h('article',tg,undefined,'railCard');h('b',c,name+' · '+lv);h('small',c,effect);let cost=1+Math.floor(lv/5);b(c,'Изучить · '+cost+' оч.',()=>act(s=>{if(s.legacy.points<cost)return false;s.legacy.points-=cost;s.legacy.talents[id]=lv+1;return true}),s.legacy.points<cost)}
+ const appearance=section(root,'Оформление наследия');p(appearance,'Покраски локомотивов открываются на престижах 1, 3, 5, 10, 20 и 50. Станционные оформления не сбрасываются.');const themes=[['normal','Стандарт',0],['heritage','Медная история',1],['silver','Серебряный вокзал',3],['gold','Золотая магистраль',5],['aurora','Полярная станция',10],['royal','Имперский вокзал',20],['cosmic','Звёздная станция',50]];let theme=s.legacy.stationTheme||'normal';for(let [id,label,rank] of themes)b(appearance,label+(theme===id?' ✓':'')+(s.prestige<rank?' · престиж '+rank:''),()=>act(s=>{if(s.prestige<rank)return false;s.legacy.stationTheme=id;return true}),s.prestige<rank||theme===id);
  const museum=section(root,'Музей · '+s.legacy.museum.length+'/100 поездов · '+s.legacy.wagonMuseum.length+'/35 вагонов');const mg=h('div',museum,undefined,'railCatalog');for(let id of [...s.legacy.museum].sort((a,b)=>a-b)){let c=h('div',mg,undefined,'railCatalogItem');h('b',c,MODELS[id-1]);h('small',c,'В коллекции');b(c,'Осмотреть',()=>{disposeRail3D();showRail3D(museumHost,{...initialTrain(),model:id},s,'train');panel.scrollIntoView({block:'start',behavior:'smooth'})})}p(museum,'Вагоны: '+s.legacy.wagonMuseum.map(id=>WAGONS.find(w=>w.id===id)?.name||id).join(' · '));const record=section(root,'Журнал циклов');for(let v of s.legacy.records.slice(-10).reverse())p(record,'Престиж '+v.rank+' · '+fmt(v.trips)+' рейсов · '+money(v.revenue));
 }
+let networkView=null,networkRequest=0;
+function disposeNetwork(){networkRequest++;if(networkView){try{networkView.dispose()}catch{}networkView=null}}
+function dispatchPage(root,s){
+ const panel=section(root,'Диспетчерский центр');p(panel,'Подбирай маршруты, управляй приоритетами и расписанием всего парка. Умная диспетчеризация учитывает совместимость вагонов, груз на складе, время рейса и действующие контракты.');
+ const row=h('div',panel,undefined,'railActions');for(let [id,label] of [['fixed','Назначенные маршруты'],['smart','Умный выбор маршрута']])b(row,label,()=>act(s=>{s.dispatchMode=id;return true}),false).classList.toggle('active',s.dispatchMode===id);
+ b(row,'Отправить все готовые',departAll);b(row,'Включить автоматический парк',()=>act(s=>{if(!s.workers.dispatcher)return false;s.trains.forEach(t=>t.auto=true);return true}),!s.workers.dispatcher);b(row,'Остановить автоотправку',()=>act(s=>{s.trains.forEach(t=>t.auto=false);return true}));
+ p(panel,'Рабочие пути: '+running(s)+' / '+maxActive(s)+' · Диспетчеры: '+autoRunning(s)+' / '+operatorSlots(s)+' · Ремонтные места: '+busyBays(s)+' / '+repairSlots(s));
+ const grid=h('div',panel,undefined,'railGrid');for(let t of s.trains){let c=h('article',grid,undefined,'railCard');h('b',c,model(t)+' · №'+t.uid);let status=h('small',c);status.dataset.railOperation=String(t.uid);let meter=h('progress',c);meter.max=100;meter.dataset.railProgressTrain=String(t.uid);let dest=h('select',c,undefined,'railSelect');for(let i of s.routes.filter(i=>routeCompatible(t,ROUTES[i],s))){let o=h('option',dest,ROUTES[i][0]);o.value=String(i);o.selected=t.route===i}dest.disabled=t.status==='running';dest.onchange=()=>setRoute(t.uid,Number(dest.value));let prio=h('select',c,undefined,'railSelect');for(let i=1;i<=3;i++){let o=h('option',prio,'Приоритет '+i);o.value=String(i);o.selected=t.priority===i}prio.onchange=()=>act(s=>{owned(s,t.uid).priority=Number(prio.value);return true});
+ const a=h('div',c,undefined,'railActions');let send=b(a,'Отправить',()=>dispatch(t.uid),!readyTrain(s,t));send.dataset.railDispatch=String(t.uid);b(a,'Авто: '+(t.auto?'ВКЛ':'ВЫКЛ'),()=>changeAuto(t.uid),!s.workers.dispatcher);b(a,'К составу',()=>{selected=t.uid;activeTab='fleet';render()});}
+ refreshRailOperations(s);
+}
+function contractsPage(root,s){
+ const panel=section(root,'Доска заказов предприятий');p(panel,'Контракт засчитывает только фактически доставленный груз после принятия заказа на указанной станции. Обычная выручка за рейс и контрактная премия начисляются отдельно. Новые заказы каждый день.');
+ const cap=Math.min(6,1+Math.floor(s.stationLevel/6)),active=s.contracts.filter(c=>!c.claimed&&c.expires>now()&&c.delivered<c.qty);p(panel,'Активные заказы: '+active.length+' / '+cap);
+ const q=section(root,'Принятые контракты');if(!s.contracts.length)p(q,'Пока нет заказов. Выбери один ниже.');let grid=h('div',q,undefined,'railGrid');for(let c of s.contracts.slice().reverse()){let card=h('article',grid,undefined,'railCard');h('b',card,ROUTES[c.route][0]+' · '+GOODS[c.goods][0]);h('small',card,c.delivered+' / '+c.qty+' ед. · премия '+money(c.reward));progress(card,c.delivered,c.qty);h('small',card,c.claimed?'✓ Премия получена':contractReady(s,c)?'Готово к получению':'Срок: '+time(c.expires-now()));if(contractReady(s,c))b(card,'Получить премию',()=>claimContract(c.id),totalCapacity(s)-s.stored<c.reward);else if(!c.claimed)h('small',card,'Поставь нужный вагон на это направление.')}
+ let available=section(root,'Сегодняшние предложения'),catalog=h('div',available,undefined,'railGrid');for(let c of offers(s)){let card=h('article',catalog,undefined,'railCard');h('b',card,ROUTES[c.route][0]);h('strong',card,GOODS[c.goods][0]+' · '+c.qty+' ед.','railTier');h('small',card,'Премия '+money(c.reward)+' · '+time(c.expires-now()));let accepted=s.contracts.some(x=>x.id===c.id)||s.contractHistory.includes(c.id);b(card,accepted?'Уже принят':active.length>=cap?'Лимит заказов':'Принять заказ',()=>acceptContract(c.id),accepted||active.length>=cap)}
+}
+function depotPage(root,s){
+ const panel=section(root,'Локомотивное депо');p(panel,'В ремонте состав не может отправляться. Ремонт занимает время, а инженерная модернизация снижает износ во всех следующих рейсах. При автоматизации механики обслуживают составы при износе от 80%.');p(panel,'Ремонтные места: '+busyBays(s)+' / '+repairSlots(s)+' · Цех '+s.repair+'/20 · Депо '+s.depot+'/20');
+ let a=h('div',panel,undefined,'railActions');affordable(a,'Расширить ремонтный цех · '+money(stationPrice('repair',s.repair)),()=>upgradeStation('repair'),stationPrice('repair',s.repair),s.repair>=20);affordable(a,'Расширить депо · '+money(stationPrice('depot',s.depot)),()=>upgradeStation('depot'),stationPrice('depot',s.depot),s.depot>=20);
+ const vis=section(root,'Производственная площадка');railVisual(vis,s.trains.find(t=>t.maintenanceUntil>now())||s.trains[0],s,'station');
+ const grid=h('div',section(root,'Состояние локомотивов'),undefined,'railGrid');for(let t of s.trains){let c=h('article',grid,undefined,'railCard');h('b',c,model(t));h('small',c,'Техническое состояние '+Math.round(100-t.wear)+'% · Инженерный пакет '+t.overhaul+'/5');progress(c,100-t.wear,100);let status=h('small',c);status.dataset.railOperation=String(t.uid);let cost=repairCost(t,s);affordable(c,'Ремонт · '+money(cost)+' · '+time(serviceTime(t,s)),()=>repairTrain(t.uid),cost,t.status==='running'||t.maintenanceUntil>now()||t.wear<=0||busyBays(s)>=repairSlots(s));let price=overhaulPrice(t);affordable(c,t.overhaul>=5?'Инженерный стандарт достигнут':'Модернизировать · '+money(price),()=>overhaul(t.uid),price,s.stationLevel<5||t.overhaul>=5||t.status==='running'||t.maintenanceUntil>now());b(c,'Осмотреть состав',()=>{selected=t.uid;activeTab='fleet';render()})}refreshRailOperations(s);
+}
+function networkPage(root,s){
+ const panel=section(root,'Живая карта направлений');p(panel,'Открытые станции выделены светом. Движение поездов соответствует времени настоящих рейсов, а не декоративной случайной анимации. Списки учитывают весь парк.');let host=h('div',panel,undefined,'railVisual railNetworkHost');host.style.cssText='height:clamp(280px,52vh,600px);overflow:hidden;border-radius:12px;background:#486454';let req=++networkRequest;
+ import('/railway-network-3d.js?v=20261222-rail-v10').then(m=>{if(req!==networkRequest||!host.isConnected)return;networkView=m.mountNetwork(host,s,ROUTES)}).catch(e=>{h('p',host,'3D-карта недоступна на этом устройстве. Статус рейсов указан ниже.');console.warn(e)});
+ let row=h('div',panel,undefined,'railActions');b(row,'↶',()=>networkView?.rotate(-.3));b(row,'↷',()=>networkView?.rotate(.3));b(row,'−',()=>networkView?.zoom(.12));b(row,'+',()=>networkView?.zoom(-.12));b(row,'Диспетчерская',()=>{activeTab='dispatch';render()});let grid=h('div',section(root,'Все составы'),undefined,'railGrid');for(let t of s.trains){let c=h('article',grid,undefined,'railCard');h('b',c,model(t)+' · №'+t.uid);let d=h('small',c);d.dataset.railOperation=String(t.uid);let meter=h('progress',c);meter.max=100;meter.dataset.railProgressTrain=String(t.uid);b(c,'К составу',()=>{selected=t.uid;activeTab='fleet';render()})}refreshRailOperations(s)
+}
+function refreshRailOperations(s){if(!screen)return;let ts=now();for(let x of screen.querySelectorAll('[data-rail-operation]')){let t=owned(s,Number(x.dataset.railOperation));if(!t)continue;x.textContent=t.status==='running'?'В пути → '+ROUTES[t.route][0]+' · '+time(t.eta-ts):t.maintenanceUntil>ts?'Ремонт · '+time(t.maintenanceUntil-ts):t.pending?'Ожидает места для выручки':!trained(s,t)?'Нужен машинист':'На станции · '+ROUTES[t.route][0]}
+ for(let x of screen.querySelectorAll('[data-rail-progress-train]')){let t=owned(s,Number(x.dataset.railProgressTrain));x.value=t?.status==='running'?Math.max(0,Math.min(100,(ts-t.departure)/Math.max(1,t.eta-t.departure)*100)):0}
+}
+
 function workersPage(root,s){
  const panel=section(root,'Персонал станции');
  p(panel,'Рабочие улучшают экономику, скорость, автоматизацию и доступность рейсов. На стартовой станции один бесплатный машинист.');
  const grid=h('div',panel,undefined,'railGrid');
- WORKERS.filter(w=>w.id!=='driver').forEach(w=>{let count=s.workers[w.id]||0,cost=Math.round(w.cost*Math.pow(1.32,count)),card=h('div',grid,undefined,'railCard');h('b',card,w.name+' · '+count+'/20');h('small',card,w.description);affordable(card,count>=20?'Максимум':'Нанять · '+money(cost),()=>hire(w.id),cost,count>=20)});
+ WORKERS.filter(w=>w.id!=='driver').forEach(w=>{let count=s.workers[w.id]||0,cost=Math.round(w.cost*Math.pow(1.32,count)),card=h('div',grid,undefined,'railCard');h('b',card,w.name+' · '+count+'/20');h('small',card,w.description);affordable(card,count>=20?'Максимум':'Нанять · '+money(cost),()=>hire(w.id),cost,count>=20);let lv=s.workerTraining[w.id]||0;h('small',card,'Квалификация '+lv+'/10 · эффективность ×'+(1+lv*.1).toFixed(2));let price=staffTrainingCost(s,w.id);affordable(card,lv>=10?'Обучение завершено':'Обучить бригаду · '+money(price),()=>trainStaff(w.id),price,lv>=10||!count||s.stationLevel<3)});
 }
 function upgradesPage(root,s){
  const panel=section(root,'Развитие вокзала и инфраструктуры');
@@ -649,11 +707,11 @@ function refreshBalances(s){
 }
 function updateLive(){
  if(!screen||screen.hidden)return;
- const s=state(),old=s.trains.map(t=>t.status).join(':')+'|'+s.totalTrips;
+ const s=state(),old=s.trains.map(t=>t.status+':'+t.maintenanceUntil).join('|')+'|'+s.totalTrips;
  sync();
  if(now()-lastPersist>=15000){lastPersist=now();persist()}
- if(old!==s.trains.map(t=>t.status).join(':')+'|'+s.totalTrips){persist();if(activeTab==='fleet'&&screen.querySelector('.railPreviewLabel')?.dataset.railOwnView==='1'){render();return}}
- refreshBalances(s);
+ if(old!==s.trains.map(t=>t.status+':'+t.maintenanceUntil).join('|')+'|'+s.totalTrips){persist();if(['dispatch','contracts','depot'].includes(activeTab)||activeTab==='fleet'&&screen.querySelector('.railPreviewLabel')?.dataset.railOwnView==='1'){render();return}}
+ refreshBalances(s);networkView?.update(s);refreshRailOperations(s);
  screen.querySelectorAll('.railTicker').forEach(e=>{let t=owned(s,Number(e.dataset.train));if(!t)return;e.textContent=e.dataset.kind==='dispatch'?'🛤 В пути: '+time(t.eta-now()):'Локомотив №'+t.model+' · '+(t.status==='running'?'В пути, осталось '+time(t.eta-now()):'В депо')+' · износ '+Math.round(t.wear||0)+'%'})
 }
 css();createSign();
