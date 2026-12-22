@@ -1,6 +1,6 @@
 /* TankFarm — original editable, anatomically proportioned studio character. */
 import * as T from './three.module.js';
-import {ITEM_MAP,APPEARANCE} from './character-data.js?v=20261222-hero-v6';
+import {ITEM_MAP,APPEARANCE} from './character-data.js?v=20261222-hero-v7';
 const PI=Math.PI, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const col=(c,k)=>new T.Color(c).multiplyScalar(k);
 function mat(c,rough=.7,metal=0){return new T.MeshStandardMaterial({color:c,roughness:rough,metalness:metal})}
@@ -32,7 +32,7 @@ export function createCharacter(x){
  const hem=wearingDress?1.06:long?.87:['cami','knitTop','corset'].includes(k)?1.12:1.04;
  // Separate shoulder, bust, waist and hip contours; garments are ring meshes, not decals.
  surface(body,[[1.36,.063,.052],[1.405,.063,.057],[1.46,.057,.058],[1.50,.057,.05]],skin);
- const torsoRings=[[hem,hem<1.10?hipW:waistW,hem<1.10?hipZ:torsoZ,-.010],[Math.max(hem+.016,1.105),waistW,torsoZ],[1.23,female?.145:.158,chestZ],[1.31,shoulderW,chestZ-.006],[1.365,shoulderW*.92,.083],[1.405,.100,.067],[1.416,.060,.055]];
+ const torsoRings=[[hem,hem<1.10?hipW*.998:waistW,hem<1.10?hipZ:torsoZ,-.010],[Math.max(hem+.016,1.105),waistW,torsoZ],[1.23,female?.145:.158,chestZ],[1.31,shoulderW,chestZ-.006],[1.365,shoulderW*.90,.083],[1.405,.100,.067],[1.416,.060,.055]];
  if(sleeveless){
   surface(body,[[1.22,female?.15:.159,chestZ-.005],[1.31,shoulderW-.007,chestZ-.008],[1.365,shoulderW*.88,.081],[1.405,.098,.067],[1.416,.061,.055]],skin,48);
   const neckline=['offshoulder','corset','ballDress'].includes(k)?1.305:1.348;
@@ -40,7 +40,7 @@ export function createCharacter(x){
   if(straps||k==='tankTop'||k==='vest')for(let d of [-1,1])tube(body,[[d*.106,1.305,.098],[d*.106,1.39,.046],[d*.108,1.376,-.047],[d*.111,1.31,-.087]],k==='tankTop'||k==='vest'?.018:.007,shirt,14);
   if(k==='offshoulder')for(let d of [-1,1])ball(body,d*shoulderW,1.302,0,.050,.034,.052,shirt);
  }else{
-  surface(body,torsoRings.map(([y,rx,rz,z=0])=>[y,rx+wide,rz+wide,z]),shirt,56,(p,a,j)=>{if(j>0&&j<7)p[2]+=.002*Math.sin(a*9+j*2)});
+  surface(body,torsoRings.map(([y,rx,rz,z=0])=>[y,rx+wide,rz+wide,z]),shirt,56,(p,a,j)=>{if(j>0&&j<7){let f=.0035*Math.sin(a*7+j*.83)+.0017*Math.cos(a*13-j*1.35);p[2]+=f*Math.cos(a);p[0]+=f*Math.sin(a)}});
  }
  const collar=coat||(old&&[1,2,3,14].includes(top.style))||['blouse','denimShirt','shortShirt','shirtDress','silkShirt','tuxedo','cardigan'].includes(k);
  if(collar&&!sleeveless){
@@ -63,10 +63,10 @@ export function createCharacter(x){
  const armX=female?.225:.252,elbowX=female?.211:.235,armR=female?.052:.064;
  for(let d of [-1,1]){
   const shoulder=[d*(shoulderW-.006),1.337,0],elbow=[d*elbowX,1.105,.015],wrist=[d*armX,.91,.025];
-  ball(body,...shoulder,armR+.007,.076,armR+.005,sleeveless?skin:shirt);
-  rod(body,shoulder,elbow,armR,.040+wide,(short||sleeveless)?skin:shirt);
-  if(short&&!sleeveless){let end=k==='puffBlouse'?[d*(shoulderW+.029),1.235,.006]:[d*(shoulderW+.037),k==='sleevedDress'?1.17:1.23,.006];rod(body,shoulder,end,armR+.006,armR*.82,shirt);if(k==='puffBlouse')ball(body,d*(shoulderW+.023),1.285,.007,.063,.067,.059,shirt)}
-  if(short||sleeveless)rod(body,elbow,wrist,.039,.025,skin);else {rod(body,elbow,wrist,.043+wide,.030+wide,shirt);rod(body,[d*(armX-.003),.944,.024],wrist,.034,.032,shade);rod(body,wrist,[d*armX,.89,.025],.025,.024,skin)}
+  const armRings=[[.906,.024,.024,.025,d*armX],[.95,.028,.027,.023,d*(armX-.005)],[1.025,.038,.034,.019,d*(elbowX+.008)],[1.105,.038,.036,.015,d*elbowX],[1.166,.041,.039,.010,d*(elbowX-.014)],[1.235,armR*.82,armR*.77,.005,d*(shoulderW+.034)],[1.301,armR*.91,armR*.84,.002,d*(shoulderW+.015)],[1.349,armR*.81,armR*.77,0,d*(shoulderW-.007)],[1.382,armR*.49,armR*.48,0,d*(shoulderW-.012)],[1.393,.008,.008,0,d*(shoulderW-.027)]];
+  const sleeveRings=(rings,extra)=>rings.map(([y,rx,rz,z,x])=>[y,rx+extra,rz+extra,z,x]);
+  if(short||sleeveless){surface(body,armRings,skin,40);if(short&&!sleeveless){let sleeve=armRings.filter(r=>r[0]>=1.235);let puff=k==='puffBlouse'?.015:.004;surface(body,sleeveRings(sleeve,puff+wide),shirt,48,(p,a,j)=>{if(j===0)p[1]+=.004*Math.cos(a*2);if(j===1)p[2]+=.002*Math.sin(a*7)});let sr=sleeve[0];torus(body,sr[4],sr[0],sr[3],sr[1]+puff+.001,sr[2]+puff+.001,.002,shade).rotation.x=PI/2;}}
+  else {surface(body,sleeveRings(armRings.slice(1),.005+wide),shirt,48,(p,a,j)=>{p[2]+=.0015*Math.sin(a*8+j*.8)});surface(body,armRings.slice(0,2),skin,36);let r=armRings[1];torus(body,r[4],r[0],r[3],r[1]+.006+wide,r[2]+.006+wide,.0028,shade).rotation.x=PI/2}
   ball(body,d*armX,.866,.029,.026,.049,.019,skin);for(let i=0;i<4;i++){let x0=d*(armX-.016+i*.010),y=.835-i*.001,dx=d*i*.001;rod(body,[x0,y+.016,.034],[x0+dx,y-.016+(i===0?.009:0),.038],.0058,.0043,skin);ball(body,x0+dx,y-.016+(i===0?.009:0),.038,.0047,.007,.0048,skin);ball(body,x0+dx,y-.012+(i===0?.009:0),.042,.0027,.0049,.0011,skinLight)}
   rod(body,[d*(armX-.016),.881,.037],[d*(armX-.031),.851,.048],.008,.006,skin);
  }
@@ -85,14 +85,14 @@ export function createCharacter(x){
   // Fitted opaque undershorts at the pelvis, no exposed anatomy beneath garments.
   const lining=mat(col(wearingDress?dress.color:bottom.color,.55),.85);
   surface(body,[[.83,hipW*.87,hipZ*.88,-.009],[.89,hipW*.96,hipZ*.96,-.007],[.97,hipW*.98,hipZ],[1.04,waistW,torsoZ]],lining);
- }else surface(body,[[.83,hipW*.89,hipZ*.94,-.009],[.89,hipW,hipZ,-.007],[.97,hipW*.96,hipZ],[1.04,waistW,torsoZ]],pants);
+ }else surface(body,[[.855,hipW*.92,hipZ*.92,-.009],[.91,hipW,hipZ,-.007],[.97,hipW*.96,hipZ],[1.052,waistW+.002,torsoZ+.002]],pants,64,(p,a,j)=>{if(j===0)p[1]+=.024*Math.abs(Math.cos(a));});
  const shortHem={denimShort:.73,summerShort:.71,bermuda:.57,sportShort:.76,cargoShort:.64,highShort:.77,capri:.33};
  const pantHem=isSkirt?.81:shortHem[bk]??.105,legX=female?.086:.082,legScale=female?.93:1;
  const shoeK=shoes.kind,heels=['lowHeel','heel','stiletto','heelSandals','platform','heelBoot','pumps'].includes(shoeK),heelHeight=heels?({lowHeel:.04,heel:.08,stiletto:.105,heelSandals:.085,platform:.09,heelBoot:.079,pumps:.074}[shoeK]):0;
  for(let d of [-1,1]){
   const xx=d*legX;
-  const legRings=[[.105,.040,.045,0,xx],[.20,.048,.052,-.003,xx],[.34,.056,.060,-.009,xx],[.48,.052,.054,.011,xx],[.57,.062,.066,.005,xx],[.73,.074,.080,-.006,xx],[.87,.079,.081,-.005,xx]].map(([y,rx,rz,z,x])=>[y,rx*legScale,rz*legScale,z,x]);
-  function cut(y,end=.87){const take=(v)=>{for(let i=1;i<legRings.length;i++){let lo=legRings[i-1],hi=legRings[i];if(v<=hi[0]){let t=clamp((v-lo[0])/(hi[0]-lo[0]),0,1);return lo.map((n,j)=>j===0?v:n+(hi[j]-n)*t)}}return [...legRings.at(-1)]};return [take(y),...legRings.filter(r=>r[0]>y&&r[0]<end),take(end)]}
+  const legRings=[[.105,.040,.045,0,xx],[.20,.048,.052,-.003,xx],[.34,.056,.060,-.009,xx],[.48,.052,.054,.011,xx],[.57,.062,.066,.005,xx],[.73,.074,.080,-.006,xx],[.87,.074,.081,-.005,xx],[.915,.067,.076,-.004,xx]].map(([y,rx,rz,z,x])=>[y,rx*legScale,rz*legScale,z,x]);
+  function cut(y,end=.915){const take=(v)=>{for(let i=1;i<legRings.length;i++){let lo=legRings[i-1],hi=legRings[i];if(v<=hi[0]){let t=clamp((v-lo[0])/(hi[0]-lo[0]),0,1);return lo.map((n,j)=>j===0?v:n+(hi[j]-n)*t)}}return [...legRings.at(-1)]};return [take(y),...legRings.filter(r=>r[0]>y&&r[0]<end),take(end)]}
   if(pantHem>.106)surface(body,legRings,skin,36);
   // Socks, stockings and tights are layers on the actual lower leg; trousers cover them.
   let hk=hosiery.kind,hEnd={ankleSock:.145,crewSock:.235,sportSock:.26,kneeSock:.47,stocking:.73,sheerTights:.87,opaqueTights:.87,stripeSock:.46,laceStocking:.74}[hk];
