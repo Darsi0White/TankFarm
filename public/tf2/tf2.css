@@ -359,3 +359,5 @@ html[data-tf2-entry] body>main,html[data-tf2-entry] body>#estateHUD,body.tf2Prim
 @media(max-width:600px){#tf2Rail:not([hidden]){right:8px;top:60px;font-size:12px}}
 
 #tf2District[hidden],#tf2Rail[hidden]{display:none!important}
+
+#tf2Space[hidden]{display:none!important}#tf2Space:not([hidden]){position:absolute;right:12px;top:118px;z-index:6;background:linear-gradient(145deg,#2c5e74,#284251);color:#e8f4f3;border:1px solid #91bfcf;font-weight:800;min-height:44px;max-width:42%;cursor:pointer;box-shadow:0 6px 20px #0005}@media(max-width:600px){#tf2Space:not([hidden]){right:8px;top:112px;font-size:12px}}

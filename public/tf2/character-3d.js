@@ -1,6 +1,6 @@
 /* TankFarm — original editable, anatomically proportioned studio character. */
 import * as T from './three.module.js';
-import {ITEM_MAP,APPEARANCE} from './character-data.js?v=20261222-hero-v4';
+import {ITEM_MAP,APPEARANCE} from './character-data.js?v=20261222-hero-v5';
 const PI=Math.PI, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const col=(c,k)=>new T.Color(c).multiplyScalar(k);
 function mat(c,rough=.7,metal=0){return new T.MeshStandardMaterial({color:c,roughness:rough,metalness:metal})}
@@ -12,13 +12,13 @@ function surface(g,rings,m,detail=48,warp=null){const pos=[],idx=[],uv=[];for(le
 function seam(g,points,m,width=.0016){tube(g,points,width,m,Math.max(4,points.length*3))}
 function torus(g,x,y,z,rx,ry,r,m){let a=mesh(g,new T.TorusGeometry(1,r/Math.max(rx,ry),10,48),m,x,y,z);a.scale.set(rx,ry,Math.max(rx,ry));return a}
 function texture(seed){const c=document.createElement('canvas');c.width=c.height=128;let q=c.getContext('2d'),d=q.createImageData(128,128);for(let i=0;i<128*128;i++){let v=210+Math.floor((Math.sin(i*12.9898+seed)*43758.5453%1+1)*16);d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=v;d.data[i*4+3]=255}q.putImageData(d,0,0);let t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(3,3);t.colorSpace=T.SRGBColorSpace;return t}
-function cloth(c,seed){let a=mat(c,.88);a.map=texture(seed);return a}
+function cloth(c,seed){let a=new T.MeshPhysicalMaterial({color:c,roughness:.79,sheen:0.22,sheenColor:new T.Color(c).multiplyScalar(.65),sheenRoughness:.85});a.map=texture(seed);a.bumpMap=a.map;a.bumpScale=.0014;return a}
 function dispose(obj){const gs=new Set(),ms=new Set(),ts=new Set();obj.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)for(let m of Array.isArray(o.material)?o.material:[o.material]){ms.add(m);if(m.map)ts.add(m.map)}});gs.forEach(g=>g.dispose());ts.forEach(t=>t.dispose());ms.forEach(m=>m.dispose())}
 function clothes(x,k){return ITEM_MAP.get(x.equipped?.[k])||ITEM_MAP.get(k+'-0-0')}
 export function createCharacter(x){
  const ap={...APPEARANCE,...x.appearance},hero=new T.Group(),body=new T.Group();hero.add(body);
  const female=x.gender==='female',scaleH=(female?.965:1)*(.90+ap.height*.20),frame=.87+ap.body*.25;body.scale.set(frame,scaleH,1);
- const skin=mat(ap.skin,.69),skinShadow=mat(col(ap.skin,.75),.75),skinLight=mat(col(ap.skin,1.08),.72),lip=mat(col(ap.skin,female?.63:.68),.52),hair=mat(ap.hairColor,.77),hairHi=mat(col(ap.hairColor,1.25),.67),white=mat('#e7e2da',.32),iris=mat(ap.eye,.3),pupil=mat('#161b1b',.25),steel=mat('#b4b8b2',.25,.78),gold=mat('#c5a15e',.27,.72),black=mat('#20272a',.75);
+ const skin=new T.MeshPhysicalMaterial({color:ap.skin,roughness:.59,clearcoat:.06,clearcoatRoughness:.8}),skinShadow=mat(col(ap.skin,.75),.75),skinLight=mat(col(ap.skin,1.08),.72),lip=mat(col(ap.skin,female?.63:.68),.52),hair=mat(ap.hairColor,.77),hairHi=mat(col(ap.hairColor,1.25),.67),white=mat('#e7e2da',.32),iris=mat(ap.eye,.3),pupil=mat('#161b1b',.25),steel=mat('#b4b8b2',.25,.78),gold=mat('#c5a15e',.27,.72),black=mat('#20272a',.75);
  const top=clothes(x,'top'),bottom=clothes(x,'bottom'),shoes=clothes(x,'shoes'),ht=clothes(x,'hair'),glass=clothes(x,'glasses'),hat=clothes(x,'hat'),beard=clothes(x,'beard'),neck=clothes(x,'neck'),watch=clothes(x,'watch'),bag=clothes(x,'bag'),ear=clothes(x,'ear'),dress=clothes(x,'dress'),hosiery=clothes(x,'hosiery'),clip=clothes(x,'hairClip'),ring=clothes(x,'ring'),bracelet=clothes(x,'bracelet'),belt=clothes(x,'belt');
  const wearingDress=female&&dress.style>0,upper=wearingDress?dress:top,k=upper.kind,old=upper.kind==='legacy',shirt=cloth(upper.color,upper.style+upper.variant),pants=cloth(bottom.color,bottom.style+20),shoe=mat(shoes.color,.47),shade=mat(col(upper.color,.66),.75),stitch=mat(col(upper.color,1.24),.83),denimSeam=mat(col(bottom.color,1.18),.8);
  const shoulderW=female?.152:.185,hipW=female?.176:.155,waistW=female?.116:.147,hipZ=female?.112:.098,chestZ=female?.118:.098,torsoZ=female?.092:.091;
@@ -256,9 +256,9 @@ export function createCharacter(x){
 }
 export function mountCharacter(host,initial){
  const renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(1.7,devicePixelRatio||1));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.35;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
- host.replaceChildren(renderer.domElement);const canvas=renderer.domElement;canvas.style.cssText='width:100%;height:100%;display:block;touch-action:none;cursor:grab';const scene=new T.Scene();scene.background=new T.Color('#1e3037');scene.fog=new T.Fog('#1e3037',4,8);let camera=new T.PerspectiveCamera(33,1,.05,30);
+ host.replaceChildren(renderer.domElement);const canvas=renderer.domElement;canvas.style.cssText='width:100%;height:100%;display:block;touch-action:none;cursor:grab';const scene=new T.Scene();scene.background=new T.Color('#20343c');scene.fog=new T.Fog('#20343c',5,9);let camera=new T.PerspectiveCamera(33,1,.05,30);
  scene.add(new T.HemisphereLight('#f8ebdb','#365360',2.45));const key=new T.DirectionalLight('#fff0dd',3.3);key.position.set(2.7,4.3,4);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-1.5;key.shadow.camera.right=1.5;key.shadow.camera.top=2.2;key.shadow.camera.bottom=-1.7;key.shadow.normalBias=.015;scene.add(key);let fill=new T.DirectionalLight('#b4d8ff',1.8);fill.position.set(-2,2,3);scene.add(fill);let rim=new T.DirectionalLight('#d3b78b',2.8);rim.position.set(1,2,-3);scene.add(rim);
- const floor=mesh(scene,new T.CylinderGeometry(.63,.67,.09,96),mat('#354d51',.4,.15),0,-.055,0);mesh(scene,new T.CylinderGeometry(.67,.67,.015,96),mat('#9a8159',.48,.52),0,-.105,0);const ground=mesh(scene,new T.PlaneGeometry(200,200),mat('#263b43',.92),0,-.125,0);ground.rotation.x=-PI/2;
+ const floor=mesh(scene,new T.CylinderGeometry(.63,.67,.09,96),mat('#354d51',.4,.15),0,-.055,0);mesh(scene,new T.CylinderGeometry(.67,.67,.015,96),mat('#b69a66',.38,.66),0,-.105,0);let podiumBand=mesh(scene,new T.TorusGeometry(.635,.008,10,96),mat('#d1bd8f',.36,.62),0,-.02,0);podiumBand.rotation.x=PI/2;const ground=mesh(scene,new T.PlaneGeometry(200,200),mat('#263b43',.92),0,-.125,0);ground.rotation.x=-PI/2;
  let hero=createCharacter(initial);scene.add(hero);let dead=false,raf=0,yaw=.20,pitch=.03,zoom=1,portrait=false,drag=null,dirty=true,last=0;
  const resize=()=>{const w=Math.max(2,host.clientWidth),h=Math.max(2,host.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();dirty=true;request()};const ro=new ResizeObserver(resize);ro.observe(host);
  function frame(t){raf=0;if(dead||!host.isConnected){if(!dead)destroy();return}if(!host.clientWidth)return;let dist=(portrait?1.13:3.85)/zoom,target=portrait?1.60*(hero.children[0]?.scale.y||1):.90;camera.position.set(Math.sin(yaw)*dist, target+.12+pitch*dist,Math.cos(yaw)*dist);camera.lookAt(0,target,0);hero.rotation.y=0;renderer.render(scene,camera);dirty=false;last=t}

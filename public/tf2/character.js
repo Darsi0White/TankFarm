@@ -1,5 +1,5 @@
-import {CATEGORIES,STATS,NODES,NODE_MAP,SLOTS,ITEMS,ITEM_MAP,APPEARANCE,normalize,bonuses,available,compatible,visibleSlots,switchGender,defaults,withItem} from './character-data.js?v=20261222-hero-v4';
-import {mountCharacter} from './character-3d.js?v=20261222-hero-v4';
+import {CATEGORIES,STATS,NODES,NODE_MAP,SLOTS,ITEMS,ITEM_MAP,APPEARANCE,normalize,bonuses,available,compatible,visibleSlots,switchGender,defaults,withItem} from './character-data.js?v=20261222-hero-v5';
+import {mountCharacter} from './character-3d.js?v=20261222-hero-v5';
 const staging=window.__TANKFARM_DEV_ALLOWED__===true&&location.hostname==='tankfarm-staging.cvote3.workers.dev';
 const demo=/^\/character-preview(?:\.html)?\/?$/.test(location.pathname);
 const active=staging||demo;
@@ -21,7 +21,7 @@ function escapeKey(e){if(e.key==='Escape'){e.preventDefault();e.stopImmediatePro
 function open(){
  if(!active)return false;
  close();
- if(!document.getElementById('tfCharStyle')){let css=h('link',document.head);css.id='tfCharStyle';css.rel='stylesheet';css.href='/tf2/character.css?v=20261222-hero-v4'}
+ if(!document.getElementById('tfCharStyle')){let css=h('link',document.head);css.id='tfCharStyle';css.rel='stylesheet';css.href='/tf2/character.css?v=20261222-hero-v5'}
  try{
   data();
   // Native modal top layer stays above the estate's own high z-index, even on mobile.

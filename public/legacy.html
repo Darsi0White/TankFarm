@@ -1040,7 +1040,7 @@ function syncMail(){
  add('feature:fisher','Рыбак (после покупки Заречья)',600,'Заречье');
  add('feature:security','Охрана (после покупки Заречья)',650,'Заречье');
  add('feature:computer','Компьютерный центр (после покупки Заречья)',700,'Заречье');
- if(window.__TANKFARM_DEV_ALLOWED__){add('feature:railway','Железная дорога',window.tankFarmRailway?.unlockLevel||800,'Территории')}
+ if(window.__TANKFARM_DEV_ALLOWED__){add('feature:railway','Железная дорога',window.tankFarmRailway?.unlockLevel||800,'Территории');add('feature:space','Космический комплекс',window.TFSpaceComplex?.unlockLevel||1000,'Территории')}
  if(zoneOpen('Акваферма'))add('pond','Акваферма',1,'Постройки');
  const seen=farm.newsSeen??={},fresh=[],levelUp=Number.isFinite(prev)&&l>prev,details=[];
  for(const [k,v] of Object.entries(visible)){
