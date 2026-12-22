@@ -1,7 +1,7 @@
 /* TankFarm — original editable, anatomically proportioned studio character. */
 import * as T from './three.module.js';
-import {sculptFace,sculptHand,tailoredTop,tailoredPants} from './character-real.js?v=9';
-import {ITEM_MAP,APPEARANCE} from './character-data.js?v=20261222-hero-v9';
+import {sculptFace,sculptHand,sculptArm,tailoredTop,tailoredPants} from './character-real.js?v=10';
+import {ITEM_MAP,APPEARANCE} from './character-data.js?v=20261222-hero-v10';
 const PI=Math.PI, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const col=(c,k)=>new T.Color(c).multiplyScalar(k);
 function mat(c,rough=.7,metal=0){return new T.MeshStandardMaterial({color:c,roughness:rough,metalness:metal})}
@@ -42,7 +42,7 @@ export function createCharacter(x){
   if(k==='offshoulder')for(let d of [-1,1])ball(body,d*shoulderW,1.302,0,.050,.034,.052,shirt);
  }else{
   // Real clothing-helper surface, draped with fabric-specific folds.
-  if(!long){surface(body,torsoRings.map(([y,rx,rz,z=0])=>[y,rx*.93+wide*.7,rz*.94+wide*.7,z]),shirt,64);tailoredTop(body,female?'female':'male',shirt,hem,wide,k);}
+  if(!long){tailoredTop(body,female?'female':'male',shirt,hem,wide,k,short);}
   else surface(body,torsoRings.map(([y,rx,rz,z=0])=>[y,rx+wide,rz+wide,z]),shirt,64,(p,a,j)=>{if(j>0&&j<7){let f=.0035*Math.sin(a*7+j*.83)+.0017*Math.cos(a*13-j*1.35);p[2]+=f*Math.cos(a);p[0]+=f*Math.sin(a)}});
 
  }
@@ -66,6 +66,7 @@ export function createCharacter(x){
  // Articulated arms and hands; actual sleeve lengths and puffs.
  const armX=female?.225:.252,elbowX=female?.211:.235,armR=female?.052:.064;
  for(let d of [-1,1]){
+  if(!long&&!sleeveless){sculptArm(body,female?'female':'male',skin,d,short,k);continue}
   const shoulder=[d*(shoulderW-.006),1.337,0],elbow=[d*elbowX,1.105,.015],wrist=[d*armX,.91,.025];
   const armRings=[[.906,.024,.024,.025,d*armX],[.95,.028,.027,.023,d*(armX-.005)],[1.025,.038,.034,.019,d*(elbowX+.008)],[1.105,.038,.036,.015,d*elbowX],[1.166,.041,.039,.010,d*(elbowX-.014)],[1.235,armR*.82,armR*.77,.005,d*(shoulderW+.034)],[1.301,armR*.91,armR*.84,.002,d*(shoulderW+.015)],[1.349,armR*.81,armR*.77,0,d*(shoulderW-.007)],[1.382,armR*.49,armR*.48,0,d*(shoulderW-.012)],[1.393,.008,.008,0,d*(shoulderW-.027)]];
   const sleeveRings=(rings,extra)=>rings.map(([y,rx,rz,z,x])=>[y,rx+extra,rz+extra,z,x]);
@@ -238,7 +239,7 @@ export function createCharacter(x){
 export function mountCharacter(host,initial){
  const renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(matchMedia('(pointer:coarse)').matches?2:2.6,Math.max(1.35,devicePixelRatio||1)));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  host.replaceChildren(renderer.domElement);const canvas=renderer.domElement;canvas.style.cssText='width:100%;height:100%;display:block;touch-action:none;cursor:grab';const scene=new T.Scene();scene.background=new T.Color('#202a32');scene.fog=new T.Fog('#202a32',5,11);let camera=new T.PerspectiveCamera(31,1,.035,30);
- scene.add(new T.HemisphereLight('#f7eee3','#546675',1.45));const key=new T.DirectionalLight('#fff7ef',3.2);key.position.set(2.7,4.3,4);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-1.5;key.shadow.camera.right=1.5;key.shadow.camera.top=2.2;key.shadow.camera.bottom=-1.7;key.shadow.normalBias=.0025;key.shadow.bias=-.00015;key.shadow.radius=3;scene.add(key);let fill=new T.DirectionalLight('#c3ddff',1.18);fill.position.set(-2,2,3);scene.add(fill);let rim=new T.DirectionalLight('#e4d7b4',1.45);rim.position.set(1,2,-3);scene.add(rim);
+ scene.add(new T.HemisphereLight('#f7eee3','#546675',1.45));const key=new T.DirectionalLight('#fff7ef',3.2);key.position.set(2.7,4.3,4);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-1.5;key.shadow.camera.right=1.5;key.shadow.camera.top=2.2;key.shadow.camera.bottom=-1.7;key.shadow.normalBias=.0025;key.shadow.bias=-.00015;key.shadow.radius=4;scene.add(key);let fill=new T.DirectionalLight('#c3ddff',1.18);fill.position.set(-2,2,3);scene.add(fill);let rim=new T.DirectionalLight('#e4d7b4',1.45);rim.position.set(1,2,-3);scene.add(rim);
  const pmrem=new T.PMREMGenerator(renderer),studioEnv=new T.Scene();studioEnv.background=new T.Color('#657079');
  const soft=(x,y,z,w,h,color,intensity)=>{let g=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color}));g.material.color.multiplyScalar(intensity);g.position.set(x,y,z);g.lookAt(0,1,0);studioEnv.add(g)};soft(2,3,3,2.4,3.8,'#fff6e8',2.8);soft(-3,1.8,1,1.7,3,'#d7e9ff',1.8);soft(0,3,-3,3,2,'#fff0cf',2.1);let env=pmrem.fromScene(studioEnv,.05);scene.environment=env.texture;scene.environmentIntensity=.55;dispose(studioEnv);pmrem.dispose();
  const floor=mesh(scene,new T.CylinderGeometry(.63,.67,.09,96),mat('#354d51',.4,.15),0,-.055,0);mesh(scene,new T.CylinderGeometry(.67,.67,.015,96),mat('#b69a66',.38,.66),0,-.105,0);let podiumBand=mesh(scene,new T.TorusGeometry(.635,.008,10,96),mat('#d1bd8f',.36,.62),0,-.02,0);podiumBand.rotation.x=PI/2;const ground=mesh(scene,new T.PlaneGeometry(200,200),mat('#263b43',.92),0,-.125,0);ground.rotation.x=-PI/2;
