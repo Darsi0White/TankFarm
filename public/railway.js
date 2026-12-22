@@ -108,7 +108,7 @@ function showRail3D(container,t,s,mode){
  container.parentElement?.querySelectorAll('[data-rail-mode]').forEach(e=>e.hidden=e.dataset.railMode!==mode);
  const loading=h('p',container,'Загружается 3D-сцена…','rail3DNotice');
  const fallback=()=>{container.innerHTML=mode==='station'?stationDrawing(s):mode==='train'?trainDrawing(t):'<p>Объёмный просмотр недоступен на этом устройстве.</p>';h('p',container,'3D недоступно — запасной вид.','rail3DNotice')};
- const load=rail3DImport??=(import('/railway-3d.js?v=20261222-rail-v7'));
+ const load=rail3DImport??=(import('/railway-3d.js?v=20261222-rail-v7a'));
  load.then(module=>{
   if(request!==rail3DRequest||!container.isConnected||!screen||screen.hidden)return;
   try{rail3DInstance=module.mount(container,t,{mode,state:s})}catch(err){console.warn('3D scene could not start',err);fallback()}
@@ -124,8 +124,9 @@ function railVisual(root,t,s,mode='train'){
 }
 const $=id=>document.getElementById(id);
 const fmt=n=>Math.floor(Number(n)||0).toLocaleString('ru-RU');
-const money=n=>fmt(n)+' ЖК';
-const rateText=n=>n<100?n.toFixed(2):fmt(n);
+const shortNum=n=>{n=Number(n)||0;for(let [power,label]of [[15,'квадрлн'],[12,'трлн'],[9,'млрд'],[6,'млн']])if(n>=10**power)return new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(n/10**power)+' '+label;return fmt(n)};
+const money=n=>shortNum(n)+' ЖК';
+const rateText=n=>n<100?n.toFixed(2):shortNum(n);
 const now=()=>Date.now();
 const h=(tag,parent,value,cls)=>{let e=document.createElement(tag);if(parent)parent.append(e);if(value!==undefined&&value!==null)e.textContent=String(value);if(cls)e.className=cls;return e};
 function b(parent,label,fn,disabled=false){const e=h('button',parent,label,'railBtn');e.type='button';e.disabled=!!disabled;e.addEventListener('click',fn);return e}
@@ -186,7 +187,9 @@ function idle(s){const a=s.incremental??={last:now(),buildings:{},loaded:0,profi
 const unitCost=(s,d,n=idle(s).buildings[d.id]||0)=>Math.ceil(d.cost*Math.pow(1.105,n));
 const unitRate=(d,n)=>n*d.rate*Math.pow(2.5,Math.floor(n/10));
 function multiplier(s){const fleet=s.trains.reduce((v,t)=>v+.04+(t.model-1)*.0015+Object.values(t.upgrades||{}).reduce((a,l)=>a+Math.max(0,(Number(l)||1)-1),0)*.003+t.wagons.reduce((a,w)=>a+.018+(w.level-1)*.003,0),0);return (1+(s.stationLevel-1)*.14)*Math.pow(1.35,Math.floor((s.stationLevel-1)/5))*(1+fleet)*(1+(s.workers.logist||0)*.07+(s.workers.chief||0)*.12)*(1+(s.routes.length-1)*.025+s.routes.reduce((a,i)=>a+(stopLevel(s,i)-1)*.005,0))*prestigeBonus(s)*(1+s.drivers.reduce((a,d)=>a+driverLevel(d)*.002+driverSpec(d).profit*.12,0))}
-function cps(s){const a=idle(s);return bounded(industries.reduce((v,d)=>v+unitRate(d,a.buildings[d.id]),0)*multiplier(s))}
+function rawCps(s){const a=idle(s);return industries.reduce((v,d)=>v+unitRate(d,a.buildings[d.id]),0)*multiplier(s)}
+function cps(s){return bounded(rawCps(s))}
+function industryRate(s,d){let raw=rawCps(s);return unitRate(d,idle(s).buildings[d.id])*multiplier(s)*Math.min(1,MAX_CREDITS/Math.max(1,raw))}
 function buyQuote(s,d,count=buyAmount){let n=idle(s).buildings[d.id],cost=0,k=0;while(n+k<INDUSTRY_CAP&&k<(count==='max'?INDUSTRY_CAP:count)){let price=unitCost(s,d,n+k);if(count==='max'&&cost+price>s.credits)break;cost+=price;k++}return {cost,count:k}}
 function clickValue(s){return Math.max(1,Math.floor(1+(s.stationLevel-1)*.45+(idle(s).buildings.yard||0)*.3+(s.workers.loader||0)*.35+cps(s)*.035))}
 function loadFreight(){sync();const s=state(),a=idle(s);s.credits=bounded(s.credits+clickValue(s));a.loaded++;if(now()-lastPersist>=1000){lastPersist=now();persist()}updateLive()}
@@ -450,7 +453,7 @@ function css(){
 
  st.textContent+=`
  .railCard[data-tier="1"]{border-color:#91aa97}.railCard[data-tier="2"]{border-color:#76acc1}.railCard[data-tier="3"]{border-color:#b09bc1}.railCard[data-tier="4"]{border-color:#d9bd73;background:linear-gradient(145deg,#465342,#2d3e31)}
- .railTier{font-size:13px;font-weight:650;color:#e6d3a2;line-height:1.35}.railPreviewLabel{font-size:clamp(15px,2.2vw,20px);font-weight:750;color:#f5e1b4!important}.railPrestigeBonus{display:block;color:#ffdea0;font-size:clamp(19px,3vw,30px);margin:14px 0}.railPrestigeButton:not(:disabled){background:linear-gradient(180deg,#c9a754,#755627);color:#fff7d9;border-color:#e4c779;padding:14px 26px;font-weight:bold}
+ .railStat{min-width:0}.railStat strong,.railYield,.railIncome{overflow-wrap:anywhere}.railTier{font-size:13px;font-weight:650;color:#e6d3a2;line-height:1.35}.railPreviewLabel{font-size:clamp(15px,2.2vw,20px);font-weight:750;color:#f5e1b4!important}.railPrestigeBonus{display:block;color:#ffdea0;font-size:clamp(19px,3vw,30px);margin:14px 0}.railPrestigeButton:not(:disabled){background:linear-gradient(180deg,#c9a754,#755627);color:#fff7d9;border-color:#e4c779;padding:14px 26px;font-weight:bold}
  .railCatalogItem,.railCard{gap:9px}.railCard .railBtn{margin-top:0}.railActionLabel{font-size:12px;color:#cad9c9}
  `;
 
@@ -492,7 +495,7 @@ function incrementalPage(root,s){
  const m=b(action,a.manager?'Кассир · автосбор включён':'Нанять кассира · 5 000 ЖК',purchaseManager,a.manager||s.stationLevel<3||s.credits<5000);m.dataset.railManager='1';
  const controls=h('div',pnl,undefined,'railActions railBatch');h('small',controls,'Количество улучшений:');for(let n of [1,10,'max']){let btn=b(controls,n==='max'?'Макс.':'×'+n,()=>{buyAmount=n;render()});if(buyAmount===n)btn.classList.add('active')}
  const grid=h('div',pnl,undefined,'railGrid railIndustryGrid');
- for(const d of industries){const n=a.buildings[d.id],q=buyQuote(s,d),card=h('article',grid,undefined,'railCard');card.dataset.industry=d.id;h('small',card,d.desc);h('b',card,d.n+' · '+n+'/'+INDUSTRY_CAP);h('strong',card,'+'+rateText(unitRate(d,n)*multiplier(s))+' ЖК/с','railYield');progress(card,n%10|| (n===INDUSTRY_CAP?10:0),10);h('small',card,n>=INDUSTRY_CAP?'Все ступени освоены':'До ×2,5: '+(10-n%10)+' ур. · след. ступень '+(Math.floor(n/10)+1)*10);let btn=b(card,'',()=>purchaseUnit(d.id));btn.dataset.railUnit=d.id;}
+ for(const d of industries){const n=a.buildings[d.id],q=buyQuote(s,d),card=h('article',grid,undefined,'railCard');card.dataset.industry=d.id;h('small',card,d.desc);h('b',card,d.n+' · '+n+'/'+INDUSTRY_CAP);h('strong',card,'+'+rateText(industryRate(s,d))+' ЖК/с','railYield');progress(card,n%10|| (n===INDUSTRY_CAP?10:0),10);h('small',card,n>=INDUSTRY_CAP?'Все ступени освоены':'До ×2,5: '+(10-n%10)+' ур. · след. ступень '+(Math.floor(n/10)+1)*10);let btn=b(card,'',()=>purchaseUnit(d.id));btn.dataset.railUnit=d.id;}
  p(pnl,'Каждые 10 уровней терминала: ×2,5 к его производительности. Составы, маршруты, персонал и уровень станции усиливают общий доход. Автосбор обходит ограничение склада; автономность зависит от его уровня.');
  refreshBalances(s);
 }

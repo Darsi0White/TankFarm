@@ -71,7 +71,7 @@ function streamlinedHead(t,{tail=false}={}){
  loft(p,rows.slice(3,6),win,older?.48:.73,-.80,.80,.018);loft(p,rows.slice(1,8),stripe,older?.48:.73,1.87,2.13,.014);loft(p,rows.slice(1,8),stripe,older?.48:.73,4.15,4.41,.014);
  // The entire lower nose is a seamless aerodynamic skirt; unlike a classic locomotive, no visible buffers.
  const skirt=[[tip+.06,base-.015,.12,.20],[tip+nose*.30,base-.035,.20,rx*.75],[tip+nose*.60,base-.02,.34,rx*.98],[shoulder,base-.005,.35,rx],[L/2-.20,base-.015,.34,rx],[L/2,base,.22,rx*.87]];
- loft(p,skirt,body,.58);loft(p,skirt,stripe,.58,1.48,1.78,.022);loft(p,skirt,stripe,.58,4.50,4.80,.022);
+ loft(p,skirt,body,.58,Math.PI/2,Math.PI*1.5,.018);loft(p,skirt,stripe,.58,1.58,1.77,.046);loft(p,skirt,stripe,.58,4.51,4.70,.046);
  if(!older){let band=rows.slice(5,8);loft(p,band,win,.73,1.24,1.62,.023);loft(p,band,win,.73,4.66,5.04,.023)}
 
  for(let side of [-1,1]){
@@ -269,8 +269,9 @@ function createInterior(subject){
  // A continuous ceiling-side light, reading lamps and upper luggage racks.
  for(let i=0;i<7;i++){let x=-L*.42+i*L*.14;bevel(p,x,2.32,-1.03,.74,.075,.15,M('#f9e4b7',.01,.4,.7),.018);if(!restaurant&&!service){box(p,x,2.12,-1.14,.91,.08,.56,iron());beam(p,[x-.42,2.13,-.86],[x+.42,2.13,-.86],.026,steel());if(i%2===0)bevel(p,x,2.27,-1.13,.37,.22,.33,M(cloth[i%cloth.length]),.04)}}
  if(restaurant){
-  for(let i=0;i<4;i++){let x=-L*.35+i*L*.18,z=-.65;table(p,x,.1,z,.82,.74,s>=2?white():plank());for(let side of [-1,1]){let q=seat(p,x+side*.62,.10,z,upholstery);q.rotation.y=side*Math.PI/2;if(i%2===0||s>=2){let guest=human(p,x+side*.62,.1,z,{seated:true,seed:i+side+3,color:cloth[(i+side+6)%cloth.length],scale:.84});guest.rotation.y=side*Math.PI/2}}for(let dx of [-.21,.21]){cy(p,x+dx,.755,z,.125,.025,white());cy(p,x+dx,.79,z+.18,.044,.10,M('#e5e2d7'));if(s>=1)ball(p,x+dx,.79,z,.068,M('#b87846'),1,.5,1)}if(s>=2){cy(p,x,.76,z-.24,.055,.16,glass());ball(p,x,.92,z-.24,.075,M('#e1c170'))}}
-  bevel(p,L*.39,.64,.65,1.43,1.10,1.05,M(s>=3?'#615a4d':'#8c775d'),.05);bevel(p,L*.39,1.20,.65,1.50,.09,1.12,steel(),.035);for(let i=0;i<3;i++){cy(p,L*.31+i*.25,1.34,.73,.11,.24,steel());cy(p,L*.31+i*.25,1.46,.73,.14,.035,dark())}human(p,L*.35,.10,-.04,{role:'staff',color:'#f0ede1',seed:2,scale:.91,rank:s});let waiter=human(p,-L*.15,.1,.60,{role:'staff',color:'#3a4b56',seed:1,scale:.91,rank:s});dynamic(waiter,'walk',{x:-L*.15,z:.60,range:L*.23,phase:.8,speed:.42})
+  for(let i=0;i<4;i++){let x=-L*.35+i*L*.18,z=-.65;table(p,x,.1,z,.82,.74,s>=2?white():plank());for(let side of [-1,1]){let q=seat(p,x+side*.62,.10,z,upholstery);q.rotation.y=-side*Math.PI/2;if(i%2===0||s>=2){let guest=human(p,x+side*.62,.1,z,{seated:true,seed:i+side+3,color:cloth[(i+side+6)%cloth.length],scale:.84});guest.rotation.y=-side*Math.PI/2}}for(let dx of [-.21,.21]){cy(p,x+dx,.755,z,.125,.025,white());cy(p,x+dx,.79,z+.18,.044,.10,M('#e5e2d7'));if(s>=1)ball(p,x+dx,.79,z,.068,M('#b87846'),1,.5,1)}if(s>=2){cy(p,x,.76,z-.24,.055,.16,glass());ball(p,x,.92,z-.24,.075,M('#e1c170'))}}
+  if(s>=2){for(let i=0;i<3;i++){let x=-L*.32+i*L*.22,z=.96;table(p,x,.10,z,.61,.54,white());for(let side of [-1,1]){let q=seat(p,x+side*.49,.10,z,upholstery);q.rotation.y=-side*Math.PI/2;if(i!==1||side===1){const person=human(p,x+side*.49,.10,z,{seated:true,seed:4+i,color:cloth[(i+2)%cloth.length],scale:.80});person.rotation.y=-side*Math.PI/2}}cy(p,x,.755,z,.105,.025,white());cy(p,x,.79,z+.12,.041,.08,glass());}}
+  bevel(p,L*.39,.64,.65,1.43,1.10,1.05,M(s>=3?'#615a4d':'#8c775d'),.05);bevel(p,L*.39,1.20,.65,1.50,.09,1.12,steel(),.035);for(let i=0;i<3;i++){cy(p,L*.31+i*.25,1.34,.73,.11,.24,steel());cy(p,L*.31+i*.25,1.46,.73,.14,.035,dark())}human(p,L*.35,.10,-.04,{role:'staff',color:'#f0ede1',seed:2,scale:.91,rank:s});let waiter=human(p,-L*.15,.1,.24,{role:'staff',color:'#3a4b56',seed:1,scale:.91,rank:s});dynamic(waiter,'walk',{x:-L*.15,z:.24,range:L*.23,phase:.8,speed:.42})
  }else if(sleeper){
   let n=id==='lux'?3:4,span=L*.86/n;
   for(let i=0;i<n;i++){let x=-L*.43+(i+.5)*span;box(p,x-span*.5,1.02,-.64,.075,1.92,1.57,wall());for(let side of [-1,1]){let bx=x+side*span*.25;bevel(p,bx,.32,-.83,span*.42,.23,1.05,plank(),.05);bevel(p,bx,.48,-.83,span*.40,.12,.98,upholstery,.04);bevel(p,bx,.57,-1.18,span*.36,.11,.30,white(),.04);if(id!=='lux'){bevel(p,bx,1.41,-.83,span*.42,.16,1.02,iron(),.035);bevel(p,bx,1.54,-.83,span*.40,.13,.96,upholstery,.03)}}
@@ -286,7 +287,7 @@ function createInterior(subject){
   if(id==='doubledeck'){for(let i=0;i<7;i++)box(p,L*.38, .20+i*.17,.32-i*.10,.53,.10,.27,iron());box(p,L*.18,1.55,-.84,L*.48,.12,1.10,plank());for(let i=0;i<3;i++){const q=seat(p,L*.04+i*.87,1.62,-.84,upholstery);q.rotation.y=Math.PI/2}}
   if(['panorama','observation'].includes(id)){bevel(p,0,2.45,-1.10,L*.72,.14,.75,glass(),.045);for(let i=0;i<5;i++)box(p,-L*.31+i*L*.155,2.51,-1.1,.07,.07,.75,white())}
  }
- if(s>=4){box(p,0,.11,.32,L*.88,.035,.68,M('#8d5342'));for(let x of [-L*.36,L*.36])bevel(p,x,2.12,-.96,.28,.11,.31,brass(),.025)}
+ if(s>=4){box(p,0,.11,.20,L*.88,.035,.52,M('#8d5342'));for(let x of [-L*.36,L*.36])bevel(p,x,2.12,-.96,.28,.11,.31,brass(),.025)}
  return p
 }
 function trimForInterior(s){return s===4?brass():steel()}
@@ -336,7 +337,7 @@ export function mount(host,t,{mode='train',state={}}={}){
  const scene=new T.Scene();scene.add(root);const modelBounds=new T.Box3().setFromObject(root);batchStatic(root);const animated=[];root.traverse(o=>{if(o.userData.motion)animated.push(o)});let env;try{env=studioEnvironment(renderer);scene.environment=env.texture}catch(e){console.warn('Railway light studio unavailable',e)}
  const size=modelBounds.getSize(new T.Vector3()),center=modelBounds.getCenter(new T.Vector3()),isDiorama=['station','stop'].includes(mode);
  scene.add(new T.HemisphereLight('#e2f2ff','#766d5e',2.05));
- for(let [color,int,x,y,z]of [['#fff0d6',3.3,-4,9,5],['#a9d6f9',2.0,5,6,-5],['#fff2dc',.75,4,3,7]]){let l=new T.DirectionalLight(color,int);l.position.set(x,y,z);if(int===3.3){l.castShadow=true;const e=Math.max(6,Math.min(75,isDiorama?Math.max(size.x,size.z)*.73:Math.max(size.x*.60,6)));l.shadow.camera.left=-e;l.shadow.camera.right=e;l.shadow.camera.top=e;l.shadow.camera.bottom=-e;l.shadow.camera.near=.1;l.shadow.camera.far=240;l.position.set(center.x-e*.48,e*1.25,center.z+e*.72);l.shadow.mapSize.set(devicePixelRatio>1.5?1024:2048,devicePixelRatio>1.5?1024:2048);l.shadow.normalBias=.023;l.shadow.bias=-.0002;l.target.position.copy(center);scene.add(l.target)}scene.add(l)}
+ for(let [color,int,x,y,z]of [['#fff0d6',3.3,-4,9,5],['#a9d6f9',2.0,5,6,-5],['#fff2dc',.75,4,3,7]]){let l=new T.DirectionalLight(color,int);l.position.set(x,y,z);if(int===3.3){l.castShadow=true;const e=Math.max(6,Math.min(75,isDiorama?Math.max(size.x,size.z)*.73:Math.max(size.x*.60,6)));l.shadow.camera.left=-e;l.shadow.camera.right=e;l.shadow.camera.top=e;l.shadow.camera.bottom=-e;l.shadow.camera.near=.1;l.shadow.camera.far=240;l.position.set(center.x-e*.48,e*1.25,center.z+e*.72);l.shadow.mapSize.set(devicePixelRatio>1.5?1024:2048,devicePixelRatio>1.5?1024:2048);l.shadow.normalBias=.045;l.shadow.bias=-.0005;l.target.position.copy(center);scene.add(l.target)}scene.add(l)}
  const camera=new T.PerspectiveCamera(36,1,.08,700),canvas=renderer.domElement;
  let focus=mode==='train'?'loco':'all',yaw=mode==='interior'?-.42:-.65,pitch=mode==='interior'?.68:isDiorama?.51:.31,zoom=mode==='train'?1.25:1,pan=0,dead=false,drag=null,observer,visibility,frame=0,lastDraw=0,dirty=true,visible=true,playing=true,demo=false;
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;if(reduce)playing=false;
