@@ -199,7 +199,14 @@ const petYard={name:'Питомцы',kind:'pets',label:'Питомцы',x:0,y:0}
 const detectiveZone={name:'Детективное бюро',kind:'detective',label:'Детективное бюро',x:0,y:0};
 const petUnlocked=()=>stagingDeveloper&&getProfileData().level>=25;
 const detectiveUnlocked=()=>stagingDeveloper&&getProfileData().level>=400;
-function yardOf(z){petYard.x=z.x+6.15;petYard.y=z.y+.80;return petYard}
+// The yard shares the house's plot. Its dimensions follow the mapped house
+// facade, and are constrained by the curb rather than the next tile.
+function yardOf(z){
+ const info=houseInfo(),type=Math.max(0,Math.min(29,Number(info.type)||0)),step=Math.max(0,Math.min(4,Number(info.step)||0));
+ const width=Math.min(5.5,2.50+type*.075+step*.12),side=3.1+width/2+.27;
+ const scale=Math.min(1,(8.1-.30-side)/2.30);
+ petYard.x=z.x+side;petYard.y=z.y+2.7-1.15*scale;petYard.scale=scale;return petYard
+}
 const returnZone={name:'В усадьбу',kind:'return',label:'← В усадьбу',x:0,y:0};
 let district='estate';
 function expansionStatus(){return window.TF2EstateBridge?.expansionStatus?.()||{unlocked:sampleFarm().zoneCount>=600,purchased:typeof expansionOpen==='function'&&expansionOpen(),coins:sampleFarm().coins,cost:100000}}
@@ -700,6 +707,19 @@ window.TF2OrchardArtwork=descriptor=>{
  try{let image=estateArt.card('tree',descriptor);return '<image href="'+image+'" x="0" y="0" width="240" height="145" preserveAspectRatio="xMidYMid meet"/>'}catch(e){return null}
 };
 document.addEventListener('scroll',()=>{if(open&&interiorActive)queueEstateCards()},true);
+function modelPetYard(q){
+ const lv=Math.max(1,Math.min(10,Number(farm?.estatePets?.home)||1)),s=q.scale;
+ const x=a=>q.x+a*s,y=a=>q.y+a*s;
+ boxIso(x(-.2),y(-.2),2.50*s,2.45*s,3,'#babc93','#8c9a70','#aec28b');
+ modelBuilding(q,{w:(1.04+lv*.095)*s,d:(1.0+lv*.055)*s,h:(19+lv*2)*s,wall:lv>=5?'#d8cbb1':'#ba946b',roof:lv>=7?'#597973':'#965e4c'});
+ if(lv>=3){
+  for(let i=0;i<5;i++){boxIso(x(i*.46),y(2.05),.08*s,.08*s,18*s,'#d7c6a5','#aa9878','#cabc9d');boxIso(x(2.15),y(i*.44),.08*s,.08*s,18*s,'#d7c6a5','#aa9878','#cabc9d')}
+  pLine([iso(x(0),y(2.1),13*s),iso(x(2.18),y(2.1),13*s)],'#d7c5a6',3);
+  pLine([iso(x(2.15),y(0),13*s),iso(x(2.15),y(2.1),13*s)],'#d7c5a6',3)
+ }
+ if(lv>=4)boxIso(x(1.42),y(1.55),.51*s,.51*s,12*s,'#b98c65','#a27552','#c2a887');
+ labelAbove(x(1.2),y(1.15),63+lv*2,'Питомцы · '+lv)
+}
 function miniBuilding(z){
  const x=z.x,y=z.y,kind=z.kind,locked=!availableZone(z);
  ctx.save();
@@ -710,7 +730,12 @@ function miniBuilding(z){
  else if(kind==='love'){modelCupid(z)}
  else if(kind==='winter'){modelWinterTree(z)}
  else if(kind==='garage'){modelHangar(z)}
- else if(kind==='house'){modelHouse(z);if(petUnlocked()){const q=yardOf(z),lv=Math.max(1,Math.min(10,Number(farm?.estatePets?.home)||1));boxIso(q.x-.2,q.y-.2,2.50,2.45,3,'#babc93','#8c9a70','#aec28b');modelBuilding(q,{w:1.04+lv*.095,d:1.0+lv*.055,h:19+lv*2,wall:lv>=5?'#d8cbb1':'#ba946b',roof:lv>=7?'#597973':'#965e4c'});if(lv>=3){for(let i=0;i<5;i++){boxIso(q.x+i*.46,q.y+2.05,.08,.08,18,'#d7c6a5','#aa9878','#cabc9d');boxIso(q.x+2.15,q.y+i*.44,.08,.08,18,'#d7c6a5','#aa9878','#cabc9d')}pLine([iso(q.x,q.y+2.1,13),iso(q.x+2.18,q.y+2.1,13)],'#d7c5a6',3);pLine([iso(q.x+2.15,q.y,13),iso(q.x+2.15,q.y+2.1,13)],'#d7c5a6',3)}if(lv>=4)boxIso(q.x+1.42,q.y+1.55,.51,.51,12,'#b98c65','#a27552','#c2a887');labelAbove(q.x+1.2,q.y+1.15,63+lv*2,'Питомцы · '+lv)}}
+ else if(kind==='house'){
+  if(!petUnlocked())modelHouse(z);
+  else{const q=yardOf(z),behind=depth(q.x+1.15*q.scale,q.y+1.02*q.scale)<depth(z.x+3.1,z.y+2.7);
+   if(behind){modelPetYard(q);modelHouse(z)}else{modelHouse(z);modelPetYard(q)}
+  }
+ }
  else if(kind==='garden'){
   boxIso(x-.25,y-.25,4.4,4,5,'#b6ad89','#968d73','#a9a182');
   for(let i=0;i<6;i++)tree(x+.35+(i%3)*1.3,y+.45+Math.floor(i/3)*1.4,.8,i)
@@ -885,7 +910,7 @@ function pickZone(e){
  const px=(e.clientX-r.left-r.width*.5-view.x)/sc,py=(e.clientY-r.top-r.height*.49-view.y)/sc;
  const rx=(py/HALF_Y+px/HALF_X)/2,ry=(py/HALF_Y-px/HALF_X)/2,c=Math.cos(view.yaw),sn=Math.sin(view.yaw);
  const wx=rx*c+ry*sn+WORLD_X/2,wy=-rx*sn+ry*c+WORLD_Y/2;
- if(!layoutMode&&district==='estate'&&petUnlocked()){const house=visibleZones.find(z=>z.kind==='house');if(house){let q=yardOf(house),p=iso(q.x+1.16,q.y+1.06,22);if((wx>=q.x-.3&&wx<=q.x+2.6&&wy>=q.y-.3&&wy<=q.y+2.6)||Math.hypot(p.x-px,p.y-py)<31)return q}}
+ if(!layoutMode&&district==='estate'&&petUnlocked()){const house=visibleZones.find(z=>z.kind==='house');if(house){let q=yardOf(house),s=q.scale,p=iso(q.x+1.16*s,q.y+1.06*s,22*s);if((wx>=q.x-.20*s&&wx<=q.x+2.30*s&&wy>=q.y-.20*s&&wy<=q.y+2.25*s)||Math.hypot(p.x-px,p.y-py)<28*s)return q}}
  const field=visibleZones.find(z=>(z.kind==='field'||estateArtKinds.has(z.kind))&&wx>=z.x&&wx<=z.x+6.2&&wy>=z.y&&wy<=z.y+5.6);if(field)return field;
  let best=null,dist=Infinity;
  for(const z of visibleZones){const p=zoneScreenPosition(z),d=Math.hypot(p.x-e.clientX,p.y-e.clientY);if(d<dist){dist=d;best=z}}
