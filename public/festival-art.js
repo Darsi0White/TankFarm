@@ -9,7 +9,7 @@ function grad(g,x,y,x2,y2,colors){let a=g.createLinearGradient(x,y,x2,y2);colors
 function shadow(g,x,y,w,h){ellipse(g,x,y,w,h,'#10151c65')}
 function line(g,points,c,w){g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';g.stroke()}
 function tank(g,x,y,s,type=0,enemy=false){g.save();g.translate(x,y);g.scale(s,s);if(enemy)g.scale(-1,1);
- let colors=enemy?['#a77b78','#693c3c','#d2a19b']:[['#7c9271','#34483b','#c4c9a5'],['#818eab','#303d52','#c2d4ec'],['#b69b63','#54452d','#e9d39c'],['#698d91','#304b52','#b1e6e3']][type%4];
+ let colors=enemy?['#a77b78','#693c3c','#d2a19b']:[['#7c9271','#34483b','#c4c9a5'],['#818eab','#303d52','#c2d4ec'],['#b69b63','#54452d','#e9d39c'],['#d3aa32','#73551c','#f9de78']][type%4];
  shadow(g,0,19,37,8);rect(g,-35,-5,65,21,5,'#161c20');rect(g,-34,-2,64,16,5,'#39423e');
  for(let i=0;i<6;i++){ellipse(g,-27+i*10,6,5.5,5.5,'#89908a');ellipse(g,-27+i*10,6,3,3,'#363e3b')}
  poly(g,[[-36,-5],[-27,-15],[18,-17],[34,-8],[27,1],[-29,2]],grad(g,0,-18,0,8,[colors[2],colors[0],colors[1]]),'#192823');

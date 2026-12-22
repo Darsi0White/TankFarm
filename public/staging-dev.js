@@ -116,9 +116,8 @@ function draw(){
   button(line(panel),'↩ Вернуть реальное время',()=>{calendar.resetDate();window.TFFestivals?.refresh();draw()});
   const festivals=window.TFFestivals;
   const eventRow=line(panel),pick=node(eventRow,'select');
-  const choices=[{name:'Новый год',date:'12-18'},{name:'Купидон',date:'02-14'},...(festivals?.devEvents||[])];
-  for(const entry of choices){const option=node(pick,'option',entry.name);option.value=entry.date}
-  button(eventRow,'Открыть праздник',()=>{const value=pick.value;if(!devSnapshot)activate();calendar.setDate((value.startsWith('12')?'2026':'2027')+'-'+value+'T12:00');festivals?.refresh();opened=false;panel.hidden=true;});
+  const testYear=node(eventRow,'input');testYear.type='number';testYear.min='2026';testYear.max='2100';testYear.value=current.simulated?current.inputDate.slice(0,4):'2027';testYear.title='Год события';const updateChoices=()=>{pick.replaceChildren();let y=Number(testYear.value)||2027;const choices=[{name:'Новый год',date:'12-18'},{name:'Купидон',date:'02-14'},...(festivals?.devDates?.(y)||[])];for(const entry of choices){const option=node(pick,'option',entry.name);option.value=entry.date}};updateChoices();testYear.onchange=updateChoices;
+  button(eventRow,'Открыть праздник',()=>{const value=pick.value;if(!devSnapshot)activate();calendar.setDate((value.startsWith('12')?Number(testYear.value)-1:Number(testYear.value))+'-'+value+'T12:00');festivals?.refresh();opened=false;panel.hidden=true;});
   const fstatus=festivals?.devStatus();
   if(fstatus){node(panel,'p',fstatus.name+' · '+fstatus.done+' / '+fstatus.total).className='devmuted';
    button(line(panel),'Пройти уровень / заказ (тест)',()=>{ensureActive();if(!festivals.devSkip())throw Error('Все уровни пройдены');refresh()},!!devSnapshot&&fstatus.done<fstatus.total);

@@ -5,7 +5,7 @@ const eventYear=()=>new Date(now()+4*3600000).getUTCFullYear();
 const holidaySeasonYear=()=>{const t=new Date(now()+4*3600000);return t.getUTCMonth()===11?t.getUTCFullYear():t.getUTCFullYear()-1};
 const NY_START=()=>Date.parse(holidaySeasonYear()+'-12-11T00:00:00+04:00');
 const NY_END=()=>Date.parse((holidaySeasonYear()+1)+'-01-11T00:00:00+04:00');
-const LOVE_START=()=>Date.parse(eventYear()+'-02-14T00:01:00+04:00');
+const LOVE_START=()=>Date.parse(eventYear()+'-02-14T00:00:00+04:00');
 const LOVE_END=()=>Date.parse(eventYear()+'-02-15T00:00:00+04:00');
 let offset=null,mode='',timer=null,playing=false;
 window.tankFarmEventNow=()=>Date.now()+(offset||0);
@@ -126,8 +126,8 @@ function lovePage(root){
   if(season()!=='love'){renderFarm();return}
   playing=true;button.disabled=true;hits=0;misses=0;
   const lvl=Math.max(1,Math.min(20,s.level||1));
-  const difficulty=1+(lvl-1)*49/19;
-  need=2+Math.floor((difficulty-1)/5);
+  const difficulty=1+(lvl-1)*49/19;const yearly=(((eventYear()-2027)%5)+5)%5;
+  need=2+Math.floor((difficulty-1)/5)+(yearly%2);
   deadline=Date.now()+Math.max(5,16-Math.floor((difficulty-1)/5))*1000;
   arena.replaceChildren();
   const bow=elem('span',arena,'🏹');
@@ -135,7 +135,7 @@ function lovePage(root){
   const display=()=>{stats.textContent='🎯 '+hits+'/'+need+' • Бесплатных промахов осталось: '+Math.max(0,3-misses)+' • Купленных: '+s.extraMisses+' • '+Math.max(0,Math.ceil((deadline-Date.now())/1000))+' сек. • Опасных клеток: '+hazards.length};
   // Hazards arrive at level 16 and become denser in the late game.
   const hazards=[];
-  const hCount=difficulty<16?0:Math.min(12,1+Math.floor((difficulty-16)/4));
+  const hCount=difficulty<16?0:Math.min(12,1+Math.floor((difficulty-16)/4)+yearly);
   for(let i=0;i<hCount;i++){
    const box=elem('button',arena,'✕','tfLoveHazard');box.type='button';
    const size=difficulty>=36?38:44;

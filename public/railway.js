@@ -1,6 +1,7 @@
 /* Tank Farm railway, experimental staging-only extension. */
 (()=>{
 'use strict';
+if(!window.__TANKFARM_DEV_ALLOWED__||location.hostname!=='tankfarm-staging.cvote3.workers.dev')return;
 const MODELS=["Паровоз Ов","Паровоз Э","Паровоз Эу","Паровоз СО17","Паровоз Су","Паровоз Л","Паровоз ЛВ","Паровоз ФД","Паровоз ИС","Паровоз П36","GWR 5700 Pannier Tank","LNER J94","LMS Fowler 3F Jinty","DRG Class 64","DRG Class 86","DRG Class 01","DRG Class 03","LNER A4 Mallard","PRR K4s","Union Pacific Big Boy 4000","ТГК2","ТГМ1","ТГМ4","ТГМ6","ТЭМ1","ТЭМ2","ТЭМ7","ТЭМ18ДМ","ЧМЭ2","ЧМЭ3","ТЭ1","ТЭ2","ТЭ3","ТЭ7","ТЭ10","2ТЭ10Л","2ТЭ10В","2ТЭ10М","М62","2М62","ТЭП10","ТЭП60","2ТЭП60","ТЭП70","ТЭП70БС","ТЭП75","ТЭП80","Class 37","Class 47","EMD F7","ВЛ19","ВЛ22М","ВЛ8","ВЛ10","ВЛ10У","ВЛ11","ВЛ60К","ВЛ80К","ВЛ80Т","ВЛ80С","ЧС1","ЧС2","ЧС2Т","ЧС4","ЧС4Т","ЧС6","ЧС7","ЧС8","ЧС200","ЭП1М","2ТЭ116","2ТЭ116У","2ТЭ25КМ","3ТЭ25К2М","2ЭС4К «Дончак»","2ЭС5К «Ермак»","3ЭС5К «Ермак»","2ЭС6 «Синара»","2ЭС10 «Гранит»","2ЭС5 «Скиф»","Siemens Eurosprinter ES64F4","Siemens Vectron MS","Siemens Vectron AC","Siemens Vectron DC","Siemens Smartron","Siemens Vectron Dual Mode","Bombardier TRAXX F140 MS","Alstom Prima II","Stadler EuroDual","GE ES44AC","ЭП20 «Олимп»","ЭП2К","ЭР2","ЭД4М","ЭД9М","ЭП2Д","ЭГ2Тв «Иволга»","ЭС1 «Ласточка»","ЭВС1 «Сапсан»","Shinkansen N700"];
 const ROUTES=[["Ближняя деревня",15,10,1],["Фермерский посёлок",30,25,1],["Лесной склад",45,45,2],["Малая станция",60,70,3],["Районный центр",120,160,4],["Промышленная зона",180,260,5],["Угольный карьер",240,400,6],["Речной порт",300,550,7],["Областной город",360,720,8],["Металлургический завод",480,1100,9],["Северный терминал",600,1500,10],["Столичный вокзал",720,2100,11],["Большой морской порт",960,3200,12],["Горный перевал",1200,4700,13],["Межрегиональный узел",1440,6500,14],["Пограничная станция",1800,9500,15],["Европейский грузовой терминал",2160,14000,16],["Контейнерный хаб",2880,22000,17],["Трансконтинентальный маршрут",3600,35000,18],["Международный экспресс",4320,55000,19],["Полярный экспресс",4320,80000,21],["Трансевразийский коридор",5760,125000,23],["Межконтинентальный маршрут",7200,200000,25],["Великий торговый путь",8640,320000,27],["Кругосветный экспресс",10080,500000,30]];
 const WAGONS=[
@@ -88,7 +89,7 @@ const equippedCount=t=>Array.isArray(t.wagons)?t.wagons.length:0;
 const maxWagons=t=>Math.min(30,2+Math.floor(stat(t,'coupler')*1.1)+Math.floor(stat(t,'engine')/2));
 const maxWeight=t=>140+t.model*7+stat(t,'engine')*65+stat(t,'coupler')*35;
 const consistWeight=t=>(t.wagons||[]).reduce((a,w)=>a+(WAGONS.find(x=>x.id===w.id)?.weight||55),0);
-const duration=(t,r,s)=>Math.max(60000,Math.round(r[1]*60000/(1+(stat(t,'gears')-1)*.025+(s.tracks-1)*.015+(s.workers.loader||0)*.02)));
+const duration=(t,r,s)=>Math.max(10000,Math.round(r[1]*1800/(1+(stat(t,'gears')-1)*.025+(s.tracks-1)*.015+(s.workers.loader||0)*.02)));
 const isSpeed=t=>family(t)==='speed';
 function initialTrain(){return {uid:1,model:1,upgrades:{engine:1,gears:1,fuel:1,brakes:1,coupler:1,reliability:1,automation:1,cosmetics:1},wagons:[{id:'box',level:1}],route:0,status:'idle',eta:0,departure:0,auto:false,wear:0,completed:0}}
 function state(){
@@ -100,6 +101,13 @@ function state(){
  s.trains??=[initialTrain()];s.workers??={driver:1};s.routes??=[0];s.lastTick??=now();s.credits=Number(s.credits)||0;s.stored=Number(s.stored)||0;
  return s;
 }
+const industries=[{id:'yard',n:'Погрузочная бригада',cost:25,rate:.6,unlock:1},{id:'freight',n:'Грузовой терминал',cost:220,rate:3,unlock:2},{id:'mail',n:'Почтовый узел',cost:1500,rate:16,unlock:4},{id:'express',n:'Экспресс-логистика',cost:10000,rate:85,unlock:7},{id:'network',n:'Международная сеть',cost:70000,rate:420,unlock:12}];
+function idle(s){return s.incremental??={last:now(),buildings:{},loaded:0,profit:0,manager:false}}
+const unitCost=(s,d)=>Math.ceil(d.cost*Math.pow(1.17,idle(s).buildings[d.id]||0));
+function cps(s){const a=idle(s);return industries.reduce((v,d)=>{let n=a.buildings[d.id]||0;return v+n*d.rate*Math.pow(2,Math.floor(n/25))},0)*(1+(s.stationLevel-1)*.12+(s.trains.length-1)*.08)*(1+(s.workers.logist||0)*.05)}
+function loadFreight(){act(s=>{const a=idle(s);s.credits+=Math.max(1,Math.floor(1+(s.stationLevel-1)*.4+(a.buildings.yard||0)*.3));a.loaded++;return true})}
+function purchaseUnit(id){act(s=>{const d=industries.find(d=>d.id===id),a=idle(s);if(!d||s.stationLevel<d.unlock||(a.buildings[id]||0)>=200)return false;const cost=unitCost(s,d);if(!Number.isSafeInteger(cost)||s.credits<cost)return false;s.credits-=cost;a.buildings[id]=(a.buildings[id]||0)+1;return true})}
+function purchaseManager(){act(s=>{const a=idle(s);if(a.manager||s.stationLevel<3||s.credits<5000)return false;s.credits-=5000;a.manager=true;return true})}
 function persist(){save()}
 const running=s=>s.trains.filter(t=>t.status==='running').length;
 function routeCompatible(t,r,s){
@@ -117,14 +125,19 @@ function net(t,route,s){
  return Math.max(1,Math.floor(gross-fuel-wages-repair));
 }
 function sync(){
- const s=state(),ts=now(),cap=offlineCap(s);
+ const s=state(),ts=now(),cap=offlineCap(s),a=idle(s);
+ const elapsed=Math.max(0,Math.min(cap,ts-(a.last||ts)))/1000;a.last=ts;
+ const generated=Math.max(0,Math.min(totalCapacity(s)-s.stored,cps(s)*elapsed));
+ s.stored+=generated;a.profit=(a.profit||0)+generated;
+ if(a.manager&&s.stored>=1){const payment=Math.floor(s.stored);s.stored-=payment;s.credits+=payment}
+
  if(!Number.isFinite(s.lastTick)||s.lastTick>ts)s.lastTick=ts;
  for(const t of s.trains){
   if(t.status!=='running'||!Number.isFinite(t.eta)||t.eta<=0||ts<t.eta)continue;
   const r=ROUTES[t.route]||ROUTES[0],cycle=duration(t,r,s);
   const automatic=t.auto&&Number(s.workers.dispatcher||0)>0;
   let trips=1;
-  if(automatic)trips+=Math.max(0,Math.min(300,Math.floor(Math.min(ts-t.eta,cap)/cycle)));
+  if(automatic){const wearPer=Math.max(.2,1-(stat(t,'brakes')-1)*.025-(s.workers.mechanic||0)*.03);trips+=Math.max(0,Math.min(300,Math.floor(Math.min(ts-t.eta,cap)/cycle),Math.max(0,Math.ceil((95-(t.wear||0))/wearPer)-1)));}
   const free=Math.max(0,totalCapacity(s)-s.stored);
   const profit=Math.min(free,net(t,r,s)*trips);
   s.stored+=profit;s.totalRevenue+=profit;s.totalTrips+=trips;t.completed=(t.completed||0)+trips;
@@ -163,7 +176,7 @@ function repairTrain(uid){act(s=>{const t=owned(s,uid);if(!t||t.status==='runnin
 function setRoute(uid,id){act(s=>{const t=owned(s,uid);if(!t||t.status==='running'||!routeCompatible(t,ROUTES[id],s))return false;t.route=id;return true})}
 function buyRoute(id){act(s=>{const r=ROUTES[id];if(!r||s.routes.includes(id)||s.stationLevel<r[3])return false;const cost=Math.round(100*Math.pow(1.6,id));if(s.credits<cost)return false;s.credits-=cost;s.routes.push(id);return true})}
 function changeAuto(uid){act(s=>{const t=owned(s,uid);if(!t||!s.workers.dispatcher)return false;t.auto=!t.auto;return true})}
-function collect(){act(s=>{if(s.stored<1)return false;s.credits+=Math.floor(s.stored);s.stored=0;return true})}
+function collect(){act(s=>{if(s.stored<1)return false;s.credits+=Math.floor(s.stored);s.stored-=Math.floor(s.stored);return true})}
 function time(ms){if(ms<=0)return 'Готово';let secs=Math.ceil(ms/1000),days=Math.floor(secs/86400),hours=Math.floor((secs%86400)/3600),mins=Math.floor((secs%3600)/60);return (days?days+' д. ':'')+(hours?hours+' ч. ':'')+mins+' мин. '+String(secs%60).padStart(2,'0')+' сек.'}
 function stationDrawing(s){
  const tier=Math.min(4,Math.floor((s.stationLevel-1)/7)),electric=s.electric>0,platforms=Math.min(5,Math.max(1,1+Math.floor((s.platforms-1)/4)));
@@ -320,12 +333,12 @@ function css(){
  const st=h('style',document.head);st.id='railStyles';st.textContent=" \n.railwayScreen{position:fixed;inset:0;z-index:210;background:#101b20;color:#e5e9d8;overflow:auto;padding:16px clamp(12px,4vw,36px);font:inherit}\n.railwayScreen[hidden]{display:none!important}.railwayScreen *{box-sizing:border-box}\n.railHeader{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:0 auto 15px;max-width:1280px}\n.railHeader h2{color:#f6dfa6;font-size:clamp(23px,3vw,34px);margin:0}.railHeader small{display:block;color:#a6bbc0;margin-top:3px}\n.railBtn{border:1px solid #728782;background:#304b51;border-radius:10px;padding:9px 13px;color:#eff8ed;font:inherit;cursor:pointer;text-align:center}\n.railBtn:hover:not(:disabled),.railBtn.active{background:#527d6b;border-color:#94b68e}.railBtn:disabled{opacity:.42;cursor:not-allowed}\n.railStats{max-width:1280px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 auto 14px}\n.railStat,.railPanel{background:#213237;border:1px solid #496264;border-radius:13px;padding:13px}\n.railStat small{display:block;color:#a7bbc2;font-size:12px}.railStat strong{font-size:clamp(14px,2vw,20px);color:#e8e4c8;display:block;margin-top:5px}\n.railTabs{max-width:1280px;margin:0 auto 14px;display:flex;flex-wrap:wrap;gap:7px}.railTabs .railBtn{flex:1;min-width:100px}\n.railBody{max-width:1280px;margin:0 auto;display:grid;gap:13px}\n.railPanel h3{margin:0 0 10px;color:#f5dc9c}.railPanel p{color:#b6c8c8;line-height:1.5}\n.railScene{overflow:hidden;border:1px solid #61797e;border-radius:16px;background:#40575e}.railScene svg{display:block;width:100%;height:auto;max-height:440px}\n@media(prefers-reduced-motion:reduce){.railScene svg *{animation:none!important}}\n.railScene{box-shadow:0 15px 40px #0006,inset 0 0 50px #fff1}\n.railVisual{border:1px solid #495d60;background:#20313b;border-radius:12px;overflow:hidden;margin:12px 0}.railVisual svg{width:100%;min-width:780px;height:auto;display:block}\n.rail3DHost{overflow:hidden;background:#223a48;min-height:220px}.rail3DHost canvas{width:100%;max-height:720px}.rail3DNotice{padding:24px;color:#c9dadd}.railVisual{overflow-x:auto;scrollbar-color:#b6a580 #233941}\n.railGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:12px 0}\n.railCard{background:#172a2e;border:1px solid #526b6e;border-radius:10px;padding:11px;display:flex;flex-direction:column;gap:7px}\n.railCard b{font-size:14px}.railCard small{color:#adc3c4;line-height:1.4}.railCard .railBtn{margin-top:auto}\n.railActions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}\n.railSelect{max-width:100%;padding:10px;background:#15282e;border:1px solid #79918e;color:#fff4db;border-radius:8px}\n.railCatalog{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;max-height:450px;overflow:auto}\n.railCatalogItem{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid #3c6062;border-radius:9px;background:#192e35}\n.railCatalogItem small{color:#acbfbd}.railCatalogItem .railBtn{margin-top:auto}\n.railFoot{max-width:1280px;margin:18px auto;color:#849da0;font-size:12px}\n@media(max-width:600px){.railwayScreen{padding:10px}.railHeader{position:sticky;top:0;background:#101b20;z-index:3;padding:6px}.railStats{grid-template-columns:repeat(2,minmax(0,1fr))}.railTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.railTabs .railBtn{min-width:0;font-size:12px;padding:8px 4px}.railGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.railCard{padding:8px}.railCard .railBtn{font-size:12px;padding:7px 4px}}";
 }
 function open(){
- sync();css();createSign();
+ if(level()<700&&!devSnapshot){alert('Железная дорога открывается на 700 уровне усадьбы.');return}sync();persist();css();createSign();
  const screenNode=screen||$('railwayScreen')||h('div',document.body,undefined,'railwayScreen');
  screen=screenNode;screen.id='railwayScreen';screen.hidden=false;
  render();window.scrollTo(0,0);
 }
-function close(){disposeRail3D();if(screen)screen.hidden=true;showWorld();window.scrollTo(0,0)}
+function close(){sync();persist();disposeRail3D();if(screen)screen.hidden=true;if(!window.tankFarm2Beta?.isOpen?.())showWorld();else window.tankFarm2Beta?.refresh?.();window.scrollTo(0,0)}
 function render(){
  if(!screen||screen.hidden)return;
  disposeRail3D();
@@ -334,7 +347,7 @@ function render(){
  const heading=h('div',header);h('h2',heading,'🚂 Железнодорожная империя');h('small',heading,'Отдельная idle-экономика · тестовая версия');
  b(header,'← К усадьбе',close);
  const stats=h('div',screen,undefined,'railStats');
- [['💳 Баланс',money(s.credits)],['📦 На складе',money(s.stored)+' / '+money(totalCapacity(s))],['🏠 Станция','ур. '+s.stationLevel+'/30'],['🚆 Поезда',s.trains.length+' / '+maxTrains(s)],['⏱️ Рейсы',running(s)+' / '+maxActive(s)]].forEach(([a,v])=>{let c=h('div',stats,undefined,'railStat');h('small',c,a);h('strong',c,v)});
+ [['💳 Баланс',money(s.credits),'balance'],['📦 На складе',money(s.stored)+' / '+money(totalCapacity(s)),'stored'],['⚙ Пассивный доход',cps(s).toFixed(2)+' ЖК/с','rate'],['🏠 Станция','ур. '+s.stationLevel+'/30'],['🚆 Поезда',s.trains.length+' / '+maxTrains(s)],['⏱️ Рейсы',running(s)+' / '+maxActive(s)]].forEach(([a,v,key])=>{let c=h('div',stats,undefined,'railStat');h('small',c,a);let label=h('strong',c,v);if(key)label.dataset.railLive=key});
  const nav=h('nav',screen,undefined,'railTabs');
  [['overview','Станция'],['fleet','Поезда'],['routes','Маршруты'],['workers','Рабочие'],['upgrades','Улучшения'],['exchange','Обмен']].forEach(([id,label])=>{let a=b(nav,label,()=>{activeTab=id;render()});if(activeTab===id)a.classList.add('active')});
  const body=h('main',screen,undefined,'railBody');
@@ -346,15 +359,24 @@ function render(){
  if(activeTab==='exchange')exchangePage(body,s);
  h('p',screen,'Тестовое железнодорожное дополнение · Результаты рейсов и покупки сохраняются вместе с усадьбой.','railFoot');
 }
+function incrementalPage(root,s){
+ const a=idle(s),pnl=section(root,'Грузовая компания'),grid=h('div',pnl,undefined,'railGrid');
+ const summary=h('p',pnl,'');summary.dataset.railLive='summary';summary.textContent='Погружено вручную: '+fmt(a.loaded)+' · Пассивная выручка '+money(a.profit);
+ let collectBtn=b(pnl,'Собрать накопления',collect);collectBtn.dataset.railCollect='1';collectBtn.disabled=s.stored<1;
+ b(pnl,'Погрузить вагон + ЖК',loadFreight);
+ for(const d of industries){const n=a.buildings[d.id]||0,cost=unitCost(s,d),card=h('article',grid,undefined,'railCard');h('b',card,d.n+' · ур. '+n+'/200');h('small',card,'+'+(d.rate*Math.pow(2,Math.floor(n/25))).toFixed(2)+' ЖК/с за уровень · ×2 каждые 25 уровней');const btn=b(card,s.stationLevel<d.unlock?'Станция ур. '+d.unlock:n>=200?'Максимум':'Купить · '+money(cost),()=>purchaseUnit(d.id),s.stationLevel<d.unlock||n>=200||s.credits<cost);btn.dataset.railUnit=d.id}
+ const m=b(pnl,a.manager?'Кассир автоматически зачисляет доход':'Нанять кассира-автоматизатора · 5 000 ЖК',purchaseManager,a.manager||s.stationLevel<3||s.credits<5000);m.dataset.railManager='1';
+ p(pnl,'Накопления идут даже вне игры до лимита склада и автономности. Развивай станцию, парк поездов и логистику, чтобы увеличивать доход.');
+}
 function overview(root,s){
- const image=h('div',root,undefined,'railScene');image.innerHTML=stationDrawing(s);
+ incrementalPage(root,s);const image=h('div',root,undefined,'railScene');image.innerHTML=stationDrawing(s);
  let q=section(root,'Поезд на станции');
  const t=owned(s,selected)||s.trains[0];selected=t.uid;
  railVisual(q,t,s.stationLevel);
  h('h3',q,model(t));
  const status=p(q,'Локомотив №'+t.model+' · '+(t.status==='running'?'В пути, осталось '+time(t.eta-now()):'В депо')+' · износ '+Math.round(t.wear||0)+'%');status.classList.add('railTicker');status.dataset.train=t.uid;status.dataset.kind='overview';
  b(q,'Открыть и прокачать поезд',()=>{activeTab='fleet';render()});
- if(s.stored>0)b(q,'💳 Собрать доход '+money(s.stored),collect);
+ 
  const info=section(root,'Как зарабатывать');
  p(info,'Назначь машиниста, выбери поезд и маршрут, отправь его в рейс. После возвращения заработок поступит на станционный склад. Автоматические рейсы открываются с диспетчером.');
  p(info,'При закрытом сайте рейсы продолжаются по времени. Склад имеет ограничение, а локомотивы изнашиваются и нуждаются в ремонте.');
@@ -428,12 +450,17 @@ function exchangePage(root,s){
  const actions=h('div',panel,undefined,'railActions');
  [100000,500000,1000000,10000000].forEach(value=>b(actions,fmt(value)+' монет → '+fmt(value/1000)+' ЖК',()=>exchange(value),farm.coins<value));
 }
+let lastPersist=0;
 function updateLive(){
  if(!screen||screen.hidden)return;
- const s=state(),old=s.trains.map(t=>t.status).join(':')+'|'+s.stored;
+ const s=state(),old=s.trains.map(t=>t.status).join(':')+'|'+s.totalTrips;
  sync();
- const changed=old!==s.trains.map(t=>t.status).join(':')+'|'+s.stored;
- if(changed){persist();render();return}
+ if(now()-lastPersist>=15000){lastPersist=now();persist()}
+ if(old!==s.trains.map(t=>t.status).join(':')+'|'+s.totalTrips){persist();render();return}
+ const a=idle(s),labels={balance:money(s.credits),stored:money(s.stored)+' / '+money(totalCapacity(s)),rate:cps(s).toFixed(2)+' ЖК/с',summary:'Погружено вручную: '+fmt(a.loaded)+' · Пассивная выручка '+money(a.profit)};
+ screen.querySelectorAll('[data-rail-live]').forEach(e=>e.textContent=labels[e.dataset.railLive]);
+ screen.querySelectorAll('[data-rail-unit]').forEach(e=>{let d=industries.find(d=>d.id===e.dataset.railUnit);e.disabled=s.stationLevel<d.unlock||(a.buildings[d.id]||0)>=200||s.credits<unitCost(s,d)});
+ screen.querySelectorAll('[data-rail-collect]').forEach(e=>e.disabled=s.stored<1);screen.querySelectorAll('[data-rail-manager]').forEach(e=>e.disabled=a.manager||s.stationLevel<3||s.credits<5000);
  screen.querySelectorAll('.railTicker').forEach(e=>{let t=owned(s,Number(e.dataset.train));if(!t)return;e.textContent=e.dataset.kind==='dispatch'?'🛤 В пути: '+time(t.eta-now()):'Локомотив №'+t.model+' · '+(t.status==='running'?'В пути, осталось '+time(t.eta-now()):'В депо')+' · износ '+Math.round(t.wear||0)+'%'})
 }
 css();createSign();
