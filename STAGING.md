@@ -136,3 +136,10 @@
 - Incremental economy V2 keeps existing railway save, adds bulk terminal purchases, ×2.5 production milestones every 10 terminal levels, park/logistics bonuses, correct offline manager credit, automatic dispatch/repair and incremental warehouse/route progression. Existing exchange is unchanged.
 - Checked all 100 models at starter/max upgrades, 15 wagon types at starter/max level, five station stages, manual purchase/collection, offline collection/manager, automatic dispatch and milestones using local Three.js and a VM test.
 - The railway guard remains staging-host-only; production main not amended.
+
+### 2026-12-22 — Ж/Д V7: эпохи и престиж (только staging)
+- 100 локомотивов: новая конструкция паровозов с тендерами, тепловозов и многосекционных электровозов, моторвагонных поездов с обтекаемыми головными секциями, согласованным составом и хвостовой секцией. Пять крупных визуальных ступеней каждого узла и предпросмотр следующей.
+- 35 типов вагонов с поэтапным открытием, ограничениями совместимости, 20 уровнями, отдельными 3D-видами и интерьерами пассажирских и служебных вагонов. Настоящие смены комплектаций, анимация людей, кранов, дыма и демонстрации движения.
+- 10 специализаций машинистов с индивидуальным наймом, назначением, 20 уровнями и экономическими бонусами. 25 остановок с 20 уровнями, модернизированные рельсы, вокзалы и инфраструктура.
+- Бесконечные циклы престижа после выполнения отраслевых целей, +40% базового дохода, +5% скорости, +250 стартовых ЖК за цикл. Сбрасывается только Ж/Д после подтверждения. Совместимость с предыдущими сохранениями, исправлен недостижимый ценовой потолок терминалов. Данные демонстрационного /railway-preview.html находятся только в памяти страницы.
+- Локально проверены все 100 моделей на начальном и максимальном уровне, 35 типов вагонов, интерьеры, 25 остановок, 10 машинистов, миграция, доход, назначение, покупка и три последовательных престижа. Main без изменений.
