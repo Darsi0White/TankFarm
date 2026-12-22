@@ -1,7 +1,7 @@
 /* TankFarm staging: procedural realtime 3D railway renderer.
    All 100 slots produce distinct interactive 3D variants, not faithful scanned replicas.
    Uses real Three.js meshes and animated rolling stock. */
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+import * as THREE from './tf2/three.module.js';
 
 const materials=new Map();
 function material(color,metalness=.35,roughness=.55){
