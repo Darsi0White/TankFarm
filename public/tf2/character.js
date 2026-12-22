@@ -1,7 +1,7 @@
 import {CATEGORIES,STATS,NODES,NODE_MAP,SLOTS,ITEMS,ITEM_MAP,APPEARANCE,normalize,bonuses,available} from './character-data.js';
 import {mountCharacter} from './character-3d.js';
 const staging=window.__TANKFARM_DEV_ALLOWED__===true&&location.hostname==='tankfarm-staging.cvote3.workers.dev';
-const demo=location.pathname.endsWith('/character-preview.html');
+const demo=/^\/character-preview(?:\.html)?\/?$/.test(location.pathname);
 const active=staging||demo;
 const money=x=>Math.round(x).toLocaleString('ru-RU'),pct=x=>(x*100).toLocaleString('ru-RU',{maximumFractionDigits:2})+'%';
 const h=(tag,parent,content,cls)=>{let e=document.createElement(tag);if(cls)e.className=cls;if(content!==undefined)e.textContent=content;if(parent)parent.append(e);return e};
