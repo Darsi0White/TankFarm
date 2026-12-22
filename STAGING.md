@@ -130,3 +130,9 @@
 - Ж/Д: исправлен порядок слоёв относительно карты 2.0; тестовый вход доступен с любого уровня (прежнее требование 700 снято только для staging). Импорт Three.js локальный; неполные старые сохранения нормализуются без сброса валидных данных.
 - Перчатки: отдельная увеличенная игровая область, подписи контуров, полноценные непрерывные жесты с обработкой быстрых перемещений, завершённый провод не сбрасывается от дальнейшего движения пальца. Можно вернуться к существующему проводу и очистить выбранный контур.
 - Локальные тесты: 15 дверей и 9 схем перчаток за три года; все 20 танковых уровней, отсутствие пассивной энергии; подъём 1000 м и 10 попаданий по дракону; посев и сбор всех пяти видов цветов; открыть/закрыть Ж/Д на первом уровне с тестовым сохранением. Первые кадры игровых холстов отрисованы. Для живой проверки входа/мобильных жестов нужен тестовый аккаунт.
+
+### 2026-12-22 — railway V6 (staging only)
+- Replaced railway viewer with estate-style bevelled Three.js rolling-stock and station dioramas: 100 procedural locomotive variants, 15 wagon types, mechanical/cosmetic module details, station/infrastructure growth, full-consist and locomotive views, catalogue inspection, interactive camera and instanced static meshes.
+- Incremental economy V2 keeps existing railway save, adds bulk terminal purchases, ×2.5 production milestones every 10 terminal levels, park/logistics bonuses, correct offline manager credit, automatic dispatch/repair and incremental warehouse/route progression. Existing exchange is unchanged.
+- Checked all 100 models at starter/max upgrades, 15 wagon types at starter/max level, five station stages, manual purchase/collection, offline collection/manager, automatic dispatch and milestones using local Three.js and a VM test.
+- The railway guard remains staging-host-only; production main not amended.
