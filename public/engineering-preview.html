@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>TankFarm — проверка испытаний</title>
+<link rel="stylesheet" href="/festivals.css?v=20261222-engineering-v4">
+<style>body{margin:0;background:#101b25;color:#efe9dd;font:15px system-ui}#tfFestival{position:relative;min-height:100vh;background:#101b25;backdrop-filter:none}.festPreviewNav{display:flex;flex-wrap:wrap;gap:6px;margin:15px 0}.festPreviewNav label{display:flex;align-items:center;gap:5px}.festPreviewNav select{max-width:180px}.festPreviewStage{max-width:860px;margin:auto}.festPreviewStage h2{margin-top:0}</style></head>
+<body><main id="tfFestival"><div class="festPanel"><h1>Проверка испытаний</h1><p>Только тестовая версия. Здесь можно проверить модель и механику без изменения игрового прогресса.</p><div class="festPreviewNav"><button id="suitBtn">Скафандр в 3D</button><label>Космонавтика <select id="space"><option value="0">Шлем</option><option value="1">Корпус</option><option value="2">Перчатки</option><option value="3">Ботинки</option><option value="4">Ранец</option></select></label><button id="startSpace">Начать испытание</button><label>Строительство <select id="tower"></select></label><button id="startTower">Начать строительство</button></div><div id="previewRoot" class="festPreviewStage"></div></div></main>
+<script src="/festival-art.js?v=20261222-events-v3"></script><script src="/festival-games.js?v=20261222-engineering-v4"></script>
+<script type="module">
+const root=document.getElementById('previewRoot'),tower=document.getElementById('tower');
+if(location.hostname!=='tankfarm-staging.cvote3.workers.dev'){document.body.textContent='Доступно только в тестовой версии.'}
+else{
+ let current=null,serial=0;
+ for(let i=1;i<=20;i++){let o=document.createElement('option');o.value=i;o.textContent='Дом '+i;tower.append(o)}
+ const reset=()=>{serial++;current?.stop?.();current?.dispose?.();current=null;root.replaceChildren()};
+ const finish=(ok,msg)=>{let p=document.createElement('p');p.textContent=(ok?'Победа: ':'Попробуй снова: ')+msg;root.append(p)};
+ async function suit(){reset();let req=serial;let card=document.createElement('section');card.className='festSuitStudio';root.append(card);let host=document.createElement('div');host.className='festSuitStage';card.append(host);let msg=document.createElement('p');msg.className='festSuitHint';msg.textContent='Загрузка…';card.append(msg);
+ try{const m=await import('/tf2/spacesuit3d.js?v=20261222-suit-v4');if(req!==serial)return;current=m.mountSpacesuit(host,[0,1,2,3,4]);msg.textContent='Перетащи модель, чтобы повернуть её.'}catch(e){if(req===serial){msg.textContent='3D недоступно: '+e.message;console.error(e)}}
+ }
+ document.getElementById('suitBtn').onclick=suit;document.getElementById('startSpace').onclick=()=>{reset();TFFestivalGames.setSeason(2027);current=TFFestivalGames.engineering(root,+document.getElementById('space').value,finish)};document.getElementById('startTower').onclick=()=>{reset();current=TFFestivalGames.tower(root,+tower.value,finish)};suit();
+}
+</script></body></html>
