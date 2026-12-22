@@ -1,7 +1,7 @@
 /* TankFarm — original editable, anatomically proportioned studio character. */
 import * as T from './three.module.js';
-import {sculptFace,sculptHand,tailoredTop,tailoredPants} from './character-real.js?v=8';
-import {ITEM_MAP,APPEARANCE} from './character-data.js?v=20261222-hero-v8';
+import {sculptFace,sculptHand,tailoredTop,tailoredPants} from './character-real.js?v=9';
+import {ITEM_MAP,APPEARANCE} from './character-data.js?v=20261222-hero-v9';
 const PI=Math.PI, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const col=(c,k)=>new T.Color(c).multiplyScalar(k);
 function mat(c,rough=.7,metal=0){return new T.MeshStandardMaterial({color:c,roughness:rough,metalness:metal})}
@@ -24,7 +24,7 @@ function clothes(x,k){return ITEM_MAP.get(x.equipped?.[k])||ITEM_MAP.get(k+'-0-0
 export function createCharacter(x){
  const ap={...APPEARANCE,...x.appearance},hero=new T.Group(),body=new T.Group();hero.add(body);
  const female=x.gender==='female',scaleH=(female?.965:1)*(.90+ap.height*.20),frame=.87+ap.body*.25;body.scale.set(frame,scaleH,1);
- const skin=new T.MeshPhysicalMaterial({color:ap.skin,roughness:.59,clearcoat:.06,clearcoatRoughness:.8}),skinShadow=mat(col(ap.skin,.75),.75),skinLight=mat(col(ap.skin,1.08),.72),lip=mat(col(ap.skin,female?.63:.68),.52),hair=new T.MeshPhysicalMaterial({color:ap.hairColor,roughness:.50,anisotropy:.42,clearcoat:.10,clearcoatRoughness:.53}),hairHi=new T.MeshPhysicalMaterial({color:col(ap.hairColor,1.16),roughness:.51,anisotropy:.38}),white=mat('#e7e2da',.32),iris=mat(ap.eye,.3),pupil=mat('#161b1b',.25),steel=mat('#b4b8b2',.25,.78),gold=mat('#c5a15e',.27,.72),black=mat('#20272a',.75);
+ const skin=new T.MeshPhysicalMaterial({color:ap.skin,roughness:.59,clearcoat:.06,clearcoatRoughness:.8}),skinShadow=mat(col(ap.skin,.75),.75),skinLight=mat(col(ap.skin,1.08),.72),lip=mat(col(ap.skin,female?.63:.68),.52),hair=new T.MeshPhysicalMaterial({color:ap.hairColor,roughness:.72,anisotropy:.18,clearcoat:.02,clearcoatRoughness:.75}),hairHi=new T.MeshPhysicalMaterial({color:col(ap.hairColor,1.16),roughness:.76,anisotropy:.12}),white=mat('#e7e2da',.32),iris=mat(ap.eye,.3),pupil=mat('#161b1b',.25),steel=mat('#b4b8b2',.25,.78),gold=mat('#c5a15e',.27,.72),black=mat('#20272a',.75);
  const skinTexture=texture(3,'skin');skin.map=skinTexture;skin.bumpMap=skinTexture;skin.bumpScale=.00023;const hairTexture=texture(7,'hair');hair.map=hairTexture;hair.bumpMap=hairTexture;hair.bumpScale=.00055;hairHi.map=hairTexture;hairHi.bumpMap=hairTexture;hairHi.bumpScale=.00046;
  const top=clothes(x,'top'),bottom=clothes(x,'bottom'),shoes=clothes(x,'shoes'),ht=clothes(x,'hair'),glass=clothes(x,'glasses'),hat=clothes(x,'hat'),beard=clothes(x,'beard'),neck=clothes(x,'neck'),watch=clothes(x,'watch'),bag=clothes(x,'bag'),ear=clothes(x,'ear'),dress=clothes(x,'dress'),hosiery=clothes(x,'hosiery'),clip=clothes(x,'hairClip'),ring=clothes(x,'ring'),bracelet=clothes(x,'bracelet'),belt=clothes(x,'belt');
  const wearingDress=female&&dress.style>0,upper=wearingDress?dress:top,k=upper.kind,old=upper.kind==='legacy',shirt=cloth(upper.color,upper.style+upper.variant,k),pants=cloth(bottom.color,bottom.style+20,bottom.kind),shoe=new T.MeshPhysicalMaterial({color:shoes.color,roughness:.43,clearcoat:.32,clearcoatRoughness:.36}),shade=mat(col(upper.color,.66),.75),stitch=mat(col(upper.color,1.24),.83),denimSeam=mat(col(bottom.color,1.18),.8);
@@ -32,7 +32,7 @@ export function createCharacter(x){
  const coat=!wearingDress&&(old?[7,8,9,10,11,13,14,15].includes(top.style):['cardigan','windbreaker','tracksuit','beltCoat','bomber','tuxedo'].includes(k)),long=!wearingDress&&(old?[10,11,13].includes(top.style):['beltCoat','tunic'].includes(k)),short=old?[0,2,3,12].includes(top.style):['fittedTee','blouse','puffBlouse','shortShirt','vest','silkShirt','shirtDress','wrapDress','fitFlareDress','laceDress'].includes(k),sleeveless=['cami','tankTop','knitTop','corset','sundress','sheath','cocktail','maxiDress','offshoulder','eveningDress','ballDress','asymDress','vest'].includes(k),straps=['cami','sundress','knitTop','maxiDress','cocktail','eveningDress','asymDress'].includes(k),wide=coat?.014:.001;
  const hem=wearingDress?1.06:long?.87:['cami','knitTop','corset'].includes(k)?1.12:1.04;
  // Separate shoulder, bust, waist and hip contours; garments are ring meshes, not decals.
- surface(body,[[1.36,.067,.057,-.024],[1.405,.061,.057,-.028],[1.46,.054,.052,-.030],[1.492,.049,.048,-.030]],skin);
+
  const torsoRings=[[hem,hem<1.10?hipW*.998:waistW,hem<1.10?hipZ:torsoZ,-.010],[Math.max(hem+.016,1.105),waistW,torsoZ],[1.23,female?.145:.158,chestZ],[1.31,shoulderW,chestZ-.006],[1.365,shoulderW*.90,.083],[1.405,.100,.067],[1.416,.060,.055]];
  if(sleeveless){
   surface(body,[[1.22,female?.15:.159,chestZ-.005],[1.31,shoulderW-.007,chestZ-.008],[1.365,shoulderW*.88,.081],[1.405,.098,.067],[1.416,.061,.055]],skin,48);
@@ -42,7 +42,7 @@ export function createCharacter(x){
   if(k==='offshoulder')for(let d of [-1,1])ball(body,d*shoulderW,1.302,0,.050,.034,.052,shirt);
  }else{
   // Real clothing-helper surface, draped with fabric-specific folds.
-  if(!long)tailoredTop(body,female?'female':'male',shirt,hem,wide,k);
+  if(!long){surface(body,torsoRings.map(([y,rx,rz,z=0])=>[y,rx*.93+wide*.7,rz*.94+wide*.7,z]),shirt,64);tailoredTop(body,female?'female':'male',shirt,hem,wide,k);}
   else surface(body,torsoRings.map(([y,rx,rz,z=0])=>[y,rx+wide,rz+wide,z]),shirt,64,(p,a,j)=>{if(j>0&&j<7){let f=.0035*Math.sin(a*7+j*.83)+.0017*Math.cos(a*13-j*1.35);p[2]+=f*Math.cos(a);p[0]+=f*Math.sin(a)}});
 
  }
@@ -57,7 +57,7 @@ export function createCharacter(x){
   }
   seam(body,[[0,1.26,chestZ+.01],[0,1.16,torsoZ+.01],[0,hem+.025,hipZ+.005]],shade,.0025);
   for(let i=0;i<5;i++)ball(body,.009,1.265-i*.039,Math.max(torsoZ+.012,chestZ-.01),.005,.005,.0028,k==='tuxedo'||old&&[14,15].includes(top.style)?gold:shade)
- }else if(!sleeveless)torus(body,0,1.398,.002,.07,.055,.005,shade).rotation.x=PI/2;
+ }else if(!sleeveless){torus(body,0,1.399,-.006,.074,.063,.005,shade).rotation.x=PI/2;}
  if(coat||old&&top.style===12||['vest','denimShirt','shirtDress'].includes(k))for(let d of [-1,1]){seam(body,[[d*.068,1.17,.109],[d*.13,1.17,.097],[d*.125,1.11,.098],[d*.067,1.11,.108],[d*.068,1.17,.109]],stitch,.0015);seam(body,[[d*.07,1.178,.11],[d*.132,1.178,.099]],shade,.004)}
  if(old&&top.style===6||['windbreaker','bomber','tracksuit'].includes(k)){ball(body,0,1.385,-.078,.103,.08,.063,shirt);for(let d of [-1,1])seam(body,[[d*.044,1.39,.074],[d*.033,1.30,.106]],stitch,.0025)}
  if(old&&[4,5].includes(top.style)||k==='jumper')for(let i=0;i<14;i++){let a=i*PI/7;seam(body,[[Math.sin(a)*.062,1.41,.054*Math.cos(a)],[Math.sin(a)*.062,1.455,.054*Math.cos(a)]],shade,.0018)}
@@ -118,7 +118,7 @@ export function createCharacter(x){
    else if(shoeK!=='heelSandals')tube(body,[[xx-.043,.080,.021],[xx,.094,.035],[xx+.043,.080,.021]],.004,shoe,12)
   }else if(openShoe){ball(body,xx,.025,.048,.053,.016,.105,shoe);const sm=cloth(shoes.color,231+shoes.style);if(shoeK==='slippers'||shoeK==='mules')ball(body,xx,.061,.084,.052,.040,.068,sm);else {tube(body,[[xx-.043,.048,.070],[xx,.083,.061],[xx+.043,.048,.070]],shoeK==='slides'?.018:.010,shoe,14);if(shoeK==='sandals')tube(body,[[xx-.040,.086,-.029],[xx,.104,-.041],[xx+.040,.086,-.029]],.009,shoe,14)}}
   else {const boot=shoeK==='legacy'?[1,3,4,7,8].includes(shoes.style):['ankleBoot','westernBoot','highSneaker'].includes(shoeK);if(boot){let h=shoeK==='westernBoot'?.31:shoeK==='highSneaker'?.18:shoes.style===4?.25:.18;rod(body,[xx,.085,.003],[xx,h,0],.053,.048,shoe);torus(body,xx,h-.006,0,.05,.05,.005,mat(col(shoes.color,.72))).rotation.x=PI/2}
-   const flat=['flats','moccasins'].includes(shoeK);ball(body,xx,.030,.052,.055,.022,.105,black);ball(body,xx,.056,.058,.052,flat?.026:.038,.096,shoe);ball(body,xx,.077,.015,.048,flat?.028:.049,.057,shoe);
+   const flat=['flats','moccasins'].includes(shoeK);ball(body,xx,.030,.052,.055,.022,.105,black);ball(body,xx,.056,.058,.052,flat?.026:.038,.096,shoe);ball(body,xx,.082,.015,.048,flat?.033:.056,.057,shoe);
    if(['flats','moccasins'].includes(shoeK))tube(body,[[xx-.029,.082,.041],[xx,.088,.068],[xx+.029,.082,.041]],.003,white,12);
    else if(shoeK==='brogue'||shoeK==='oxford'||shoeK==='derby'){for(let j=0;j<8;j++){ball(body,xx-.04+j*.012,.081,.099,.003,.002,.002,black)}for(let j=0;j<3;j++)seam(body,[[xx-.023,.105-j*.007,.016+j*.014],[xx+.023,.105-j*.007,.017+j*.014]],shade,.002)}
    else if(!(shoeK==='legacy'&&[2,6,9].includes(shoes.style)))for(let j=0;j<4;j++)seam(body,[[xx-.025,.115-j*.006,.019+j*.013],[xx+.025,.116-j*.006,.024+j*.013]],steel,.0017);
@@ -238,7 +238,7 @@ export function createCharacter(x){
 export function mountCharacter(host,initial){
  const renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(matchMedia('(pointer:coarse)').matches?2:2.6,Math.max(1.35,devicePixelRatio||1)));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  host.replaceChildren(renderer.domElement);const canvas=renderer.domElement;canvas.style.cssText='width:100%;height:100%;display:block;touch-action:none;cursor:grab';const scene=new T.Scene();scene.background=new T.Color('#202a32');scene.fog=new T.Fog('#202a32',5,11);let camera=new T.PerspectiveCamera(31,1,.035,30);
- scene.add(new T.HemisphereLight('#f7eee3','#546675',1.45));const key=new T.DirectionalLight('#fff7ef',3.2);key.position.set(2.7,4.3,4);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-1.5;key.shadow.camera.right=1.5;key.shadow.camera.top=2.2;key.shadow.camera.bottom=-1.7;key.shadow.normalBias=.006;key.shadow.bias=-.00015;key.shadow.radius=3;scene.add(key);let fill=new T.DirectionalLight('#c3ddff',1.18);fill.position.set(-2,2,3);scene.add(fill);let rim=new T.DirectionalLight('#e4d7b4',2.4);rim.position.set(1,2,-3);scene.add(rim);
+ scene.add(new T.HemisphereLight('#f7eee3','#546675',1.45));const key=new T.DirectionalLight('#fff7ef',3.2);key.position.set(2.7,4.3,4);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-1.5;key.shadow.camera.right=1.5;key.shadow.camera.top=2.2;key.shadow.camera.bottom=-1.7;key.shadow.normalBias=.0025;key.shadow.bias=-.00015;key.shadow.radius=3;scene.add(key);let fill=new T.DirectionalLight('#c3ddff',1.18);fill.position.set(-2,2,3);scene.add(fill);let rim=new T.DirectionalLight('#e4d7b4',1.45);rim.position.set(1,2,-3);scene.add(rim);
  const pmrem=new T.PMREMGenerator(renderer),studioEnv=new T.Scene();studioEnv.background=new T.Color('#657079');
  const soft=(x,y,z,w,h,color,intensity)=>{let g=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color}));g.material.color.multiplyScalar(intensity);g.position.set(x,y,z);g.lookAt(0,1,0);studioEnv.add(g)};soft(2,3,3,2.4,3.8,'#fff6e8',2.8);soft(-3,1.8,1,1.7,3,'#d7e9ff',1.8);soft(0,3,-3,3,2,'#fff0cf',2.1);let env=pmrem.fromScene(studioEnv,.05);scene.environment=env.texture;scene.environmentIntensity=.55;dispose(studioEnv);pmrem.dispose();
  const floor=mesh(scene,new T.CylinderGeometry(.63,.67,.09,96),mat('#354d51',.4,.15),0,-.055,0);mesh(scene,new T.CylinderGeometry(.67,.67,.015,96),mat('#b69a66',.38,.66),0,-.105,0);let podiumBand=mesh(scene,new T.TorusGeometry(.635,.008,10,96),mat('#d1bd8f',.36,.62),0,-.02,0);podiumBand.rotation.x=PI/2;const ground=mesh(scene,new T.PlaneGeometry(200,200),mat('#263b43',.92),0,-.125,0);ground.rotation.x=-PI/2;
