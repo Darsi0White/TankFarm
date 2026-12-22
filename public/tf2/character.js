@@ -1,5 +1,5 @@
-import {CATEGORIES,STATS,NODES,NODE_MAP,SLOTS,ITEMS,ITEM_MAP,APPEARANCE,normalize,bonuses,available,compatible,visibleSlots,switchGender,defaults,withItem} from './character-data.js?v=20261222-hero-v10';
-import {mountCharacter} from './character-3d.js?v=20261222-hero-v10';
+import {CATEGORIES,STATS,NODES,NODE_MAP,SLOTS,ITEMS,ITEM_MAP,APPEARANCE,normalize,bonuses,available,compatible,visibleSlots,switchGender,defaults,withItem} from './character-data.js?v=20261222-hero-v11';
+import {mountCharacter} from './character-3d.js?v=20261222-hero-v11';
 const staging=window.__TANKFARM_DEV_ALLOWED__===true&&location.hostname==='tankfarm-staging.cvote3.workers.dev';
 const demo=/^\/character-preview(?:\.html)?\/?$/.test(location.pathname);
 const active=staging||demo;
@@ -24,7 +24,7 @@ function escapeKey(e){if(e.key==='Escape'){e.preventDefault();e.stopImmediatePro
 function open(){
  if(!active)return false;
  close();
- if(!document.getElementById('tfCharStyle')){let css=h('link',document.head);css.id='tfCharStyle';css.rel='stylesheet';css.href='/tf2/character.css?v=20261222-hero-v10'}
+ if(!document.getElementById('tfCharStyle')){let css=h('link',document.head);css.id='tfCharStyle';css.rel='stylesheet';css.href='/tf2/character.css?v=20261222-hero-v11'}
 
  if(!document.getElementById('tfCharStudioRules')){let css=h('style',document.head);css.id='tfCharStudioRules';css.textContent='#tfCharacter .tfCharItem{display:grid;grid-template-columns:74px minmax(0,1fr);align-items:center;min-height:100px;overflow:hidden;padding:7px;column-gap:9px;background:linear-gradient(145deg,#2c424a,#1c3038)}.tfCharSwatch{width:74px;height:85px;overflow:hidden;border-radius:8px;display:grid;place-items:center;min-width:0;box-shadow:inset 0 0 8px #0003}.tfCharSwatch img{width:100%;height:100%;object-fit:cover;max-width:100%;max-height:100%;display:block}.tfCharThumbReady{border-color:#b9c9b17a}.tfCharItems{grid-template-columns:repeat(auto-fill,minmax(182px,1fr))}.tfCharStudio{border-color:#78948e80;box-shadow:0 12px 30px #0006}.tfCharStage{height:min(73vh,760px)}.tfCharPanel{background:linear-gradient(145deg,#20363e,#14262e);box-shadow:0 10px 24px #0004}.tfCharChoice{background:linear-gradient(125deg,#2e4851,#253b40);border-color:#a6a68780}.tfCharItem.chosen{box-shadow:inset 0 0 0 1px #e3c28b}.tfCharTools{background:#203139}.tfCharHeader{background:linear-gradient(110deg,#22363f,#14252d)}@media(max-width:780px){.tfCharItems{grid-template-columns:repeat(2,minmax(0,1fr))}#tfCharacter .tfCharItem{grid-template-columns:50px minmax(0,1fr);min-height:78px;gap:6px;padding:5px}.tfCharSwatch{width:50px;height:65px}.tfCharStage{height:48vh;min-height:300px}}'}
  try{

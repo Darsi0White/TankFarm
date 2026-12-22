@@ -1,7 +1,7 @@
 /* TankFarm — original editable, anatomically proportioned studio character. */
 import * as T from './three.module.js';
-import {sculptFace,sculptHand,sculptArm,tailoredTop,tailoredPants} from './character-real.js?v=10';
-import {ITEM_MAP,APPEARANCE} from './character-data.js?v=20261222-hero-v10';
+import {sculptFace,sculptHand,sculptArm,tailoredTop,tailoredPants} from './character-real.js?v=11';
+import {ITEM_MAP,APPEARANCE} from './character-data.js?v=20261222-hero-v11';
 const PI=Math.PI, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const col=(c,k)=>new T.Color(c).multiplyScalar(k);
 function mat(c,rough=.7,metal=0){return new T.MeshStandardMaterial({color:c,roughness:rough,metalness:metal})}
@@ -57,7 +57,7 @@ export function createCharacter(x){
   }
   seam(body,[[0,1.26,chestZ+.01],[0,1.16,torsoZ+.01],[0,hem+.025,hipZ+.005]],shade,.0025);
   for(let i=0;i<5;i++)ball(body,.009,1.265-i*.039,Math.max(torsoZ+.012,chestZ-.01),.005,.005,.0028,k==='tuxedo'||old&&[14,15].includes(top.style)?gold:shade)
- }else if(!sleeveless){torus(body,0,1.399,-.006,.074,.063,.005,shade).rotation.x=PI/2;}
+ }else if(!sleeveless&&long){torus(body,0,1.399,-.006,.074,.063,.005,shade).rotation.x=PI/2;}
  if(coat||old&&top.style===12||['vest','denimShirt','shirtDress'].includes(k))for(let d of [-1,1]){seam(body,[[d*.068,1.17,.109],[d*.13,1.17,.097],[d*.125,1.11,.098],[d*.067,1.11,.108],[d*.068,1.17,.109]],stitch,.0015);seam(body,[[d*.07,1.178,.11],[d*.132,1.178,.099]],shade,.004)}
  if(old&&top.style===6||['windbreaker','bomber','tracksuit'].includes(k)){ball(body,0,1.385,-.078,.103,.08,.063,shirt);for(let d of [-1,1])seam(body,[[d*.044,1.39,.074],[d*.033,1.30,.106]],stitch,.0025)}
  if(old&&[4,5].includes(top.style)||k==='jumper')for(let i=0;i<14;i++){let a=i*PI/7;seam(body,[[Math.sin(a)*.062,1.41,.054*Math.cos(a)],[Math.sin(a)*.062,1.455,.054*Math.cos(a)]],shade,.0018)}
@@ -106,6 +106,7 @@ export function createCharacter(x){
    if([2,4,10].includes(bottom.style)&&bk==='legacy'||bk==='cargoShort'){ball(body,d*(legX+.027),Math.max(pantHem+.045,.68),.069,.043,.053,.012,pants);seam(body,[[d*(legX-.004),Math.max(pantHem+.08,.716),.079],[d*(legX+.061),Math.max(pantHem+.08,.716),.068],[d*(legX+.058),Math.max(pantHem+.043,.645),.069]],denimSeam,.002)}
    if(pantHem>.106){let rr=leg[0];torus(body,xx,pantHem+.004,rr[3],rr[1],rr[2],.003,denimSeam).rotation.x=PI/2}
   }
+  if(!isSkirt&&pantHem<=.106){let cuffX=d*(female?.077:.082),cuffZ=female?.022:.005,cuffR=female?.040:.044,cuffExtra=bk==='flare'?.028:bk==='wideLeg'?.020:bk==='leggings'?.002:bk==='joggers'?.008:.008;surface(body,[[.109,cuffR+cuffExtra,.060+cuffExtra,cuffZ,cuffX],[.12,cuffR+cuffExtra+.001,.060+cuffExtra+.001,cuffZ,cuffX],[.145,cuffR+cuffExtra,.055+cuffExtra,cuffZ,cuffX],[.168,cuffR+cuffExtra-.003,.052+cuffExtra,cuffZ,cuffX]],pants,48,(p,a,j)=>{if(j>0)p[2]+=.0013*Math.sin(a*6+j)});}
   // Anatomical feet with visibly different closed shoes, open shoes, soles and heel shapes.
   const bare=shoeK==='bare',openShoe=['slides','sandals','heelSandals','mules','slippers'].includes(shoeK),footSkin=hosiery.style&&['ankleSock','crewSock','sportSock','kneeSock','stocking','sheerTights','opaqueTights','stripeSock','laceStocking'].includes(hosiery.kind)&&bare?mat(hosiery.color):skin;
   if(bare||openShoe||heels){ball(body,xx,.063+heelHeight*.42,.044,.043,.038,.086,footSkin);for(let j=0;j<5;j++)ball(body,xx+(j-2)*.014,.042,.116-(j>2?(j-2)*.009:0),.010,.012,.018-j*.001,footSkin);ball(body,xx,.086+heelHeight*.45,-.005,.039,.047,.046,footSkin)}
