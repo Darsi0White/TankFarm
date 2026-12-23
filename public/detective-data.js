@@ -2,7 +2,7 @@
 export const DETECTIVE_LEVEL=400;
 const obj=(id,n,kind,x,z,desc,detail,clue=true)=>({id,n,kind,x,z,desc,detail,clue});
 export const CASES=[
- {id:'night',title:'Последняя смена',unlock:400,reward:95000,brief:'Хранителя музея нашли погибшим после закрытия. Причина и обстоятельства устанавливаются экспертами. Твоя задача — выяснить, кто оказался причастен к происшествию, и собрать доказательства. Три человека утверждают, что ушли до полуночи.',
+ {id:'night',title:'Последняя смена',unlock:400,reward:4000,brief:'Хранителя музея нашли погибшим после закрытия. Причина и обстоятельства устанавливаются экспертами. Твоя задача — выяснить, кто оказался причастен к происшествию, и собрать доказательства. Три человека утверждают, что ушли до полуночи.',
  rooms:[
  {n:'Кабинет хранителя',theme:'office',objects:[
  obj('note','Сверток на столе','paper',-.72,-.05,'Записка с пометками хранителя.','Хранитель назначил встречу с Павлом в 22:15. В записке: «Сверить недостачу, вызвать комиссию».'),
@@ -24,7 +24,7 @@ export const CASES=[
  {id:'marina',n:'Марина · реставратор',say:'В 22:07 я была на встрече в другом учреждении. Хранителя в тот вечер не видела.',contradict:'receipt',reply:'Квитанция подтверждает время и место встречи.'},
  {id:'anton',n:'Антон · сотрудник охраны',say:'В 21:56 закончил смену и ушёл к трамваю.',contradict:'ticket',reply:'Да, билет принадлежит мне; я уехал в 22:05.'}],
  required:['note','folder','log','camera','audio'],culprit:'pavel',reason:'Скрытая недостача и ложное алиби',reasons:['Случайная ссора из-за графика','Скрытая недостача и ложное алиби','Ошибка показаний часов'],verdict:'Павел дал ложное алиби. Показания, документы и запись дают основание передать материалы следствию. Окончательный судебный вывод остаётся за судом.'},
- {id:'exhibit',title:'Исчезнувший экспонат',unlock:450,reward:125000,brief:'Из закрытой витрины исчез старинный компас. Витрина не разбита, ключи находились у сотрудников. Установи, кто забрал экспонат.',
+ {id:'exhibit',title:'Исчезнувший экспонат',unlock:450,reward:5000,brief:'Из закрытой витрины исчез старинный компас. Витрина не разбита, ключи находились у сотрудников. Установи, кто забрал экспонат.',
  rooms:[{n:'Выставочный зал',theme:'gallery',objects:[
  obj('display','Пустая витрина','case',-.60,-.18,'Замок и подставка.','Замок открыт штатным ключом. На подставке нет повреждений.'),
  obj('label','Бирка экспоната','paper',.53,.28,'Откреплённая карточка.','Инвентарный номер К-217, уникальная метка корпуса.'),
@@ -39,7 +39,7 @@ export const CASES=[
  obj('tools','Инструменты','tools',1.9,-1.08,'Починка упаковок.','Ничего подозрительного.',false)]}],
  suspects:[{id:'denis',n:'Денис · экскурсовод',say:'Я не брал ключ и не отправлял посылок.',contradict:'keys',reply:'Я брал ключ, но не хотел об этом говорить.'},{id:'vera',n:'Вера · смотритель',say:'Ключи фиксируются в журнале. Я в тот вечер не брала ключ.',contradict:'keys',reply:'Реестр подтверждает мои слова.'},{id:'oleg',n:'Олег · курьер',say:'Принял обычную закрытую коробку, не знал содержимого.',contradict:'manifest',reply:'Это действительно отправление Дениса.'}],
  required:['display','label','keys','chat','parcel','manifest'],culprit:'denis',reason:'Ключ и опознанный экспонат в его посылке',reasons:['Ключ и опознанный экспонат в его посылке','Подозрительная сумка','Пустая витрина сама по себе'],verdict:'Витрина открыта ключом Дениса, а компас с уникальной меткой найден в его отправлении. Материалы переданы администрации и следствию.'},
- {id:'signal',title:'Сбой на станции',unlock:550,reward:180000,brief:'В ночь перед важным рейсом система диспетчерской перестала получать данные. Никто не пострадал, однако доставка остановилась. Найди, кто внёс неразрешённое изменение.',
+ {id:'signal',title:'Сбой на станции',unlock:550,reward:6000,brief:'В ночь перед важным рейсом система диспетчерской перестала получать данные. Никто не пострадал, однако доставка остановилась. Найди, кто внёс неразрешённое изменение.',
  rooms:[{n:'Диспетчерская',theme:'hall',objects:[
  obj('screen','Терминал','monitor',-.68,-.22,'Журнал электронных событий.','Журнал показывает изменение под учётной записью Тимура в 19:32.'),
  obj('shift','График смен','folder',.53,-.2,'Смены персонала.','Тимур отвечал за терминал с 19:00 до 20:00.'),
@@ -77,11 +77,37 @@ export const bureauLevel=s=>Math.min(BUREAU_TIERS.length,Math.max(1,Math.floor(N
 export const solvedCount=s=>Object.values(s?.cases||{}).filter(x=>x?.solved===true).length;
 export function upgradeBureau(farm){const s=farm.detective??={},lv=bureauLevel(s),next=BUREAU_TIERS[lv];if(!next||solvedCount(s)<next.solved||!Number.isFinite(farm.coins)||farm.coins<next.cost)return false;farm.coins-=next.cost;s.level=lv+1;return true}
 
+export const WEEKLY_COIN_LIMIT=10000;
 export const WEEK_MS=7*24*60*60*1000;
 export const WEEK_EPOCH=Date.parse('2026-12-21T00:00:00+04:00');
 export const currentWeek=(ms=Date.now())=>Math.max(0,Math.floor((Number(ms)-WEEK_EPOCH)/WEEK_MS));
 export const weekDate=w=>new Date(WEEK_EPOCH+w*WEEK_MS+4*3600000).toISOString().slice(0,10);
 export const nextWeekAt=(ms=Date.now())=>WEEK_EPOCH+(currentWeek(ms)+1)*WEEK_MS;
+// All paid cases share the budget of the week of completion, not the week of issue.
+// Historical ledgers persist so opening archived cases or changing the preview date
+// cannot reset a previously used week's budget.
+export function rewardBudget(s,ms=Date.now()){
+ const week=currentWeek(ms),raw=Number(s?.rewardWeeks?.[String(week)]??0);
+ const earned=Number.isFinite(raw)?Math.min(WEEKLY_COIN_LIMIT,Math.max(0,Math.floor(raw))):0;
+ return {week,limit:WEEKLY_COIN_LIMIT,earned,remaining:WEEKLY_COIN_LIMIT-earned}
+}
+export function caseReward(s,c,ms=Date.now()){
+ if(s?.cases?.[c.id]?.solved)return 0;
+ const nominal=Number(c.reward);
+ return Number.isFinite(nominal)?Math.min(Math.max(0,Math.floor(nominal)),rewardBudget(s,ms).remaining):0
+}
+export function submitConclusion(farm,c,suspect,reason,chosen,ms=Date.now()){
+ if(!Number.isFinite(farm.coins)||!Number.isFinite(ms))return {ok:false,why:'Не удалось определить баланс или дату. Попробуй снова.'};
+ const s=farm.detective??={},p=initCase(s,c.id);
+ const budget=rewardBudget(s,ms),paid=caseReward(s,c,ms);
+ const result=judge(p,c,suspect,reason,chosen);
+ if(!result.ok)return result;
+ if(!s.rewardWeeks||typeof s.rewardWeeks!=='object'||Array.isArray(s.rewardWeeks))s.rewardWeeks={};
+ s.rewardWeeks[String(budget.week)]=budget.earned+paid;
+ p.rewardPaid=paid;p.rewardWeek=budget.week;
+ farm.coins+=paid;
+ return {...result,paid,remaining:budget.remaining-paid}
+}
 const stories=[
  // Each storyline has a distinct location, objective, forensic objects and explanation.
  {title:'Пропажа в оранжерее',kind:'lost',place:'Оранжерея',archive:'Кабинет ботаника',third:'Склад коллекций',item:'редкий образец орхидеи',label:'О-17',roles:['садовник','куратор коллекции','кладовщик'],brief:'Один из редких образцов исчез перед выставкой. Нужно установить, кто перенёс растение без разрешения.',reason:'Несогласованное перемещение образца с совпадающей маркировкой',alt:['Пересортица при поливе','Ошибка при подсчёте растений'],motive:'В служебной записке указано намерение скрыть образец до окончания проверки.'},
@@ -133,7 +159,7 @@ export function weeklyCase(w){
  say:i===who?'Не имею отношения к записи '+code+'. Ничего в этот день не менялось.':i===other[0]?'Я находился в другом подразделении. Могу подтвердить свою смену.':'Я видел независимый отчёт, но не участвовал в его подготовке.',
  contradict:i===who?'record':i===other[0]?'alibi':'proof',
  reply:i===who?'Да, запись моя. Разрешение на изменение не получено; первое показание было неточным.':i===other[0]?'График подтверждает моё местонахождение.':'Отчёт передан независимой проверкой, его данные можно сверить.'}));
- return {id:'week-'+w,title:story.title,week:w,date:weekDate(w),unlock:DETECTIVE_LEVEL,reward:145000+(w%stories.length)*11000,brief:story.brief,rooms,suspects,required:['origin','label','record','note','alibi','proof','audit'],culprit:'person'+who,reason:story.reason,reasons:shuffled([story.reason,...story.alt],r),verdict:'Материалы дела № '+code+' подтверждают вывод о причастности сотрудника «'+actor+'». Обстоятельства зафиксированы, материалы переданы на дальнейшее рассмотрение.'};
+ return {id:'week-'+w,title:story.title,week:w,date:weekDate(w),unlock:DETECTIVE_LEVEL,reward:WEEKLY_COIN_LIMIT,brief:story.brief,rooms,suspects,required:['origin','label','record','note','alibi','proof','audit'],culprit:'person'+who,reason:story.reason,reasons:shuffled([story.reason,...story.alt],r),verdict:'Материалы дела № '+code+' подтверждают вывод о причастности сотрудника «'+actor+'». Обстоятельства зафиксированы, материалы переданы на дальнейшее рассмотрение.'};
 }
 export function listCases(s,ms=Date.now()){
  const w=currentWeek(ms),weeks=new Set();for(let i=Math.max(0,w-11);i<=w;i++)weeks.add(i);
