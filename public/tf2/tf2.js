@@ -660,7 +660,7 @@ let estateArt=null,estateArtLoading=false,estateArtFailed=false,estateArtRequest
 function disposeEstateArt(){estateArtRequest++;estateArtLoading=false;if(estateArt){estateArt.dispose();estateArt=null}if(estateCardRAF)cancelAnimationFrame(estateCardRAF);estateCardRAF=0}
 function ensureEstateArt(){
  if(estateArt||estateArtLoading||estateArtFailed||!open)return;
- estateArtLoading=true;const request=++estateArtRequest;import('/tf2/estate-art3d.js?v=20261223-visual-v1').then(m=>m.createEstateArt()).then(r=>{
+ estateArtLoading=true;const request=++estateArtRequest;import('/tf2/estate-art3d.js?v=20261223-unique-v2').then(m=>m.createEstateArt()).then(r=>{
   if(request!==estateArtRequest||!open){r.dispose();return}estateArt=r;estateArtLoading=false;queueEstateCards();renderOnce();
   for(let svg of overlay.querySelectorAll('[data-plot^="t"]')){let i=Number(svg.dataset.plot.slice(1));if(!Number.isFinite(i))continue;let node=svg.querySelector('svg');if(node)node.innerHTML=plotArt(farm.trees[i],farm.tilled?.['t'+i],true,treeInfo)}
  }).catch(e=>{if(request!==estateArtRequest)return;estateArtLoading=false;estateArtFailed=true;console.warn('TankFarm estate artwork',e);for(let c of overlay.querySelectorAll('.tf2ZoneOverview'))c.hidden=true})
