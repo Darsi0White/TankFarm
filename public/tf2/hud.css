@@ -1,0 +1,231 @@
+/* TankFarm · estate HUD and daily visit calendar. All motion is CSS-only;
+   the 3D map keeps its existing renderer and touch interaction. */
+#tf2Overlay{
+ --hud-bg:#152723;--hud-deep:#0b1c19;--hud-surface:#233b34;--hud-line:#426458;
+ --hud-gold:#e5c27e;--hud-gold-light:#fff0c1;--hud-text:#ecf0e2;--hud-muted:#a5baae;
+ --hud-shadow:0 6px 24px #07141070;--hud-radius:12px;
+ color:var(--hud-text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+#tf2Overlay [hidden]{display:none!important}
+#tf2Overlay #tf2Top{
+ flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;
+ padding:9px 16px 10px;background:
+ radial-gradient(ellipse at 2% 0%,#385b3d55,transparent 58%),
+ linear-gradient(160deg,#203b30,#122824 65%,#0d211d);
+ border-bottom:1px solid #6b8266;box-shadow:0 1px 0 #d9c48440,0 8px 26px #081c1970;
+ color:var(--hud-text);z-index:10;
+}
+.tf2HeaderMain{display:flex;align-items:center;gap:10px;flex:0 1 auto;min-width:0}
+#tf2Overlay #tf2Brand{display:flex;align-items:center;gap:9px;color:var(--hud-gold-light);font-size:clamp(15px,1.3vw,20px);line-height:1.04;letter-spacing:1.15px;white-space:nowrap;position:relative;margin-right:3px}
+.tf2BrandEmblem{display:grid;place-items:center;flex:none;width:39px;height:39px;border-radius:12px;border:1px solid #c5a96c;background:linear-gradient(150deg,#76916a,#385843 58%,#253b2d);font-size:22px;box-shadow:inset 0 1px 1px #fff3,0 3px 8px #0005}
+.tf2BrandWord{display:flex;flex-direction:column;gap:4px}
+.tf2BrandWord small{font-size:10px;line-height:1.1;letter-spacing:.5px;font-weight:650;color:#b8cdb8}
+.tf2BrandWord strong{font-weight:900;text-shadow:0 2px 6px #0008}
+#tf2Overlay #tf2Brand[data-district=ЗАРЕЧЬЕ]::after{content:"Заречье";font-size:10px;padding:3px 6px;border:1px solid #849d7358;color:#dfead6;border-radius:5px;letter-spacing:0;align-self:end}
+#tf2Overlay #tf2ProfileButton{
+ position:relative;min-width:156px;max-width:230px;padding:7px 10px!important;
+ background:linear-gradient(145deg,#364c35,#253f30 58%,#1d3529)!important;
+ border:1px solid #bba475!important;color:#f3e7bd!important;
+ border-radius:12px;box-shadow:inset 0 1px 0 #ffffff17,0 3px 8px #0003;
+}
+#tf2Overlay #tf2ProfileButton strong{font-size:12px;font-weight:800;letter-spacing:.12px}
+#tf2Overlay #tf2ProfileButton progress{height:6px;appearance:none;-webkit-appearance:none;background:#102b22;border-radius:8px;overflow:hidden}
+#tf2Overlay #tf2ProfileButton progress::-webkit-progress-bar{background:#102b22}
+#tf2Overlay #tf2ProfileButton progress::-webkit-progress-value{background:linear-gradient(90deg,#ae873b,#ffd78a);border-radius:8px;box-shadow:0 0 6px #ffd78a}
+#tf2Overlay #tf2ProfileButton progress::-moz-progress-bar{background:linear-gradient(90deg,#ae873b,#ffd78a)}
+#tf2Overlay #tf2ProfileButton small{color:#d7e4c4;font-size:10px}
+.tf2Wallet{display:flex;align-items:stretch;gap:5px;min-width:0}
+#tf2Overlay #tf2Coins{
+ display:flex;align-items:center;gap:7px;min-height:44px;padding:5px 10px;border-radius:12px;
+ border:1px solid #a68b4d;background:linear-gradient(130deg,#4c442a,#292d22 70%);box-shadow:inset 0 1px 1px #fff1,0 4px 10px #0004;color:#ffdf91;
+ font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+#tf2Coins>span:last-child{display:flex;flex-direction:column;gap:1px;min-width:0}
+#tf2Coins small{font-size:9px;color:#d5c59d;font-weight:650;line-height:1.2}
+#tf2CoinValue{font-weight:850;font-size:clamp(14px,1.4vw,19px);letter-spacing:.15px;line-height:1.15}
+.tf2CoinIcon{
+ display:grid;place-items:center;flex:none;width:23px;height:23px;border:2px solid #f1ce7b;
+ background:radial-gradient(circle at 30% 25%,#fff4ba,#e6b958 58%,#ad7731);border-radius:50%;
+ color:#8f5a1b;font-size:17px;font-weight:900;box-shadow:inset 0 0 0 2px #ac7c35,0 2px 5px #0005;
+}
+#tf2Overlay #tf2OnlineGame{
+ display:flex;align-items:center;gap:4px;min-height:30px;padding:5px 9px;border-radius:10px;
+ background:#102a22;border-color:#416649;color:#bbe2b3;font-size:11px;white-space:nowrap;font-weight:650;
+}
+#tf2Overlay #tf2Community{
+ display:flex;gap:5px;align-items:center;justify-content:flex-end;flex:1 1 auto;flex-wrap:wrap;min-width:0;
+}
+#tf2Overlay #tf2Community button,#tf2Overlay #tf2Controls button,#tf2Overlay #tf2TouchModes button,
+#tf2Overlay #tf2InteriorBar button,#tf2Overlay #tf2ProfileClose,#tf2Overlay #tf2DailyVisit,
+#tf2Overlay .tfVisitCard button{
+ position:relative;display:inline-flex;align-items:center;justify-content:center;gap:5px;
+ min-width:0;min-height:38px;padding:7px 11px;border:1px solid #5b7c69;border-radius:10px;
+ color:var(--hud-text);background:linear-gradient(165deg,#395549,#203c33);
+ box-shadow:inset 0 1px 0 #fff2,0 2px 6px #071a184c;
+ font-family:inherit;font-size:12px;font-weight:750;line-height:1.1;text-shadow:0 1px 2px #0004;
+ transition:transform .14s cubic-bezier(.15,.8,.25,1.2),background .18s,border-color .18s,box-shadow .18s,filter .18s;
+ -webkit-tap-highlight-color:transparent;touch-action:manipulation;cursor:pointer;white-space:nowrap;
+}
+@media(hover:hover){
+ #tf2Overlay #tf2Community button:hover,#tf2Overlay #tf2Controls button:hover,#tf2Overlay #tf2TouchModes button:hover,#tf2Overlay #tf2InteriorBar button:hover,#tf2Overlay #tf2DailyVisit:hover,#tf2Overlay .tfVisitCard button:hover,#tf2Overlay #tf2ProfileButton:hover{
+  transform:translateY(-1px);border-color:#e0bf79;filter:brightness(1.13);box-shadow:inset 0 1px 0 #fff2,0 5px 12px #071a1870;
+ }
+}
+#tf2Overlay button:focus-visible{outline:2px solid #ffe3a0;outline-offset:3px}
+#tf2Overlay #tf2Community button:active,#tf2Overlay #tf2Controls button:active,#tf2Overlay #tf2TouchModes button:active,#tf2Overlay #tf2InteriorBar button:active,#tf2Overlay #tf2DailyVisit:active,#tf2Overlay .tfVisitCard button:active,#tf2Overlay #tf2ProfileButton:active{transform:translateY(2px) scale(.96);box-shadow:inset 0 2px 4px #0005;filter:brightness(.92)}
+#tf2Overlay button:disabled{opacity:.52;filter:saturate(.6);cursor:not-allowed;transform:none!important}
+#tf2Overlay .tf2MailBadge{display:inline-grid;place-items:center;background:linear-gradient(#ff9277,#b93931);min-width:17px;height:17px;padding:1px 4px;border-radius:20px;font-size:10px;font-weight:900;color:#fff;box-shadow:0 0 0 1px #fbb19b}
+#tf2Overlay #tf2Winter{background:linear-gradient(145deg,#497790,#294b61)!important;border-color:#91c7d7!important}
+#tf2Overlay #tf2Love{background:linear-gradient(145deg,#7e4c63,#492c42)!important;border-color:#dd9aba!important}
+#tf2Overlay #tf2Install{color:#c3dfcb}
+#tf2Overlay #tf2Controls{
+ position:absolute;z-index:7;bottom:15px;right:15px;display:flex;flex-wrap:wrap;justify-content:flex-end;
+ gap:5px;width:auto;max-width:calc(100% - 30px);margin:0;padding:7px;border-radius:14px;
+ background:linear-gradient(160deg,#244538ee,#102923ee);border:1px solid #72977a;box-shadow:var(--hud-shadow),inset 0 1px 0 #fff2;
+ touch-action:none;
+}
+#tf2Overlay #tf2Controls button{width:37px;height:37px;min-height:37px;padding:3px;font-size:18px;border-radius:8px}
+#tf2Overlay #tf2Controls #tf2LayoutEdit,#tf2Overlay #tf2Controls #tf2LayoutReset{width:auto;padding:5px 9px;font-size:11px}
+#tf2Overlay #tf2Controls button.active,#tf2Overlay #tf2Controls button[aria-pressed=true],
+#tf2Overlay #tf2TouchModes button.active{background:linear-gradient(145deg,#f3d89a,#be934c)!important;color:#293d2a!important;border-color:#ffedae!important;text-shadow:none}
+#tf2Overlay #tf2TouchModes{top:12px;left:12px;border-radius:13px;border:1px solid #72977a;background:linear-gradient(160deg,#244538ee,#102923ee);box-shadow:var(--hud-shadow);padding:5px;gap:5px}
+#tf2Overlay #tf2TouchModes button{min-width:85px;min-height:36px;font-size:12px}
+#tf2Overlay #tf2District:not([hidden]),#tf2Overlay #tf2Rail:not([hidden]),#tf2Overlay #tf2Space:not([hidden]){border-radius:10px;box-shadow:var(--hud-shadow),inset 0 1px 0 #fff2;transition:transform .15s,filter .15s}
+#tf2Overlay #tf2District:active,#tf2Overlay #tf2Rail:active,#tf2Overlay #tf2Space:active{transform:scale(.97)}
+#tf2Overlay #tf2Help{background:#173227e6;border-color:#77947a95;border-radius:10px;padding:8px 10px;max-width:300px;bottom:15px;font-size:11px;color:#e0e9ce;box-shadow:0 3px 10px #0003}
+#tf2Overlay #tf2Info{bottom:75px;border-radius:12px;box-shadow:var(--hud-shadow)}
+#tf2Overlay #tf2LayoutNotice{border-radius:11px;box-shadow:var(--hud-shadow)}
+#tf2Overlay #tf2Bottom{flex:none;padding:6px 15px;gap:8px;color:#b6cbb7;font-size:11px;background:linear-gradient(#1b342a,#122820);border-color:#5e8068}
+#tf2Overlay #tf2Bottom span:last-child{color:#d6e5c6}
+#tf2Overlay #tf2InteriorBar{padding:10px 16px;border-color:#67846d;background:linear-gradient(150deg,#294b3b,#19362c);box-shadow:0 5px 13px #081a1755}
+#tf2Overlay #tf2InteriorBar strong{color:#ffe4a0;letter-spacing:.15px}
+#tf2Overlay #tf2InteriorBar #tf2BackToMap{background:linear-gradient(145deg,#397451,#24513c)!important;border-color:#9cbd8c!important}
+#tf2Overlay #tf2InteriorContent{background:radial-gradient(ellipse at 25% 0%,#304b35 0%,transparent 42%),linear-gradient(180deg,#223d32,#10251f)}
+#tf2Overlay #tf2InteriorContent section,#tf2Overlay #tf2ProfileCard{border-radius:14px}
+#tf2Overlay #tf2ProfileCard{background:linear-gradient(150deg,#294936,#122a20);border-color:#b3b68d;box-shadow:0 20px 70px #0009}
+#tf2Overlay .tf2ProfileHeading{background:linear-gradient(135deg,#405f42,#244331);border-color:#76987c}
+#tf2Overlay #tf2ProfileClose{min-height:35px;min-width:35px;padding:4px}
+#tf2Overlay #tf2InteriorContent button:not(.tf2AnimalCard):not(.fieldtile):not(.tf2ZoneTile){transition:filter .13s,transform .13s}
+#tf2Overlay #tf2InteriorContent button:not(:disabled):active{filter:brightness(.85);transform:scale(.98)}
+/* Flame: four small, animated layers rather than an emoji recolor. */
+#tf2Overlay #tf2DailyVisit{min-height:44px;min-width:60px;padding:4px 8px;gap:4px;color:#eee8d7;background:linear-gradient(145deg,#37473f,#22342c);border-color:#6e8a73}
+#tf2Overlay #tf2DailyVisit[data-tier=blue]{background:linear-gradient(145deg,#233e58,#1a2e3b);border-color:#658eae}
+#tf2Overlay #tf2DailyVisit[data-tier=orange]{background:linear-gradient(145deg,#58432b,#322a22);border-color:#ba925f}
+#tf2Overlay #tf2DailyVisit[data-tier=red]{background:linear-gradient(145deg,#633831,#382522);border-color:#ca8170}
+.tfVisitLabels{display:flex;flex-direction:column;gap:1px;align-items:flex-start}
+.tfVisitLabels strong{font-size:19px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
+.tfVisitLabels small{font-size:9px;line-height:1.15;color:#d4d7cb;font-weight:600}
+.tfVisitFlame{--flame-a:#b6c2bf;--flame-b:#788985;--flame-core:#e7eeeb;--flame-glow:#a0b7ad88;position:relative;display:inline-block;width:25px;height:31px;flex:none;isolation:isolate;overflow:visible}
+.tfVisitFlame[data-tier=blue]{--flame-a:#a4f3ff;--flame-b:#1879ff;--flame-core:#effcff;--flame-glow:#43a9ffad}
+.tfVisitFlame[data-tier=orange]{--flame-a:#ffda8b;--flame-b:#f76a1b;--flame-core:#fff6c1;--flame-glow:#ffa130b0}
+.tfVisitFlame[data-tier=red]{--flame-a:#ff9e7a;--flame-b:#d92227;--flame-core:#ffe2a4;--flame-glow:#f4413bba}
+.tfVisitFlame i{display:block;position:absolute;pointer-events:none}
+.tfVisitOuter{inset:1px 0 0;background:linear-gradient(180deg,var(--flame-a),var(--flame-b) 58%,var(--flame-a) 100%);clip-path:polygon(52% 0%,61% 20%,57% 34%,79% 23%,77% 42%,94% 63%,96% 76%,84% 90%,61% 100%,32% 98%,12% 87%,4% 68%,12% 49%,23% 60%,31% 39%,42% 28%);transform-origin:50% 95%;animation:tfFlameFlicker 1.15s ease-in-out infinite alternate}
+.tfVisitInner{left:28%;right:24%;top:43%;bottom:3%;background:linear-gradient(var(--flame-core),var(--flame-a));clip-path:polygon(51% 0,68% 32%,81% 23%,98% 70%,83% 92%,51% 100%,19% 91%,0% 71%,16% 43%,33% 55%);transform-origin:50% 95%;animation:tfFlameCore .8s ease-in-out infinite alternate}
+.tfVisitFlame:before{content:"";position:absolute;inset:17% -20% -15%;border-radius:50%;background:radial-gradient(ellipse,var(--flame-glow),transparent 65%);z-index:-1;animation:tfFlameGlow 1.4s ease-in-out infinite alternate}
+.tfVisitSpark{width:3px;height:3px;left:39%;top:12%;border-radius:50%;background:var(--flame-core);box-shadow:0 0 4px var(--flame-a);animation:tfFlameSpark 1.5s ease-out infinite}
+.tfVisitSpark.spark2{left:72%;top:29%;animation-delay:.7s;width:2px;height:2px}
+@keyframes tfFlameFlicker{0%{transform:scale(.91,1.01) rotate(-4deg)}45%{transform:scale(1.05,.94) rotate(3deg)}100%{transform:scale(.98,1.1) rotate(-1deg)}}
+@keyframes tfFlameCore{from{transform:scale(.9,1.06) translateX(-1px)}to{transform:scale(1.13,.91) translateX(1px)}}
+@keyframes tfFlameGlow{from{opacity:.55;transform:scale(.92)}to{opacity:1;transform:scale(1.13)}}
+@keyframes tfFlameSpark{0%{transform:translate(0,7px);opacity:0}25%{opacity:1}100%{transform:translate(-3px,-12px);opacity:0}}
+#tf2Overlay #tf2DailyVisit.tfVisitAwarded{animation:tfVisitPulse 1.25s ease-out}
+@keyframes tfVisitPulse{0%,100%{box-shadow:0 0 0 0 #efd18300}35%{box-shadow:0 0 0 6px #efd18370,0 0 24px #efd183a0}}
+/* Native modal dialog remains independent of the map and its camera controls. */
+#tf2Overlay .tfVisitDialog{width:min(590px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 26px);padding:0;border:1px solid #a8ad7b;border-radius:20px;overflow:auto;background:#142b25;color:#eef2e4;box-shadow:0 22px 100px #000d;overscroll-behavior:contain}
+#tf2Overlay .tfVisitDialog::backdrop{background:#051411b8;backdrop-filter:blur(4px)}
+.tfVisitCard{padding:19px;background:radial-gradient(ellipse at 22% 0%,#34523c 0%,transparent 50%),linear-gradient(160deg,#203e31,#132c25 75%,#10241f);font-size:13px}
+.tfVisitHead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:15px}
+.tfVisitKicker{font-size:10px;font-weight:850;color:#c5cfad;letter-spacing:1.6px}
+.tfVisitTitleWrap h2{color:#fff1c8;font-size:25px;line-height:1.15;margin:3px 0 0;font-weight:850}
+#tf2Overlay .tfVisitClose{min-width:37px;font-size:24px;padding:3px;line-height:1}
+.tfVisitSummary{display:flex;align-items:center;gap:12px;min-height:82px;padding:11px 15px;background:linear-gradient(135deg,#3b4e34,#253d2d 60%,#1b3428);border:1px solid #8b976d;border-radius:14px;box-shadow:inset 0 1px 0 #ffffff20}
+.tfVisitHero{display:grid;place-items:center;width:61px;height:61px;border:1px solid #c4a96b60;border-radius:16px;background:radial-gradient(circle,#87723b45,#23392c);flex:none}
+.tfVisitHero .tfVisitFlame{width:37px;height:45px}
+.tfVisitCurrent{flex:1;min-width:0}
+.tfVisitCurrent strong{font-size:23px;font-weight:900;line-height:1.1;display:block;color:#ffedc5}
+.tfVisitCurrent small,.tfVisitBest small{font-size:11px;color:#bcd0bc;display:block;margin-top:3px}
+.tfVisitBest{flex:none;text-align:right;padding-left:9px;border-left:1px solid #90ab8750}
+.tfVisitBest strong{display:block;font-size:17px;color:#e0e9cf}
+.tfVisitStatus{display:flex;flex-direction:column;gap:4px;padding:11px 13px;margin:10px 0 14px;background:#1a3e2d;border:1px solid #5c9170;border-radius:10px}
+.tfVisitStatus strong{color:#d6edb8;font-size:14px}
+.tfVisitStatus small{font-size:11px;line-height:1.4;color:#c4dbc5}
+.tfVisitStatus.isBroken{background:#493626;border-color:#b89162}
+.tfVisitStatus.isBroken strong{color:#ffe1a0}
+.tfVisitMonth{display:flex;align-items:baseline;justify-content:space-between;margin:9px 0 5px}
+.tfVisitMonth h3{margin:0;font-size:16px;color:#f6e8bf}
+.tfVisitMonth small{font-size:11px;color:#bdcbb7}
+.tfVisitGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.tfVisitWeekday{font-size:11px;text-align:center;padding:3px 0;color:#a8c0ab;font-weight:750}
+.tfVisitDay{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;min-height:59px;padding:5px 2px;border-radius:9px;background:linear-gradient(145deg,#2c4239,#1c312b);border:1px solid #476256;color:#a6b9ad;line-height:1.1}
+.tfVisitDay .tfVisitDate{position:absolute;top:5px;left:6px;font-size:10px;font-weight:800;color:#c7d2c2}
+.tfVisitDay .tfVisitMark{font-size:14px;margin-top:6px;line-height:1.45}
+.tfVisitDay strong{font-size:12px;font-weight:900;color:#ffdf8e}
+.tfVisitDay small{font-size:9px;color:#91aaa0;white-space:nowrap}
+.tfVisitDay.isPaid{background:linear-gradient(145deg,#52623c,#2e4b33 72%);border-color:#9b9d68}
+.tfVisitDay.isPaid .tfVisitMark{color:#b9e3a9;font-weight:900}
+.tfVisitDay.isMissed{background:#1b2c26;border-style:dashed;opacity:.65}
+.tfVisitDay.isToday{outline:2px solid #f2d184;outline-offset:-2px;box-shadow:0 0 11px #e6bd6970}
+.tfVisitRules{margin-top:13px;padding-top:12px;border-top:1px solid #72927850;color:#c2d3bb}
+.tfVisitRules p{font-size:12px;line-height:1.45;margin:0 0 10px}
+.tfVisitRules>small{font-size:10px;display:block;line-height:1.45;color:#9eb8a9;margin-top:7px}
+.tfVisitTiers{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.tfVisitTiers>span{display:flex;align-items:center;gap:3px;font-size:11px;font-weight:700}
+.tfVisitTiers .tfVisitFlame{width:18px;height:22px}
+#tf2Overlay .tfVisitRetry{margin-top:10px;background:#425a35}
+@media(max-width:1180px){
+ #tf2Overlay #tf2Top{gap:7px;padding:8px 12px}
+ .tf2HeaderMain{gap:7px}
+ #tf2Overlay #tf2Community{flex:1 1 100%;justify-content:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#506d5c transparent;padding:2px 1px 3px}
+ #tf2Overlay #tf2Community button{flex:0 0 auto;min-width:70px}
+ #tf2Overlay #tf2Top{flex-wrap:wrap;justify-content:center}
+}
+@media(max-width:670px){
+ #tf2Overlay #tf2Top{padding:7px 7px 4px;gap:5px}
+ .tf2HeaderMain{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand online" "profile wallet";width:100%;gap:5px 7px;align-items:center}
+ #tf2Overlay #tf2Brand{grid-area:brand;font-size:15px;gap:6px}
+ .tf2BrandEmblem{width:29px;height:29px;font-size:17px;border-radius:8px}
+ .tf2BrandWord{gap:2px}.tf2BrandWord small{font-size:9px}
+ #tf2Overlay #tf2OnlineGame{grid-area:online;justify-self:end;padding:4px 7px;min-height:25px;font-size:10px}
+ #tf2Overlay #tf2ProfileButton{grid-area:profile;min-width:0;max-width:none;padding:5px 7px!important;align-self:stretch}
+ #tf2Overlay #tf2ProfileButton strong{font-size:11px;white-space:normal}
+ #tf2Overlay #tf2ProfileButton small{font-size:9px}
+ .tf2Wallet{grid-area:wallet;justify-self:end}
+ #tf2Overlay #tf2Coins{padding:4px 6px;gap:4px;min-height:39px;border-radius:9px}
+ #tf2CoinValue{font-size:14px;max-width:144px;overflow:hidden;text-overflow:ellipsis}
+ .tf2CoinIcon{width:18px;height:18px;font-size:12px;border-width:1px}
+ #tf2Overlay #tf2DailyVisit{min-height:39px;min-width:49px;padding:4px 5px;gap:2px;border-radius:9px}
+ #tf2DailyVisit .tfVisitFlame{width:20px;height:26px}
+ .tfVisitLabels strong{font-size:16px}
+ #tf2Overlay #tf2Community{justify-content:flex-start;gap:4px;min-height:38px}
+ #tf2Overlay #tf2Community button{min-width:68px;min-height:35px;padding:6px 7px;font-size:11px;border-radius:8px}
+ #tf2Overlay #tf2TouchModes{left:7px;top:7px;padding:3px}
+ #tf2Overlay #tf2TouchModes button{min-height:33px;min-width:65px;font-size:11px;padding:4px!important}
+ #tf2Overlay #tf2Controls{right:7px;bottom:8px;padding:5px;gap:4px;max-width:calc(100% - 14px)}
+ #tf2Overlay #tf2Controls button{width:31px;height:34px;min-height:34px;padding:2px;font-size:17px}
+ #tf2Overlay #tf2Controls #tf2LayoutEdit,#tf2Overlay #tf2Controls #tf2LayoutReset{padding:3px 5px;font-size:10px}
+ #tf2Overlay #tf2Help{display:none}
+ #tf2Overlay #tf2Info{bottom:65px;right:7px}
+ #tf2Overlay #tf2Bottom{padding:4px 7px;font-size:9px;gap:4px}
+ #tf2Overlay #tf2Bottom>span:first-child{display:none}
+ #tf2Overlay #tf2InteriorBar{padding:6px 8px;gap:6px}
+ #tf2Overlay #tf2InteriorBar button{font-size:11px;padding:6px 7px}
+ #tf2Overlay #tf2InteriorBar strong{font-size:13px}
+ #tf2Overlay .tfVisitDialog{width:calc(100vw - 18px);max-height:calc(100dvh - 18px);border-radius:15px}
+ .tfVisitCard{padding:12px}
+ .tfVisitTitleWrap h2{font-size:22px}
+ .tfVisitSummary{min-height:70px;padding:8px;gap:7px}
+ .tfVisitHero{width:47px;height:47px}
+ .tfVisitHero .tfVisitFlame{width:30px;height:36px}
+ .tfVisitCurrent strong{font-size:20px}
+ .tfVisitBest strong{font-size:15px}
+ .tfVisitGrid{gap:3px}.tfVisitDay{min-height:49px;border-radius:7px}
+ .tfVisitDay .tfVisitDate{top:3px;left:4px;font-size:9px}
+ .tfVisitDay small{font-size:8px}
+ .tfVisitDay .tfVisitMark{font-size:12px}
+ .tfVisitDay strong{font-size:11px}
+}
+@media(max-width:360px){#tf2CoinValue{max-width:113px;font-size:12px}.tf2Wallet{gap:3px}#tf2Overlay #tf2Community button{min-width:62px}.tfVisitDay small{font-size:7px}.tfVisitCurrent strong{font-size:17px}}
+@media(prefers-reduced-motion:reduce){
+ #tf2Overlay button,.tfVisitFlame *,.tfVisitFlame:before,#tf2Overlay #tf2DailyVisit.tfVisitAwarded{animation:none!important;transition:none!important;transform:none!important}
+}

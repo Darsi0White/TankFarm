@@ -1,3 +1,4 @@
+import {applyDailyVisit,preserveDailyVisit,nextDayAt} from '../public/daily-visit-engine.js';
 
 /* PWA icons: small indexed-color PNGs rendered on-demand.
  * No binaries or external CDN are required; all icons stay same-origin. */
@@ -141,10 +142,27 @@ const row=await get(db,'SELECT count(*) AS n FROM presence WHERE last_seen_ms>?'
 return json({online:Number(row?.n||0),window_seconds:120})
 }
 if(method==='GET'&&route==='/api/save'){const s=await get(db,'SELECT game,revision FROM saves WHERE user_id=?',me.id);if(!s)return json({game:null,revision:0});const since=url.searchParams.get('since');if(since!==null&&/^\d+$/.test(since)&&Number(since)===s.revision)return json({unchanged:true,revision:s.revision});return json({game:JSON.parse(s.game),revision:s.revision})}
+if(method==='POST'&&route==='/api/daily-visit'){
+ const {revision}=await readJson(req);
+ if(!Number.isSafeInteger(revision)||revision<0)throw fail(400,'Неверная версия');
+ for(let attempt=0;attempt<5;attempt++){
+  const row=await get(db,'SELECT game,revision FROM saves WHERE user_id=?',me.id);
+  if(!row)throw fail(404,'Сохранение отсутствует');
+  const game=JSON.parse(row.game),now=Date.now(),visit=applyDailyVisit(game.farm,now);
+  const info={awarded:visit.awarded,day:visit.day,serverNow:now,nextDayAt:nextDayAt(now)};
+  if(!visit.changed)return json({...info,revision:row.revision,...(revision===row.revision?{unchanged:true}:{game})});
+  const result=await run(db,"UPDATE saves SET game=?,revision=revision+1,updated_at=datetime('now') WHERE user_id=? AND revision=?",JSON.stringify(game),me.id,row.revision);
+  if(result.meta.changes)return json({...info,game,revision:row.revision+1});
+ }
+ throw fail(409,'Облако одновременно меняется — повторите позже');
+}
 if(method==='PUT'&&route==='/api/save'){const {game,revision}=await readJson(req);validateGame(game);if(!Number.isSafeInteger(revision)||revision<0)throw fail(400,'Неверная версия');
+const existing=await get(db,'SELECT game,revision FROM saves WHERE user_id=?',me.id);
+if(!existing||existing.revision!==revision)throw fail(409,'Данные уже изменены на другом устройстве — обновите страницу');
+const dailyVisit=preserveDailyVisit(game,JSON.parse(existing.game));
 const result=await run(db,"UPDATE saves SET game=?,revision=revision+1,updated_at=datetime('now') WHERE user_id=? AND revision=?",JSON.stringify(game),me.id,revision);
 if(!result.meta.changes)throw fail(409,'Данные уже изменены на другом устройстве — обновите страницу');
-return json({revision:revision+1})
+return json({revision:revision+1,dailyVisit})
 }
 if(method==='GET'&&route==='/api/players'){const q=(url.searchParams.get('q')||'').trim().slice(0,24).toLowerCase();if(q.length<2)return json({players:[]});const rows=await all(db,"SELECT id,nickname FROM users WHERE nickname_key LIKE ? AND id<>? ORDER BY nickname LIMIT 20",q.replaceAll('%','').replaceAll('_','')+'%',me.id);return json({players:rows})}
 if(method==='GET'&&route==='/api/friends')return json({friends:await friends(env,me.id)});
@@ -201,8 +219,8 @@ throw fail(404,'Маршрут не найден');
 async function serveGame(req,env){
 const me=await requireUser(req,env),save=await get(env.DB,'SELECT game,revision FROM saves WHERE user_id=?',me.id),identity=await get(env.DB,'SELECT tank_nickname FROM users WHERE id=?',me.id);if(!save)throw fail(404,'Сохранение отсутствует');
 const u=new URL(req.url);u.pathname='/legacy.html';const asset=await env.ASSETS.fetch(new Request(u.toString()));if(!asset.ok)throw fail(500,'Игровой файл не найден');
-let html=await asset.text(),serialized=JSON.stringify({game:JSON.parse(save.game),revision:save.revision,userId:me.id,tankNickname:identity?.tank_nickname||null}).replace(/</g,'\\u003c');
-const inject='<script>window.__TANKFARM_ONLINE__='+serialized+';'+"(function(){try{\nconst uid=window.__TANKFARM_ONLINE__.userId;\nconst ownerKey='tankfarm-cloud-owner',priorOwner=localStorage.getItem(ownerKey);\nconst raw=localStorage.getItem('tankfarm-v1');\nif(raw&&(!priorOwner||priorOwner===uid)){\n const old=JSON.parse(raw),incoming=window.__TANKFARM_ONLINE__.game.data;\n if(Array.isArray(old)&&Array.isArray(incoming)){\n  const allIds=new Set(incoming.flatMap(t=>(t.replayIds&&t.replayIds[1])||[]));\n  const missing=old.reduce((n,t)=>n+((t.replayIds&&t.replayIds[1])||[]).filter(id=>!allIds.has(id)).length,0);\n  const oldCount=old.reduce((n,t)=>n+(t.modes&&t.modes[1]||[]).length,0);\n  const cloudCount=incoming.reduce((n,t)=>n+(t.modes&&t.modes[1]||[]).length,0);\n  if(missing>0||(oldCount>cloudCount&&missing===0)){\n   const key='tankfarm-replay-recovery-'+uid;\n   const earlier=localStorage.getItem(key);\n   const earlierCount=earlier?JSON.parse(earlier).data.reduce((n,t)=>n+(t.modes&&t.modes[1]||[]).length,0):0;\n   if(!earlier||oldCount>earlierCount)localStorage.setItem(key,JSON.stringify({data:old,farm:JSON.parse(localStorage.getItem('tankfarm-farm')||'{}'),savedAt:new Date().toISOString(),missingAtStartup:missing,previousOwnerKnown:!!priorOwner}));\n   window.__TANKFARM_RECOVERY_ALERT__=true;\n  }\n }\n}\nlocalStorage.setItem(ownerKey,uid);\n}catch(e){window.__TANKFARM_RECOVERY_ERROR__=String(e)}})();"+';localStorage.setItem("tankfarm-v1",JSON.stringify(window.__TANKFARM_ONLINE__.game.data));localStorage.setItem("tankfarm-farm",JSON.stringify(window.__TANKFARM_ONLINE__.game.farm));</script><script defer src="/game-bridge.js?v=20261222-online"></script><script defer src="/game-ui.js"></script><script defer src="/social-ui.js"></script><script defer src="/newyear2027.js?v=20261222-events-v3"></script><script defer src="/railway.js?v=20261222-rail-v11"></script><script defer src="/seasonal-events.js?v=20261222-events-v3"></script><script defer src="/tf2/tf2.js?v=20261218-name-timer"></script><script defer src="/pwa-install.js?v=20261218-a"></script>';
+let html=await asset.text(),serialized=JSON.stringify({game:JSON.parse(save.game),revision:save.revision,userId:me.id,serverNow:Date.now(),tankNickname:identity?.tank_nickname||null}).replace(/</g,'\\u003c');
+const inject='<script>window.__TANKFARM_ONLINE__='+serialized+';'+"(function(){try{\nconst uid=window.__TANKFARM_ONLINE__.userId;\nconst ownerKey='tankfarm-cloud-owner',priorOwner=localStorage.getItem(ownerKey);\nconst raw=localStorage.getItem('tankfarm-v1');\nif(raw&&(!priorOwner||priorOwner===uid)){\n const old=JSON.parse(raw),incoming=window.__TANKFARM_ONLINE__.game.data;\n if(Array.isArray(old)&&Array.isArray(incoming)){\n  const allIds=new Set(incoming.flatMap(t=>(t.replayIds&&t.replayIds[1])||[]));\n  const missing=old.reduce((n,t)=>n+((t.replayIds&&t.replayIds[1])||[]).filter(id=>!allIds.has(id)).length,0);\n  const oldCount=old.reduce((n,t)=>n+(t.modes&&t.modes[1]||[]).length,0);\n  const cloudCount=incoming.reduce((n,t)=>n+(t.modes&&t.modes[1]||[]).length,0);\n  if(missing>0||(oldCount>cloudCount&&missing===0)){\n   const key='tankfarm-replay-recovery-'+uid;\n   const earlier=localStorage.getItem(key);\n   const earlierCount=earlier?JSON.parse(earlier).data.reduce((n,t)=>n+(t.modes&&t.modes[1]||[]).length,0):0;\n   if(!earlier||oldCount>earlierCount)localStorage.setItem(key,JSON.stringify({data:old,farm:JSON.parse(localStorage.getItem('tankfarm-farm')||'{}'),savedAt:new Date().toISOString(),missingAtStartup:missing,previousOwnerKnown:!!priorOwner}));\n   window.__TANKFARM_RECOVERY_ALERT__=true;\n  }\n }\n}\nlocalStorage.setItem(ownerKey,uid);\n}catch(e){window.__TANKFARM_RECOVERY_ERROR__=String(e)}})();"+';localStorage.setItem("tankfarm-v1",JSON.stringify(window.__TANKFARM_ONLINE__.game.data));localStorage.setItem("tankfarm-farm",JSON.stringify(window.__TANKFARM_ONLINE__.game.farm));</script><script defer src="/game-bridge.js?v=20261223-visit-hud-v1"></script><script defer src="/game-ui.js"></script><script defer src="/social-ui.js"></script><script defer src="/newyear2027.js?v=20261222-events-v3"></script><script defer src="/railway.js?v=20261222-rail-v11"></script><script defer src="/seasonal-events.js?v=20261222-events-v3"></script><script defer src="/tf2/tf2.js?v=20261218-name-timer"></script><script defer src="/pwa-install.js?v=20261218-a"></script>';
 html=html.replace('<meta name="viewport" content="width=device-width,initial-scale=1">','<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#172820"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/manifest.webmanifest?v=20261218-name-timer"><link rel="icon" href="/pwa/icon-192.png?v=field3" sizes="192x192" type="image/png">');
 html=html.replace('<script>',inject+'<script>').replace('function save(){','function save(){if(!devSnapshot&&window.queueTankFarmCloudSave)window.queueTankFarmCloudSave();');
 if(new URL(req.url).pathname==='/game'){
@@ -213,7 +231,7 @@ if(new URL(req.url).pathname==='/game'){
 }
 
 if(env.TANKFARM_STAGING_DEV==='enabled'&&new URL(req.url).hostname==='tankfarm-staging.cvote3.workers.dev'){
-  html=html.replace('<script defer src="/tf2/tf2.js?v=20261218-name-timer"></script>','<script defer src="/festival-art.js?v=20261222-fixes-v5"></script><script defer src="/festival-games.js?v=20261222-fixes-v5"></script><script defer src="/festivals.js?v=20261222-fixes-v5"></script><script defer src="/zarechye-ops.js?v=20261223-visual-v1"></script><script defer src="/tf2/tf2.js?v=20261223-104-weekly-cap-v1"></script><script type="module" src="/tf2/character.js?v=20261223-progression-v1"></script>');
+  html=html.replace('<script defer src="/tf2/tf2.js?v=20261218-name-timer"></script>','<script defer src="/festival-art.js?v=20261222-fixes-v5"></script><script defer src="/festival-games.js?v=20261222-fixes-v5"></script><script defer src="/festivals.js?v=20261222-fixes-v5"></script><script defer src="/zarechye-ops.js?v=20261223-visual-v1"></script><script defer src="/tf2/tf2.js?v=20261223-visit-hud-v1"></script><script type="module" src="/tf2/character.js?v=20261223-progression-v1"></script>');
   html=html.replace('</html>','<script defer src="/staging-dev.js?v=20261222-controls-v4"></script></html>');
   html=html.replace('window.__TANKFARM_ONLINE__='+serialized+';','window.__TANKFARM_ONLINE__='+serialized+';window.__TANKFARM_DEV_ALLOWED__=true;');
 }
