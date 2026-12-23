@@ -11,3 +11,20 @@
 
 /* The studio uses the actual selected 3D meshes for catalogue thumbnails. */
 #tfCharacter .tfCharItem{display:grid;grid-template-columns:74px minmax(0,1fr);align-items:center;min-height:100px;padding:7px;column-gap:9px;background:linear-gradient(145deg,#2c424a,#1c3038)}.tfCharSwatch{width:74px;height:85px;overflow:hidden;border-radius:8px;display:grid;place-items:center;box-shadow:inset 0 0 8px #0003}.tfCharSwatch img{width:100%;height:100%;object-fit:cover;display:block}.tfCharThumbReady{border-color:#b9c9b17a}.tfCharItems{grid-template-columns:repeat(auto-fill,minmax(182px,1fr))}.tfCharStudio{border-color:#78948e80;box-shadow:0 12px 30px #0006}.tfCharStage{height:min(73vh,760px)}.tfCharPanel{background:linear-gradient(145deg,#20363e,#14262e);box-shadow:0 10px 24px #0004}.tfCharChoice{background:linear-gradient(125deg,#2e4851,#253b40);border-color:#a6a68780}.tfCharItem.chosen{box-shadow:inset 0 0 0 1px #e3c28b}.tfCharTools{background:#203139}.tfCharHeader{background:linear-gradient(110deg,#22363f,#14252d)}@media(max-width:780px){.tfCharItems{grid-template-columns:repeat(2,minmax(0,1fr))}#tfCharacter .tfCharItem{grid-template-columns:50px minmax(0,1fr);min-height:78px;gap:6px;padding:5px}.tfCharSwatch{width:50px;height:65px}.tfCharStage{height:48vh;min-height:300px}} 
+
+/* The selected 216-node branch fits in the entire viewport by default. */
+#tfCharacter.tfCharFullscreenTree{overflow:hidden!important;height:100dvh}
+#tfCharacter.tfCharFullscreenTree .tfCharHeader{position:relative;padding:9px 18px;flex-shrink:0}
+#tfCharacter.tfCharFullscreenTree .tfCharHeader h1{font-size:clamp(18px,2.5vw,25px);margin:0}
+#tfCharacter.tfCharFullscreenTree .tfCharNav{padding:5px 16px;flex-shrink:0}
+#tfCharacter.tfCharFullscreenTree .tfCharBody{display:flex;flex-direction:column;padding:0;min-height:0;overflow:hidden}
+#tfCharacter.tfCharFullscreenTree .tfCharTree{display:flex;flex-direction:column;flex:1;min-height:0;width:100%;max-width:none;margin:0}
+#tfCharacter.tfCharFullscreenTree .tfCharTreeToolbar{flex-shrink:0;display:flex;align-items:center;padding:5px 10px;gap:6px;margin:0;background:#172832}
+#tfCharacter.tfCharFullscreenTree .tfCharTreeToolbar .tfCharSlots{margin:0;gap:4px}
+#tfCharacter.tfCharFullscreenTree .tfCharTreeLayout{position:relative;display:flex;flex:1;min-height:0;width:100%}
+#tfCharacter.tfCharFullscreenTree .tfCharGraph{flex:1;width:100%;height:auto;min-height:0;border:0;border-radius:0}
+#tfCharacter.tfCharFullscreenTree .tfCharGraph canvas{display:block;width:100%;height:100%}
+#tfCharacter.tfCharFullscreenTree .tfCharDetail{position:absolute;z-index:3;right:12px;bottom:36px;width:min(330px,90%);max-height:min(480px,65%);overflow:auto;background:#182e39f5}
+#tfCharacter.tfCharFullscreenTree .tfCharDetail[hidden]{display:none}
+#tfCharacter.tfCharFullscreenTree .tfCharDetailClose{float:right;min-height:32px;padding:4px 8px;margin-left:5px}
+@media(max-width:780px){#tfCharacter.tfCharFullscreenTree .tfCharHeader{padding:6px 10px}#tfCharacter.tfCharFullscreenTree .tfCharHeader>div:first-child small{display:none}#tfCharacter.tfCharFullscreenTree .tfCharNav{padding:4px 6px}#tfCharacter.tfCharFullscreenTree .tfCharNav button{min-height:32px;padding:4px 6px}#tfCharacter.tfCharFullscreenTree .tfCharTreeToolbar{padding:4px;gap:4px}#tfCharacter.tfCharFullscreenTree .tfCharTreeToolbar .tfCharSlots{flex-wrap:nowrap;width:100%}#tfCharacter.tfCharFullscreenTree .tfCharTreeToolbar .tfCharSlots button{flex:1;min-height:32px;padding:4px 3px;font-size:10px}#tfCharacter.tfCharFullscreenTree .tfCharSearch{max-width:none;min-width:80px;margin:0;padding:7px;flex:1}#tfCharacter.tfCharFullscreenTree .tfCharGraphTools{top:4px;left:4px;gap:3px}#tfCharacter.tfCharFullscreenTree .tfCharGraphTools button{min-height:32px;padding:4px 7px;font-size:11px}#tfCharacter.tfCharFullscreenTree .tfCharDetail{right:6px;bottom:32px;max-height:55%;width:min(310px,95%)}}

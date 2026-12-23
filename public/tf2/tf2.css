@@ -365,3 +365,22 @@ html[data-tf2-entry] body>main,html[data-tf2-entry] body>#estateHUD,body.tf2Prim
 #tf2HousePets[hidden]{display:none!important}#tf2HousePets:not([hidden]){margin-left:auto;background:#537b5b;color:#f9edcb;border-color:#acc59b}
 
 #tf2Overlay #tf2Scene.tf2NightScene{background:radial-gradient(ellipse at 60% 22%,#45637b 0,#22374d 52%,#0d1e30 100%)}
+
+/* Permanent visual development and the separately owned improved beds. */
+.tf2ProgressCard{margin:12px 0;padding:14px;border:1px solid #79917f;border-radius:12px;background:linear-gradient(145deg,#263f40,#162b30);color:#eaf1dd;box-shadow:0 6px 20px #0003}
+.tf2ProgressCard h3{margin:0 0 8px;color:#eddfb8}
+.tf2ProgressSteps{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:9px 0}
+.tf2ProgressSteps .tf2Step{display:grid;place-items:center;min-height:31px;border:1px solid #536e65;border-radius:6px;color:#a6bcb5;background:#172b30;font-weight:700}
+.tf2ProgressSteps .tf2Step.done{background:linear-gradient(150deg,#6e9277,#3d6251);border-color:#b3ca8d;color:#fff4d0}
+.tf2ProgressSteps .tf2Step.final{border-color:#c3a568}
+.tf2ProgressSteps .tf2Step.final.done{background:linear-gradient(145deg,#b39958,#557a50);box-shadow:0 0 12px #c7e38a4a}
+.tf2ProgressReward{color:#d9c99a;font-size:13px;border-left:3px solid #c3a568;padding-left:9px}
+.tf2ProgressReward.active{color:#cef0a6;border-color:#94c77d}
+.tf2ProgressCard button{width:100%;margin-top:7px;min-height:42px}
+.fieldtile.tf2FertileBed{position:relative;overflow:hidden;border:2px solid #9dbd6a!important;background:radial-gradient(ellipse at center,#87b76844,#283d2f 80%)!important;box-shadow:inset 0 0 14px #b1da6944}
+.fieldtile.tf2FertileBed.chosen{outline:2px solid #f4d793;outline-offset:1px}
+.tf2BedBonus{position:absolute;top:3px;right:3px;font-size:10px;font-weight:bold;background:#244737;color:#dbffc0;padding:2px 4px;border:1px solid #a6c38a;border-radius:5px;pointer-events:none}
+.fieldtile.tf2FertileBed::after{content:'';position:absolute;inset:2px;pointer-events:none;border-radius:10px;background:linear-gradient(115deg,transparent 35%,#e0ffbc45 50%,transparent 65%);background-size:230% 100%;animation:tf2FertileGleam 4s ease-in-out infinite}
+.fieldtile.tf2Replaceable{outline:2px dashed #d6bf77;outline-offset:-3px}
+@keyframes tf2FertileGleam{0%,30%{background-position:100% 0;opacity:0}50%{opacity:1}85%,100%{background-position:-85% 0;opacity:0}}
+@media(prefers-reduced-motion:reduce){.fieldtile.tf2FertileBed::after{animation:none;opacity:0}}
