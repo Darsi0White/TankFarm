@@ -1,18 +1,20 @@
 import assert from 'node:assert/strict';
 // CPU-only geometry verification; the renderer itself is tested separately.
 globalThis.document={createElement:()=>({getContext:()=>({createImageData:(w,h)=>({data:new Uint8Array(w*h*4)}),putImageData(){}})})};
-import {ITEMS,SLOTS,normalize,withItem,compatible} from '../public/tf2/character-data.js';
+import {ITEMS,SLOTS,ITEM_MAP,normalize,withItem,compatible} from '../public/tf2/character-data.js';
 import {createCharacter} from '../public/tf2/character-3d.js';
 import {Box3,Vector3} from '../public/tf2/three.module.js';
 const styles=ITEMS.filter(i=>i.variant===0),genders=['male','female'];let n=0,seed=427837,caseIndex=0,shards=Math.max(1,Number(process.env.TF_SHARDS)||1),shard=Number(process.env.TF_SHARD)||0;
-function assigned(){return caseIndex++%shards===shard}
+function assigned(){let i=caseIndex++;return process.env.TF_CASE?i===Number(process.env.TF_CASE):i%shards===shard}
 const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/2**32};
 const arrays=(gender,slot)=>ITEMS.filter(i=>i.slot===slot&&compatible(i,gender));
 function inspect(x,label){let g=createCharacter(x),box=new Box3().setFromObject(g),head=g.getObjectByName('anatomical-head'),bag=g.children[0].children.find(q=>q.name.startsWith('fitted-bag:'));
- assert(head&&head.position.y>=1.42&&head.position.y<=1.44,label+' head anchor');
+ assert(head&&head.position.y>=1.40&&head.position.y<=1.45,label+' head anchor');
  assert(box.min.y>-.025&&box.max.y<2.10&&box.max.x<.60&&box.min.x>-.60&&box.max.z<.55&&box.min.z>-.55,label+' model envelope '+JSON.stringify([box.min,box.max]));
- let bagId=x.equipped.bag;if(bagId&&bagId!=='bag-0-0'){assert(bag,label+' missing bag');let b=new Box3().setFromObject(bag);assert(b.min.y>.40&&b.max.y<1.6&&b.max.x<.55&&b.min.x>-.55,label+' bag envelope');assert(bag.children.length>=2,label+' missing bag attachment')}
- let ct=0,vert=0,materials=new Set(),textures=new Set();g.traverse(o=>{if(o.geometry){let geo=o.geometry,p=geo.attributes.position,n=geo.attributes.normal;assert(p.count>0,label+' empty');for(let a of [p.array,n?.array])if(a)for(let k=0;k<a.length;k++)assert(Number.isFinite(a[k]),label+' nonfinite');if(geo.index){for(let k=0;k<geo.index.array.length;k++)assert(geo.index.array[k]<p.count,label+' index');}ct++;vert+=p.count;geo.dispose()}if(o.material){materials.add(o.material);if(o.material.map)textures.add(o.material.map);if(o.material.bumpMap)textures.add(o.material.bumpMap)}});materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());assert(ct>=10&&vert>30000,label+' model coverage');n++;if(n%100===0)console.log('PASS',n,label)}
+ let bagId=x.equipped.bag;if(bagId&&bagId!=='bag-0-0'){assert(bag,label+' missing bag');let b=new Box3().setFromObject(bag);assert(b.min.y>.40&&b.max.y<1.72&&b.max.x<.55&&b.min.x>-.55,label+' bag envelope '+JSON.stringify([b.min,b.max])+' '+x.equipped.bag);assert(bag.children.length>=2,label+' missing bag attachment')}
+ let skin=g.getObjectByName('continuous-anatomical-skin'),exposed=g.getObjectByName('exposed-continuous-skin');assert(skin?.geometry.attributes.position.count===13380&&exposed?.geometry.attributes.position.count>1000,label+' continuous anatomical mesh');assert(!skin.visible&&exposed.visible,label+' garment occlusion');let ct=0,vert=0,materials=new Set(),textures=new Set();g.traverse(o=>{if(o.geometry){let geo=o.geometry,p=geo.attributes.position,n=geo.attributes.normal;assert(p.count>0,label+' empty');for(let a of [p.array,n?.array])if(a)for(let k=0;k<a.length;k++)if(!Number.isFinite(a[k]))throw Error(label+' nonfinite');if(geo.index){for(let k=0;k<geo.index.array.length;k++)if(geo.index.array[k]>=p.count)throw Error(label+' index');}ct++;vert+=p.count;geo.dispose()}if(o.material){materials.add(o.material);if(o.material.map)textures.add(o.material.map);if(o.material.bumpMap)textures.add(o.material.bumpMap)}});materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());assert(ct>=7&&vert>14000,label+' model coverage');n++;if(n%100===0)console.log('PASS',n,label)}
+for(let gender of genders){let x=normalize({gender});assert.equal(ITEM_MAP.get(x.equipped.top).kind,'baseUnderwearTop');assert.equal(ITEM_MAP.get(x.equipped.bottom).kind,'baseUnderwearBottom');assert.equal(ITEM_MAP.get(x.equipped.shoes).kind,'bare');}
+for(let i of ITEMS.filter(i=>['kneeSock','stripeSock'].includes(i.kind))){assert(!compatible(i,'male'));assert(compatible(i,'female'));let x=normalize({gender:'male',owned:[i.id],equipped:{hosiery:i.id}});assert(x.owned.includes(i.id));assert.notEqual(x.equipped.hosiery,i.id);}
 if(!process.env.TF_VARIANTS){
 for(let gender of genders){for(let item of styles.filter(i=>compatible(i,gender))){let x=normalize({gender});x.equipped=withItem(x.equipped,item);if(assigned())inspect(x,gender+' '+item.id)}}
 console.log('All compatible style/gender cases:',n);

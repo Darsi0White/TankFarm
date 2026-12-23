@@ -1,5 +1,5 @@
-import {CATEGORIES,STATS,NODES,NODE_MAP,SLOTS,ITEMS,ITEM_MAP,APPEARANCE,normalize,bonuses,available,compatible,visibleSlots,switchGender,defaults,withItem} from './character-data.js?v=20261222-hero-v12';
-import {mountCharacter} from './character-3d.js?v=20261222-hero-v12';
+import {CATEGORIES,STATS,NODES,NODE_MAP,SLOTS,ITEMS,ITEM_MAP,APPEARANCE,normalize,bonuses,available,compatible,visibleSlots,switchGender,defaults,withItem} from './character-data.js?v=20261223-hero-v13';
+import {mountCharacter} from './character-3d.js?v=20261223-hero-v13';
 const staging=window.__TANKFARM_DEV_ALLOWED__===true&&location.hostname==='tankfarm-staging.cvote3.workers.dev';
 const demo=/^\/character-preview(?:\.html)?\/?$/.test(location.pathname);
 const active=staging||demo;
@@ -24,7 +24,7 @@ function escapeKey(e){if(e.key==='Escape'){e.preventDefault();e.stopImmediatePro
 function open(){
  if(!active)return false;
  close();
- if(!document.getElementById('tfCharStyle')){let css=h('link',document.head);css.id='tfCharStyle';css.rel='stylesheet';css.href='/tf2/character.css?v=20261222-hero-v12'}
+ if(!document.getElementById('tfCharStyle')){let css=h('link',document.head);css.id='tfCharStyle';css.rel='stylesheet';css.href='/tf2/character.css?v=20261223-hero-v13'}
 
  if(!document.getElementById('tfCharStudioRules')){let css=h('style',document.head);css.id='tfCharStudioRules';css.textContent='#tfCharacter .tfCharItem{display:grid;grid-template-columns:74px minmax(0,1fr);align-items:center;min-height:100px;overflow:hidden;padding:7px;column-gap:9px;background:linear-gradient(145deg,#2c424a,#1c3038)}.tfCharSwatch{width:74px;height:85px;overflow:hidden;border-radius:8px;display:grid;place-items:center;min-width:0;box-shadow:inset 0 0 8px #0003}.tfCharSwatch img{width:100%;height:100%;object-fit:cover;max-width:100%;max-height:100%;display:block}.tfCharThumbReady{border-color:#b9c9b17a}.tfCharItems{grid-template-columns:repeat(auto-fill,minmax(182px,1fr))}.tfCharStudio{border-color:#78948e80;box-shadow:0 12px 30px #0006}.tfCharStage{height:min(73vh,760px)}.tfCharPanel{background:linear-gradient(145deg,#20363e,#14262e);box-shadow:0 10px 24px #0004}.tfCharChoice{background:linear-gradient(125deg,#2e4851,#253b40);border-color:#a6a68780}.tfCharItem.chosen{box-shadow:inset 0 0 0 1px #e3c28b}.tfCharTools{background:#203139}.tfCharHeader{background:linear-gradient(110deg,#22363f,#14252d)}@media(max-width:780px){.tfCharItems{grid-template-columns:repeat(2,minmax(0,1fr))}#tfCharacter .tfCharItem{grid-template-columns:50px minmax(0,1fr);min-height:78px;gap:6px;padding:5px}.tfCharSwatch{width:50px;height:65px}.tfCharStage{height:48vh;min-height:300px}}'}
  try{
@@ -71,7 +71,7 @@ function wardrobePage(panel,label){
   if(x.owned.includes(item.id)&&x.equipped[item.slot]===item.id&&!(x.gender==='female'&&ITEM_MAP.get(x.equipped.dress)?.style>0&&['top','bottom'].includes(item.slot)))btn(chosen,'Надето',()=>{},true);else btn(chosen,x.owned.includes(item.id)?'Надеть':'Купить и надеть',()=>{if(purchase(item)){preview=null;label.textContent='Твой персонаж';view?.setCharacter(data());balance();panel.replaceChildren();wardrobePage(panel,label)}},level()<item.level||(!x.owned.includes(item.id)&&farm.coins<item.cost),'primary');
   if(preview)btn(chosen,'Отменить примерку',()=>{preview=null;view?.setCharacter(data());label.textContent='Твой персонаж';panel.replaceChildren();wardrobePage(panel,label)});
  };
- for(let item of ITEMS.filter(i=>compatible(i,x.gender)&&i.slot===slotId&&(shopFilter==='all'||shopFilter==='owned'&&x.owned.includes(i.id)||shopFilter==='available'&&level()>=i.level&&!x.owned.includes(i.id)||shopFilter==='locked'&&level()<i.level))){
+ for(let item of ITEMS.filter(i=>compatible(i,x.gender)&&i.slot===slotId&&(shopFilter==='all'||shopFilter==='owned'&&x.owned.includes(i.id)||shopFilter==='available'&&level()>=i.level&&!x.owned.includes(i.id)||shopFilter==='locked'&&level()<i.level)).sort((a,b)=>Number(b.kind.startsWith('baseUnderwear'))-Number(a.kind.startsWith('baseUnderwear')))){
   let card=btn(grid,'',()=>{preview=item;view?.setCharacter(look());label.textContent='Предпросмотр · '+item.label;grid.querySelectorAll('button').forEach(e=>e.classList.toggle('chosen',e.dataset.id===item.id));refreshChoice()},false,'tfCharItem');card.dataset.id=item.id;if((preview?.id||x.equipped[slotId])===item.id)card.classList.add('chosen');let sw=h('span',card,undefined,'tfCharSwatch');sw.style.background='linear-gradient(135deg,'+item.color+',#1d282e)';let text=h('span',card);h('strong',text,item.label);h('small',text,x.equipped[item.slot]===item.id?(x.gender==='female'&&ITEM_MAP.get(x.equipped.dress)?.style>0&&['top','bottom'].includes(item.slot)?'Под платьем':'✓ Надето'):x.owned.includes(item.id)?'Куплено':(level()<item.level?'🔒 Ур. '+item.level+' · ':'')+money(item.cost));}
  if(!grid.children.length)h('p',grid,'Нет предметов в этой категории.');
  refreshChoice();startThumbs(grid,x,slotId)

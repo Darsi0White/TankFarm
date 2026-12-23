@@ -213,7 +213,7 @@ if(new URL(req.url).pathname==='/game'){
 }
 
 if(env.TANKFARM_STAGING_DEV==='enabled'&&new URL(req.url).hostname==='tankfarm-staging.cvote3.workers.dev'){
-  html=html.replace('<script defer src="/tf2/tf2.js?v=20261218-name-timer"></script>','<script defer src="/festival-art.js?v=20261222-fixes-v5"></script><script defer src="/festival-games.js?v=20261222-fixes-v5"></script><script defer src="/festivals.js?v=20261222-fixes-v5"></script><script defer src="/zarechye-ops.js?v=20261222-ops-v4"></script><script defer src="/tf2/tf2.js?v=20261222-petyard-hero-v12"></script><script type="module" src="/tf2/character.js?v=20261222-hero-v12"></script>');
+  html=html.replace('<script defer src="/tf2/tf2.js?v=20261218-name-timer"></script>','<script defer src="/festival-art.js?v=20261222-fixes-v5"></script><script defer src="/festival-games.js?v=20261222-fixes-v5"></script><script defer src="/festivals.js?v=20261222-fixes-v5"></script><script defer src="/zarechye-ops.js?v=20261222-ops-v4"></script><script defer src="/tf2/tf2.js?v=20261223-petyard-hero-v13"></script><script type="module" src="/tf2/character.js?v=20261223-hero-v13"></script>');
   html=html.replace('</html>','<script defer src="/staging-dev.js?v=20261222-controls-v4"></script></html>');
   html=html.replace('window.__TANKFARM_ONLINE__='+serialized+';','window.__TANKFARM_ONLINE__='+serialized+';window.__TANKFARM_DEV_ALLOWED__=true;');
 }
