@@ -69,7 +69,7 @@ const extra={
 };
 const addedSlots=[
  {id:'dress',name:'Платья',gender:'female',styles:['Без платья',['Летний сарафан','sundress','female',12],['Платье-футляр','sheath','female',40],['Платье с пышной юбкой','fitFlareDress','female',75],['Коктейльное платье','cocktail','female',115],['Платье-рубашка','shirtDress','female',150],['Длинное летнее платье','maxiDress','female',205],['Платье с рукавами','sleevedDress','female',255],['Платье с открытыми плечами','offshoulder','female',315],['Вечернее платье','eveningDress','female',385],['Платье с запахом','wrapDress','female',465],['Бальное платье','ballDress','female',570],['Праздничное платье с кружевом','laceDress','female',680],['Платье с асимметричным подолом','asymDress','female',775]]},
- {id:'hosiery',name:'Носки и чулки',styles:['Голые ноги',['Короткие носки','ankleSock','both',6],['Классические носки','crewSock','both',20],['Спортивные носки','sportSock','both',45],['Гольфы','kneeSock','both',75],['Чулки до бедра','stocking','female',115],['Тонкие колготки','sheerTights','female',165],['Плотные колготки','opaqueTights','female',240],['Гольфы в полоску','stripeSock','both',340],['Кружевные чулки','laceStocking','female',455]]},
+ {id:'hosiery',name:'Носки и чулки',styles:['Голые ноги',['Короткие носки','ankleSock','both',6],['Классические носки','crewSock','both',20],['Спортивные носки','sportSock','both',45],['Гольфы','kneeSock','female',75],['Чулки до бедра','stocking','female',115],['Тонкие колготки','sheerTights','female',165],['Плотные колготки','opaqueTights','female',240],['Гольфы в полоску','stripeSock','female',340],['Кружевные чулки','laceStocking','female',455]]},
  {id:'hairClip',name:'Заколки и банты',styles:['Без аксессуара',['Простая заколка','clip','both',8],['Заколки с жемчугом','pearlClip','female',35],['Тонкий ободок','band','female',65],['Бант','bow','female',100],['Резинка с бантом','ribbon','female',155],['Большая декоративная заколка','flowerClip','female',220],['Диадема','tiara','female',425],['Заколка с самоцветами','gemClip','female',610]]},
  {id:'ring',name:'Кольца',styles:['Без колец',['Серебряное кольцо','silverRing','both',12],['Золотое кольцо','goldRing','both',35],['Печатка','signet','both',90],['Кольцо с камнем','gemRing','both',160],['Тонкие парные кольца','stackRing','both',255],['Кольцо с бриллиантом','diamondRing','both',460]]},
  {id:'bracelet',name:'Браслеты',styles:['Без браслета',['Кожаный браслет','leatherBracelet','both',12],['Тонкая цепочка','chainBracelet','both',45],['Жемчужный браслет','pearlBracelet','female',95],['Металлический браслет','bangle','both',155],['Браслет с подвесками','charmBracelet','female',240],['Драгоценный браслет','gemBracelet','both',475]]},
@@ -78,7 +78,8 @@ const addedSlots=[
 const originalLengths=Object.fromEntries(SLOTS.map(s=>[s.id,s.styles.length]));
 SLOTS.find(s=>s.id==='bottom').name='Брюки, шорты и юбки';SLOTS.find(s=>s.id==='ear').name='Серьги';SLOTS.find(s=>s.id==='beard').gender='male';
 for(const slot of SLOTS)if(extra[slot.id])slot.styles.push(...extra[slot.id]);
-SLOTS.splice(3,0,addedSlots[0]);SLOTS.splice(5,0,addedSlots[1]);SLOTS.push(...addedSlots.slice(2));
+SLOTS.find(s=>s.id==='top').styles.push(['Без одежды и обуви','baseUnderwearTop','both',1]);SLOTS.find(s=>s.id==='bottom').styles.push(['Без брюк и юбок','baseUnderwearBottom','both',1]);
+addedSlots.find(s=>s.id==='hairClip').styles.push(['Корона','crown','female',780]);SLOTS.splice(3,0,addedSlots[0]);SLOTS.splice(5,0,addedSlots[1]);SLOTS.push(...addedSlots.slice(2));
 export const ITEMS=[];
 const newColors=['#314f64','#b65d78','#e4d8c6','#282b32','#a77749','#456a57','#7775a0','#963a45'];
 const names=['',' · розовый',' · кремовый',' · графит',' · коньячный',' · зелёный',' · сиреневый',' · бордовый'];
@@ -97,10 +98,10 @@ export const APPEARANCE={skin:'#c58b68',hairColor:'#392820',eye:'#728b78',body:.
 export const GENDERS=['male','female'];
 export function compatible(item,gender){return !!item&&(item.gender==='both'||item.gender===gender)}
 export function visibleSlots(gender){return SLOTS.filter(s=>!s.gender||s.gender===gender)}
-export function defaults(gender){const female=gender==='female';return {...APPEARANCE,...(female?{face:.45,jaw:.30,eyes:.62,lips:.65,body:.38,height:.44}:{} )}}
+export function defaults(gender){const female=gender==='female';return {...APPEARANCE,...(female?{face:.43,jaw:.36,eyes:.64,lips:.57,body:.45,height:.46}:{} )}}
 export function defaultItem(slot,gender){
- const femaleStarter={hair:'bob',top:'blouse',bottom:'womensJeans'};
- return (gender==='female'&&femaleStarter[slot]?ITEMS.find(i=>i.slot===slot&&i.kind===femaleStarter[slot]&&i.variant===0)?.id:null)||slot+'-0-0';
+ const starter={top:'baseUnderwearTop',bottom:'baseUnderwearBottom',shoes:'bare',...(gender==='female'?{hair:'bob'}:{})};
+ return (starter[slot]?ITEMS.find(i=>i.slot===slot&&i.kind===starter[slot]&&i.variant===0)?.id:null)||slot+'-0-0';
 }
 function appearance(raw,gender){let a=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};for(let [k,v]of Object.entries(defaults(gender))){if(typeof v==='number')a[k]=Number.isFinite(Number(a[k]))?Math.max(0,Math.min(1,Number(a[k]))):v;else if(!/^#[0-9a-f]{6}$/i.test(a[k]||''))a[k]=v}return a}
 function outfit(raw,gender,owned){
@@ -128,6 +129,6 @@ export function switchGender(x,gender){
  x.profiles[x.gender]={appearance:x.appearance,equipped:x.equipped,name:x.name||''};
  const next=x.profiles[gender];x.gender=gender;x.appearance=next.appearance;x.equipped=next.equipped;x.name=next.name;return true
 }
-export function withItem(equipped,item){let out={...equipped,[item.slot]:item.id};if(item.slot==='top'||item.slot==='bottom')out.dress='dress-0-0';return out}
+export function withItem(equipped,item){let out={...equipped,[item.slot]:item.id};if(item.slot==='top'||item.slot==='bottom')out.dress='dress-0-0';if(item.slot==='hairClip'&&['tiara','crown'].includes(item.kind))out.hat='hat-0-0';if(item.slot==='hat'&&item.style&&['tiara','crown'].includes(ITEM_MAP.get(out.hairClip)?.kind))out.hairClip='hairClip-0-0';if(item.kind==='baseUnderwearTop'){for(let slot of SLOTS)if(!['hair','beard'].includes(slot.id))out[slot.id]=defaultItem(slot.id,'male')}return out}
 export function bonuses(x){let b={};for(let id of x?.skills||[]){const node=NODE_MAP.get(id);if(node)b[node.stat]=Math.min(STATS[node.stat][1],(b[node.stat]||0)+node.effect)}return b}
 export function available(node,x,lv){return lv>=node.level&&(!node.prev.length||node.prev.some(k=>x.skills.includes(k)))&&!x.skills.includes(node.id)}
