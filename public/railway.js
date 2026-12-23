@@ -1,4 +1,4 @@
-/* Tank Farm railway: account progression, level 800. */
+/* Tank Farm railway, account progression, level 800. */
 (()=>{
 'use strict';
 if(!window.__TANKFARM_ONLINE__||location.pathname!=='/game')return;

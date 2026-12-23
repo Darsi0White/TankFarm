@@ -110,8 +110,6 @@ function refresh(){const e=active(),sig=activeEvents().map(x=>x.id).join(',')+':
 function awards(){return events.filter(e=>e.medal).flatMap(e=>Object.entries(farm.festivals?.[e.id]||{}).filter(([,s])=>s.medal).map(([y])=>({year:+y,kind:'festival-'+e.id,name:e.medal,condition:e.name+' · завершить '+e.levels+' уровней / заданий.',bonus:e.bonus,symbol:e.symbol,color:e.color})))}
 const zoneCache=new Map(events.map(e=>[e.id,{name:'festival-'+e.id,kind:'festival-'+e.id,label:e.tag,x:0,y:0}]));
 window.TFFestivals={active:()=>active()?.id||'',open,close,refresh,awards,drawMedal(c,m){A.medal(c.getContext('2d'),m.symbol,m.color)},zones(){return activeEvents().filter(e=>e.id!=='april').map(e=>zoneCache.get(e.id))},zone(){return this.zones()[0]||null},isZone(z){return z?.kind?.startsWith('festival-')},zoneActive(z){return isActive(z?.kind?.slice(9))},visualState(kind){const e=lookup(kind.slice(9)),st=e&&state(e,false);return {health:st?.health??100,level:st?.completed.length||0}},drawMap(g,z,x,y){const e=lookup(z.kind.slice(9));if(!e)return;let t=state(e,false);A.icon(g,e.id,x,y,1.66,t?.health??100, e.id==='pancake'&&t?.health<100?performance.now()/1000:0)},ghostCount(){const e=active();return e?.id==='halloween'?Math.max(0,10-(state(e,false)?.completed.length||0)):0},drawGhost(g,x,y,t,i){A.ghost(g,x,y+Math.sin(t*1.8+i)*8,.66)},inventory:openInventory,
- devDates(y){return events.map(e=>({id:e.id,name:e.name,date:e.id==='easter'?easterDate(y):e.date}))},get devEvents(){return this.devDates(year())},
- devStatus(){const e=opened||active();if(!e)return null;let s=state(e);return {name:e.name,done:s.completed.length,total:e.levels}},
 };
 refresh();setInterval(refresh,350);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 })();

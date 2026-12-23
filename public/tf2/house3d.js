@@ -28,7 +28,7 @@ export async function createHouseRenderer(){
  function lighting(scene,range){scene.add(new T.HemisphereLight(0xe9eff5,0xa18b71,1.8));const sun=new T.DirectionalLight(0xffe7c2,3.2);sun.position.set(6,10,7);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-range,right:range,top:range,bottom:-range,near:.1,far:28});sun.shadow.normalBias=.018;sun.shadow.bias=-.00015;scene.add(sun);const fill=new T.DirectionalLight(0xb2d5ee,1.05);fill.position.set(-5,5,-4);scene.add(fill);return sun}
  const extScene=new T.Scene(),extRoot=new T.Group();extScene.add(extRoot);const extSun=lighting(extScene,6);
  const logicalSize=540,half=logicalSize/(2*Math.SQRT2*31),extCam=new T.OrthographicCamera(-half,half,half,-half,.1,65);
- const extCanvas=document.createElement('canvas');extCanvas.width=extCanvas.height=768;const extCtx=extCanvas.getContext('2d');let extKey='',extYaw=NaN,extPitch=NaN,extSize=0,extWinter=null,extSnow=null;
+ const extCanvas=document.createElement('canvas');extCanvas.width=extCanvas.height=768;const extCtx=extCanvas.getContext('2d');let extKey='',extYaw=NaN,extPitch=NaN,extSize=0,extWinter=null,extSnow=null,extFountain=[],extWaterTick=-1;
  const extTransient=new Set();function clearExt(){extRoot.clear();for(const g of extTransient)g.dispose();extTransient.clear()}
  function gable(w,d,y,rise,wall,roof,x=0,z=0){
   const shape=new T.Shape();shape.moveTo(-w/2,0);shape.lineTo(w/2,0);shape.lineTo(0,rise);shape.closePath();
@@ -45,7 +45,7 @@ export async function createHouseRenderer(){
   B(g,.039,h,.039,0,0,.13,trim);B(g,w,.035,.038,0,0,.13,trim);if(sill)B(g,w+.18,.075,.22,0,-h/2-.07,.09,trim)
  }
  function external(v,winter){
-  clearExt();const type=Math.max(0,Math.min(29,v.type|0)),step=Math.max(0,Math.min(4,v.step|0));
+  clearExt();extFountain=[];extWaterTick=-1;const type=Math.max(0,Math.min(29,v.type|0)),step=Math.max(0,Math.min(4,v.step|0));
   const rough=type<4?'wood':type===5||type===12?'brick':type===7||type===15||type===24?'stone':'plaster';
   const map=rough==='wood'?woodMap:rough==='brick'||rough==='stone'?brickMap:plasterMap;
   const wall=M(v.wall||'#bba48c',map),roof=M(v.roof||'#645747',roofMap,.08,.72),trim=M(type<4?0x9b8060:0xe1d5bc,woodMap),accent=M(type<6?0x72583c:0x9a8b72,woodMap),door=M(type<6?0x694e37:0x594a40,woodMap);
@@ -73,6 +73,13 @@ export async function createHouseRenderer(){
   if(step>=2){for(const x of [-w*.42,w*.42]){C(extRoot,.16,.17,x,.27,d/2+.24,M(0xa67247,plasterMap));for(let j=0;j<5;j++)E(extRoot,x+Math.sin(j*3)*.10,.42+j*.02,d/2+.24+Math.cos(j*2)*.08,.14,.12,.14,j%2?green:leaf)}}
   if(step>=4){for(const x of [-2.92,2.92]){B(extRoot,.08,.38,.08,x,.37,2.60,trim);B(extRoot,.08,.38,.08,x,.37,-2.60,trim);for(const yy of [.27,.43])B(extRoot,.045,.055,5.2,x,yy,0,trim)}}
   for(let i=0;i<4;i++)B(extRoot,.62,.045,.35,0,.21,Math.min(2.63,d/2+.66+i*.36),stone)
+  const level=Number(v.upgradeLevel)||0,front=2.63;
+  if(level>=1)for(let j=0;j<11;j++)B(extRoot,.47,.045,.26,-2.5+j*.50,.225,front,stone);
+  if(level>=2)for(const x of [-2.95,2.95]){C(extRoot,.045,.78,x,.62,front-.22,iron);B(extRoot,.20,.21,.20,x,1.08,front-.22,M(0xffdba0));cone(extRoot,.17,.13,x,1.25,front-.22,iron)}
+  if(level>=3)for(const x of [-1.8,1.8]){B(extRoot,.75,.19,.29,x,.31,front-.2,stone);for(let j=0;j<6;j++){const xx=x-.29+j*.115;E(extRoot,xx,.48,front-.2,.09,.13,.09,green);E(extRoot,xx,.57,front-.2,.065,.045,.065,M(j%2?0xf6c482:0xd986a9))}}
+  if(level>=4){for(const x of [-1.02,1.02]){B(extRoot,.09,.78,.09,x,.62,front-.20,trim);B(extRoot,.10,.08,.28,x,1.03,front-.20,brass)}for(let j=0;j<8;j++)B(extRoot,.12,.08,.42,-.98+j*.28,1.07,front-.20,trim)}
+  if(level>=5){const x=1.02,z=front+.01;C(extRoot,.32,.12,x,.36,z,stone);C(extRoot,.28,.045,x,.43,z,water);C(extRoot,.08,.26,x,.55,z,brass);C(extRoot,.17,.06,x,.69,z,stone);for(let j=0;j<8;j++){const angle=j*Math.PI/4,o=E(extRoot,x,.8,z,.025,.048,.025,water);extFountain.push({o,x,z,angle,j})}}
+
  }
  const cardScene=new T.Scene(),cardRoot=new T.Group();cardScene.add(cardRoot);const cardSun=lighting(cardScene,2.5);
  const cardCam=new T.OrthographicCamera(-1.85,1.85,1.14,-1.14,.1,20);cardCam.position.set(4,3.2,4.7);cardCam.lookAt(0,.52,0);
@@ -120,10 +127,11 @@ export async function createHouseRenderer(){
   return p
  }
  function setSize(w,h){if(ww!==w||hh!==h){renderer.setSize(w,h,false);ww=w;hh=h}}
+ function animateFountain(now){if(!extFountain.length)return false;const tick=Math.floor(now/110);if(tick===extWaterTick)return false;extWaterTick=tick;for(const f of extFountain){const t=(now/900+f.j/8)%1;f.o.position.set(f.x+Math.cos(f.angle)*t*.25,.69+Math.sin(t*Math.PI)*.21,f.z+Math.sin(f.angle)*t*.25)}return true}
  function exterior(v,yaw,winter=false,pitch=Math.asin(16/31),pixels=768){
-  if(disposed)return null;pixels=Math.max(768,Math.min(2048,Math.round(pixels)||768));const key=v.stage+':'+v.wall+':'+v.roof;
+  if(disposed)return null;pixels=Math.max(768,Math.min(2048,Math.round(pixels)||768));const key=v.stage+':'+v.wall+':'+v.roof+':'+(v.upgradeLevel||0);
   if(key!==extKey){external(v,winter);extKey=key;extYaw=NaN}
-  if(pixels!==extSize||Math.abs(yaw-extYaw)>.0005||Math.abs(pitch-extPitch)>.0005||!Number.isFinite(extYaw)||extWinter!==winter){const a=yaw+Math.PI/4,e=pitch,r=20;extCam.position.set(r*Math.cos(e)*Math.sin(a),r*Math.sin(e),r*Math.cos(e)*Math.cos(a));extCam.lookAt(0,0,0);extSnow.visible=winter;if(extCanvas.width!==pixels)extCanvas.width=extCanvas.height=pixels;setSize(pixels,pixels);renderer.render(extScene,extCam);extCtx.clearRect(0,0,pixels,pixels);extCtx.drawImage(renderer.domElement,0,0);extYaw=yaw;extPitch=pitch;extSize=pixels;extWinter=winter}return extCanvas
+  if(animateFountain(performance.now())||pixels!==extSize||Math.abs(yaw-extYaw)>.0005||Math.abs(pitch-extPitch)>.0005||!Number.isFinite(extYaw)||extWinter!==winter){const a=yaw+Math.PI/4,e=pitch,r=20;extCam.position.set(r*Math.cos(e)*Math.sin(a),r*Math.sin(e),r*Math.cos(e)*Math.cos(a));extCam.lookAt(0,0,0);extSnow.visible=winter;if(extCanvas.width!==pixels)extCanvas.width=extCanvas.height=pixels;setSize(pixels,pixels);renderer.render(extScene,extCam);extCtx.clearRect(0,0,pixels,pixels);extCtx.drawImage(renderer.domElement,0,0);extYaw=yaw;extPitch=pitch;extSize=pixels;extWinter=winter}return extCanvas
  }
  function card(i,n,t){if(!n||disposed)return null;const key=[i,n,t].join(':');if(cardCache.has(key))return cardCache.get(key);
   cardRoot.clear();cardRoot.add(furniture(i,n,t));setSize(360,220);renderer.render(cardScene,cardCam);const img=renderer.domElement.toDataURL('image/png');cardCache.set(key,img);cardRoot.clear();if(cardCache.size>100)cardCache.delete(cardCache.keys().next().value);return img
@@ -138,12 +146,12 @@ export async function createHouseRenderer(){
   const hint=document.createElement('span');hint.textContent='Потяни дом для вращения · колесо или два пальца для масштаба';
   controls.append(reset,hint);host.replaceChildren(canvas,controls);
   const g=canvas.getContext('2d'),cam=new T.PerspectiveCamera(35,960/600,.1,120);
-  const refreshModel=()=>{const key=info.stage+':'+info.wall+':'+info.roof;if(key!==extKey){external(info,winter);extKey=key;extYaw=NaN}extSnow.visible=winter;extWinter=winter};
-  function render(){raf=0;if(dead||disposed||!host.isConnected)return;refreshModel();extRoot.updateMatrixWorld(true);
+  const refreshModel=()=>{const key=info.stage+':'+info.wall+':'+info.roof+':'+(info.upgradeLevel||0);if(key!==extKey){external(info,winter);extKey=key;extYaw=NaN}extSnow.visible=winter;extWinter=winter};
+  function render(){raf=0;if(dead||disposed||!host.isConnected)return;refreshModel();animateFountain(performance.now());extRoot.updateMatrixWorld(true);
    const bounds=new T.Box3().setFromObject(extRoot),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());center.y*=.87;
    const radius=Math.max(2.4,Math.hypot(size.x,size.y,size.z)*.5),dist=radius/(Math.tan(cam.fov*Math.PI/360))*1.12*zoom;
    cam.position.set(center.x+dist*Math.cos(pitch)*Math.sin(yaw),center.y+dist*Math.sin(pitch),center.z+dist*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(center);cam.updateMatrixWorld(true);
-   setSize(960,600);renderer.render(extScene,cam);g.clearRect(0,0,960,600);g.drawImage(renderer.domElement,0,0)
+   setSize(960,600);renderer.render(extScene,cam);g.clearRect(0,0,960,600);g.drawImage(renderer.domElement,0,0);if(extFountain.length&&!matchMedia('(prefers-reduced-motion: reduce)').matches)schedule()
   }
   function schedule(){if(!raf&&!dead)raf=requestAnimationFrame(render)}
   function resetView(){yaw=.78;pitch=.50;zoom=1;schedule()}

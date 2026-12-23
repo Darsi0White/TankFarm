@@ -23,6 +23,7 @@ export async function createFieldRenderer({reducedMotion=false}={}){
  const cropMats=[mat(0xe1b94c),mat(0xe98538),mat(0xb97eae),mat(0xb94f41),mat(0xf0dc9c),mat(0x76a749)];
  const tractorPaint=mat(0xa34b35,.57,{metalness:.22}),tractorDark=mat(0x363c36,.7),rubber=mat(0x222522,1),rim=mat(0xbcb19a,.54,{metalness:.52});
  const glass=mat(0x78999f,.35,{metalness:.12}),roofMat=mat(0x5b6254,.75,{metalness:.25}),cream=mat(0xe5d6ac),steel=mat(0x6d7773,.48,{metalness:.58});
+ const boardMat=mat('#a67a4b',.72,{map:woodMap}),stoneMat=mat('#bba48c',.85),irrigation=mat('#769b9b',.54,{metalness:.45}),premium=mat('#426b53',.44,{metalness:.28}),goldTrim=mat('#daa95a',.43,{metalness:.42}),fertileEarth=mat('#36271d',.94,{map:soilMap,bumpMap:soilMap,bumpScale:.035}),fertilizer=mat('#a8d575',.44,{emissive:'#5b9327',emissiveIntensity:.48}),greenhouseGlass=mat('#9bd8c7',.3,{transparent:true,opacity:.48});
  const boxGeo=track(new T.BoxGeometry(1,1,1)),ball=track(new T.SphereGeometry(1,9,7)),cylinder=track(new T.CylinderGeometry(1,1,1,16)),taper=track(new T.CylinderGeometry(.63,1,1,9));
  const dummy=new T.Object3D();
  function mesh(p,g,m,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){
@@ -43,17 +44,27 @@ export async function createFieldRenderer({reducedMotion=false}={}){
  }
  // One bed (one real save cell) — textured earth, rounded furrows, clods, roots and cultivated plants.
  // State: 0 untouched, 1 plowed, 2 seeded, 3 sprout, 4 growing, 5 ripe. Crop form 0 grain, 1 roots, 2 flowers, 3 fruit, 4 cabbage, 5 leafy.
- function bed(state=0,kind=0){
+ function bed(state=0,kind=0,level=0,improved=false){
   const p=new T.Group();
   box(p,1.06,.105,1.06,0,.052,0,soilSide);
-  box(p,1.07,.052,1.07,0,.128,0,state?soil:dry);
+  box(p,1.07,.052,1.07,0,.128,0,improved?fertileEarth:state?soil:dry);
+  // Raised beds evolve independently from the plants on top. Only purchased
+  // fertilized plots have green soil granules and gilded trim.
+  if(level>=1){const edge=improved?premium:level>=4?stoneMat:level>=2?boardMat:wood,ht=level>=4?.12:.065;
+   for(const q of [-1,1]){box(p,1.10,ht,.064,0,.14,q*.53,edge);box(p,.064,ht,1.03,q*.53,.14,0,edge)}
+   if(level>=2)for(const x of [-.50,.50])for(const z of [-.50,.50])box(p,.102,.13,.102,x,.132,z,stoneMat);
+   if(level>=3){for(const z of [-.32,0,.32]){box(p,1.04,.018,.018,0,.215,z,irrigation);for(let j=0;j<4;j++)cyl(p,.017,.025,-.39+j*.26,.225,z,steel)}}
+   if(level>=4){for(const q of [-1,1]){box(p,1.12,.025,.085,0,.212,q*.53,cream);box(p,.086,.025,1.04,q*.53,.212,0,cream)}}
+   if(level>=5){for(const q of [-1,1]){box(p,1.12,.020,.030,0,.236,q*.53,improved?goldTrim:irrigation);box(p,.030,.020,1.05,q*.53,.236,0,improved?goldTrim:irrigation)}}
+  }
+  if(improved){let grains=[];for(let j=0;j<38;j++){let x=Math.sin(j*23.37)*.46,z=Math.cos(j*11.83)*.46;grains.push([x,.196,z,.016+(j%3)*.003,.009,.014])}batch(p,ball,fertilizer,grains)}
   const furrows=[],clods=[],tiny=[];
   for(let row=0;row<3;row++){
    const z=(row-1)*.32;
    if(state)furrows.push([0,.146,z,.49,.055,.116]);
    for(let j=0;j<10;j++){const x=-.46+j*.1;clods.push([x,.15+(state?.035:0),z+(Math.sin(j*17+row)*.06),.026+(j%3)*.008,.013+(j%2)*.012,.025,0,j*.9,0])}
   }
-  batch(p,ball,state?soil:dry,furrows);batch(p,ball,state?soil:dry,clods);
+  batch(p,ball,improved?fertileEarth:state?soil:dry,furrows);batch(p,ball,improved?fertileEarth:state?soil:dry,clods);
   if(state===0){
    for(let i=0;i<13;i++)tiny.push([Math.sin(i*12.7)*.49,.16,Math.cos(i*29.1)*.49,.023,.019,.016,0,i,0]);
    batch(p,ball,grass,tiny);return p
@@ -86,7 +97,7 @@ export async function createFieldRenderer({reducedMotion=false}={}){
   batch(p,ball,state===5?cropMats[0]:lightLeaf,tops);batch(p,ball,state===5?cropMats[kind]:darkLeaf,produce);
   return p
  }
- const mapScene=new T.Scene(),mapRoot=new T.Group(),level1=new T.Group(),level2=new T.Group();mapScene.add(mapRoot);mapRoot.add(level1,level2);const mapSun=lighting(mapScene,5);
+ const mapScene=new T.Scene(),mapRoot=new T.Group(),level1=new T.Group(),level2=new T.Group(),level4=new T.Group(),level5=new T.Group();mapScene.add(mapRoot);mapRoot.add(level1,level2,level4,level5);const mapSun=lighting(mapScene,5);
  const half=logicalSize/(2*worldPixels),mapCamera=new T.OrthographicCamera(-half,half,half,-half,.1,65);
  const sprite=document.createElement('canvas');sprite.width=sprite.height=size;const spriteCtx=sprite.getContext('2d');
  box(mapRoot,6.12,.15,5.50,0,.075,0,soilSide);
@@ -110,6 +121,15 @@ export async function createFieldRenderer({reducedMotion=false}={}){
  box(level2,.54,.49,.55,-2.49,.47,-2.04,wood);box(level2,.67,.085,.67,-2.49,.77,-2.04,roofMat,0,0,.10);
  box(level2,.24,.31,.025,-2.49,.44,-1.75,soilSide);box(level2,.032,.04,.034,-2.42,.44,-1.728,steel);
  for(let i=0;i<3;i++){const x=2.04+i*.28;box(level2,.25,.21,.32,x,.34,2.25,wood);for(const dx of [-.095,.095])box(level2,.052,.23,.33,x+dx,.34,2.25,cream)}
+ // High-tier irrigation and protected seedling shelter in the headland.
+ const shelter=new T.Group();shelter.position.set(1.46,.24,-2.14);level4.add(shelter);
+ box(shelter,1.10,.10,.53,0,.05,0,stoneMat);for(const q of [-1,1]){for(const r of [-1,1])box(shelter,.045,.58,.045,q*.52,.32,r*.24,steel);box(shelter,1.11,.042,.044,0,.61,q*.24,steel)}
+ box(shelter,1.06,.40,.035,0,.35,-.24,greenhouseGlass);for(const q of [-1,1]){box(shelter,.035,.40,.48,q*.52,.35,0,greenhouseGlass);box(shelter,1.13,.027,.33,0,.69,q*.16,greenhouseGlass,q*.47)}
+ for(let i=0;i<4;i++){box(shelter,.20,.14,.32,-.37+i*.24,.15,0,wood);ell(shelter,-.37+i*.24,.28,0,.07,.09,.08,leaf)}
+ const pump=new T.Group();pump.position.set(-1.45,.24,-2.15);level5.add(pump);
+ box(pump,.54,.10,.46,0,.05,0,stoneMat);cyl(pump,.18,.38,0,.29,0,premium);cyl(pump,.20,.05,0,.50,0,goldTrim);
+ const rotor=new T.Group();rotor.position.set(0,.57,0);pump.add(rotor);for(let j=0;j<4;j++){let a=j*Math.PI/2;box(rotor,.26,.04,.075,Math.cos(a)*.12,.04,Math.sin(a)*.12,goldTrim,0,-a,0)}
+ let spray=[];for(let j=0;j<12;j++){let o=ell(pump,0,.6,0,.015,.022,.015,greenhouseGlass);spray.push(o)}
  function releaseInstances(obj){obj?.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}
  const plotGroups=Array(12).fill(null),plotKeys=Array(12).fill('');
  function updatePlots(states){
@@ -117,7 +137,7 @@ export async function createFieldRenderer({reducedMotion=false}={}){
    const value=states[i]||null,key=value?value.join(':'):'locked';if(plotKeys[i]===key)continue;
    if(plotGroups[i]){releaseInstances(plotGroups[i]);mapRoot.remove(plotGroups[i])}
    plotKeys[i]=key;plotGroups[i]=null;
-   if(value){const p=bed(value[0],value[1]);p.position.set(-1.78+(i%4)*1.18,.208,-1.57+Math.floor(i/4)*1.18);mapRoot.add(p);plotGroups[i]=p}
+   if(value){const p=bed(value[0],value[1],value[2]||0,!!value[3]);p.position.set(-1.78+(i%4)*1.18,.208,-1.57+Math.floor(i/4)*1.18);mapRoot.add(p);plotGroups[i]=p}
   }
  }
  // Original small red farm tractor working along the headland (visual only).
@@ -146,11 +166,11 @@ export async function createFieldRenderer({reducedMotion=false}={}){
  const tileCamera=new T.OrthographicCamera(-1.12,1.12,.68,-.68,.1,15);tileCamera.position.set(2.4,2.25,2.4);tileCamera.lookAt(0,.15,0);
  const cache=new Map();
  function setSize(w,h){if(width!==w||height!==h){renderer.setSize(w,h,false);width=w;height=h}}
- function tileImage(state,kind){
+ function tileImage(state,kind,level=0,improved=false){
   if(disposed)return '';
   state=Math.max(0,Math.min(5,state|0));kind=state<3?0:((kind|0)%6+6)%6;
-  const key=state+':'+kind;if(cache.has(key))return cache.get(key);
-  tileRoot.clear();tileRoot.add(bed(state,kind));
+  level=Math.max(0,Math.min(5,level|0));const key=state+':'+kind+':'+level+':'+!!improved;if(cache.has(key))return cache.get(key);
+  tileRoot.clear();tileRoot.add(bed(state,kind,level,improved));
   setSize(360,220);renderer.render(tileScene,tileCamera);
   const data=renderer.domElement.toDataURL('image/png');cache.set(key,data);releaseInstances(tileRoot);tileRoot.clear();return data
  }
@@ -161,7 +181,7 @@ export async function createFieldRenderer({reducedMotion=false}={}){
    const dirty=pixels!==lastSize||sig!==lastSignature||winter!==lastWinter||Math.abs(yaw-lastYaw)>.002||Math.abs(pitch-lastPitch)>.002;
    if(dirty||(!reducedMotion&&upgrade>=3&&now-lastTime>=60)){
     if(!dirty&&now-lastTime<38&&!Number.isNaN(lastYaw))return sprite;
-    updatePlots(states);snowLayer.visible=!!winter;lawn.visible=!winter;level1.visible=upgrade>=1;level2.visible=upgrade>=2;tractor.visible=upgrade>=3;pose(now);
+    updatePlots(states);snowLayer.visible=!!winter;lawn.visible=!winter;level1.visible=upgrade>=1;level2.visible=upgrade>=2;tractor.visible=upgrade>=3;level4.visible=upgrade>=4;level5.visible=upgrade>=5;pose(now);rotor.rotation.y=now*.003;for(let j=0;j<spray.length;j++){let t=(now*.00056+j/12)%1,a=j*2.39;let r=t*.54;spray[j].position.set(Math.cos(a)*r,.60+Math.sin(t*Math.PI)*.24,Math.sin(a)*r);spray[j].scale.setScalar(.017*(1-.5*t))}fertilizer.emissiveIntensity=.33+.24*(1+Math.sin(now*.0025));
     const a=yaw+Math.PI/4,e=pitch,r=20;
     mapCamera.position.set(r*Math.cos(e)*Math.sin(a),r*Math.sin(e),r*Math.cos(e)*Math.cos(a));mapCamera.lookAt(0,0,0);
     if(sprite.width!==pixels)sprite.width=sprite.height=pixels;

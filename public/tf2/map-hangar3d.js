@@ -19,6 +19,7 @@ export async function createMapHangarSprite({onReady=()=>{},reducedMotion=false}
  const root=new THREE.Group();scene.add(root);
  const resources=new Set(),track=v=>(resources.add(v),v);
  let seed=28191,disposed=false,model=null,abort=new AbortController();
+ const upgradeGroups=[];let lastUpgrade=-1,upgradeRotor=null;
  let lastYaw=NaN,lastPitch=NaN,lastSize=0,lastWinter=null,lastRender=-Infinity,lastMotion=NaN,dirty=true;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  function tex(w,h,paint,repeat=[1,1],color=true){
@@ -243,6 +244,16 @@ export async function createMapHangarSprite({onReady=()=>{},reducedMotion=false}
   for(const y of [.24,.35,.55,.67])cyl(.163,.035,3.26,y,z,frameMat);
   cyl(.14,.022,3.26,.69,z,galvanized)
  }
+ // Five persistent visual improvements to the repair yard.
+ for(let l=1;l<=5;l++){const g=new THREE.Group();root.add(g);upgradeGroups.push(g);g.visible=false;
+  const B=(w,h,d,x,y,z,m)=>box(w,h,d,x,y,z,m,0,0,0,true,g);
+  const C=(r,h,x,y,z,m)=>cyl(r,h,x,y,z,m,0,0,0,false,g);
+  if(l===1)for(let i=0;i<8;i++)B(.48,.04,.32,-1.85+i*.53,.20,2.57,galvanized);
+  if(l===2)for(const x of [-2.72,2.72]){C(.045,.9,x,.66,2.63,dark);B(.25,.18,.18,x,1.18,2.63,lamp);B(.29,.06,.22,x,1.3,2.63,galvanized)}
+  if(l===3)for(const x of [-2.05,-1.52]){B(.47,.52,.35,x,.45,2.30,dark);for(let j=0;j<3;j++)B(.38,.035,.035,x,.29+j*.15,2.49,galvanized)}
+  if(l===4){for(const x of [-.88,.88])B(.08,1.08,.08,x,.78,2.5,galvanized);B(1.95,.10,.65,0,1.34,2.50,dark);for(let i=0;i<4;i++)B(.31,.04,.11,-.66+i*.44,1.28,2.78,lamp)}
+  if(l===5){C(.10,.85,0,1.85,2.50,galvanized);upgradeRotor=new THREE.Group();upgradeRotor.position.set(0,2.3,2.50);g.add(upgradeRotor);box(.78,.08,.15,0,0,0,dark,0,0,0,true,upgradeRotor);for(const x of [-.29,.29])box(.13,.12,.18,x,.02,0,lamp,0,0,0,true,upgradeRotor)}
+ }
  for(const {parent,geo,m,shadow,matrices} of batches.values()){
   const batch=new THREE.InstancedMesh(geo,m,matrices.length);matrices.forEach((v,i)=>batch.setMatrixAt(i,v));
   batch.instanceMatrix.needsUpdate=true;batch.castShadow=shadow;batch.receiveShadow=true;batch.computeBoundingSphere();parent.add(batch)
@@ -310,12 +321,14 @@ export async function createMapHangarSprite({onReady=()=>{},reducedMotion=false}
  return {
   logicalSize,
   // Sprite anchor is the exact center of the model's ground footprint.
-  render(yaw,winter=false,now=performance.now(),pitch=Math.asin(16/31),pixels=size){
+  render(yaw,winter=false,now=performance.now(),pitch=Math.asin(16/31),pixels=size,upgradeLevel=0){
    if(disposed)return null;
    pixels=Math.max(size,Math.min(2048,Math.round(pixels)||size));
    const p=model?motion(now):0;
+   if(lastUpgrade!==upgradeLevel){lastUpgrade=upgradeLevel;upgradeGroups.forEach((g,i)=>g.visible=upgradeLevel>i);dirty=true}
+   const upgradeMotion=upgradeLevel>=5&&!reducedMotion&&now-lastRender>=100; if(upgradeRotor)upgradeRotor.rotation.y=reducedMotion?0:now*.0015;
    // At most 20 renders/s during rotation or animated travel, cached at rest.
-   const changed=dirty||pixels!==lastSize||Math.abs(yaw-lastYaw)>.003||Math.abs(pitch-lastPitch)>.003||winter!==lastWinter||Math.abs(p-lastMotion)>.014;
+   const changed=dirty||upgradeMotion||pixels!==lastSize||Math.abs(yaw-lastYaw)>.003||Math.abs(pitch-lastPitch)>.003||winter!==lastWinter||Math.abs(p-lastMotion)>.014;
    if(changed&&(dirty||pixels!==lastSize||winter!==lastWinter||Math.abs(yaw-lastYaw)>.003||Math.abs(pitch-lastPitch)>.003||now-lastRender>=40)){
     const a=yaw+Math.PI/4,e=pitch,r=20;
     camera.position.set(r*Math.cos(e)*Math.sin(a),r*Math.sin(e),r*Math.cos(e)*Math.cos(a));camera.lookAt(0,0,0);
