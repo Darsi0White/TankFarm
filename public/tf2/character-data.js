@@ -78,8 +78,8 @@ const addedSlots=[
 const originalLengths=Object.fromEntries(SLOTS.map(s=>[s.id,s.styles.length]));
 SLOTS.find(s=>s.id==='bottom').name='Брюки, шорты и юбки';SLOTS.find(s=>s.id==='ear').name='Серьги';SLOTS.find(s=>s.id==='beard').gender='male';
 for(const slot of SLOTS)if(extra[slot.id])slot.styles.push(...extra[slot.id]);
-SLOTS.find(s=>s.id==='top').styles.push(['Без верхней одежды','baseUnderwearTop','both',1]);SLOTS.find(s=>s.id==='bottom').styles.push(['Без брюк и юбок','baseUnderwearBottom','both',1]);
-SLOTS.splice(3,0,addedSlots[0]);SLOTS.splice(5,0,addedSlots[1]);SLOTS.push(...addedSlots.slice(2));
+SLOTS.find(s=>s.id==='top').styles.push(['Без одежды и обуви','baseUnderwearTop','both',1]);SLOTS.find(s=>s.id==='bottom').styles.push(['Без брюк и юбок','baseUnderwearBottom','both',1]);
+addedSlots.find(s=>s.id==='hairClip').styles.push(['Корона','crown','female',780]);SLOTS.splice(3,0,addedSlots[0]);SLOTS.splice(5,0,addedSlots[1]);SLOTS.push(...addedSlots.slice(2));
 export const ITEMS=[];
 const newColors=['#314f64','#b65d78','#e4d8c6','#282b32','#a77749','#456a57','#7775a0','#963a45'];
 const names=['',' · розовый',' · кремовый',' · графит',' · коньячный',' · зелёный',' · сиреневый',' · бордовый'];
@@ -129,6 +129,6 @@ export function switchGender(x,gender){
  x.profiles[x.gender]={appearance:x.appearance,equipped:x.equipped,name:x.name||''};
  const next=x.profiles[gender];x.gender=gender;x.appearance=next.appearance;x.equipped=next.equipped;x.name=next.name;return true
 }
-export function withItem(equipped,item){let out={...equipped,[item.slot]:item.id};if(item.slot==='top'||item.slot==='bottom')out.dress='dress-0-0';return out}
+export function withItem(equipped,item){let out={...equipped,[item.slot]:item.id};if(item.slot==='top'||item.slot==='bottom')out.dress='dress-0-0';if(item.slot==='hairClip'&&['tiara','crown'].includes(item.kind))out.hat='hat-0-0';if(item.slot==='hat'&&item.style&&['tiara','crown'].includes(ITEM_MAP.get(out.hairClip)?.kind))out.hairClip='hairClip-0-0';if(item.kind==='baseUnderwearTop'){for(let slot of SLOTS)if(!['hair','beard'].includes(slot.id))out[slot.id]=defaultItem(slot.id,'male')}return out}
 export function bonuses(x){let b={};for(let id of x?.skills||[]){const node=NODE_MAP.get(id);if(node)b[node.stat]=Math.min(STATS[node.stat][1],(b[node.stat]||0)+node.effect)}return b}
 export function available(node,x,lv){return lv>=node.level&&(!node.prev.length||node.prev.some(k=>x.skills.includes(k)))&&!x.skills.includes(node.id)}
