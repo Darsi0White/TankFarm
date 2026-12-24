@@ -7,7 +7,7 @@ test('the header has no development button but transport remains in relevant bui
  assert.doesNotMatch(hud,/id="tf2NetworkButton"/);
  assert.match(ui,/button.id='tf2InteriorLogistics'/);
  assert.match(ui,/button.hidden=!contextGroup\[context\]&&context!=='market'/);
- assert.match(hud,/Версия 1\.1\.0/);
+ assert.match(hud,/Версия 1\.1\.2/);
 });
 test('calendar day preview is staging-only, uses a temporary reward view and cannot claim it',()=>{
  const ui=get('public/daily-visit-ui.js'),dev=get('public/staging-dev.js');
