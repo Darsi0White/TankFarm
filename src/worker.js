@@ -231,8 +231,8 @@ if(new URL(req.url).pathname==='/game'){
 }
 
 if(env.TANKFARM_STAGING_DEV==='enabled'&&new URL(req.url).hostname==='tankfarm-staging.cvote3.workers.dev'){
-  html=html.replace('<script defer src="/tf2/tf2.js?v=20261218-name-timer"></script>','<script defer src="/festival-art.js?v=20261222-fixes-v5"></script><script defer src="/festival-games.js?v=20261222-fixes-v5"></script><script defer src="/festivals.js?v=20261222-fixes-v5"></script><script defer src="/zarechye-ops.js?v=20261223-visual-v1"></script><script defer src="/tf2/tf2.js?v=20261224-hud-v2"></script><script type="module" src="/tf2/character.js?v=20261223-progression-v1"></script>');
-  html=html.replace('</html>','<script defer src="/staging-dev.js?v=20261224-streak-network-v1"></script></html>');
+  html=html.replace('<script defer src="/tf2/tf2.js?v=20261218-name-timer"></script>','<script defer src="/festival-art.js?v=20261222-fixes-v5"></script><script defer src="/festival-games.js?v=20261222-fixes-v5"></script><script defer src="/festivals.js?v=20261224-hidden-rewards-v1"></script><script defer src="/zarechye-ops.js?v=20261223-visual-v1"></script><script defer src="/tf2/tf2.js?v=20261224-obsidian-v1"></script><script type="module" src="/tf2/character.js?v=20261223-progression-v1"></script>');
+  html=html.replace('</html>','<script defer src="/staging-dev.js?v=20261224-roundtrip-v3"></script></html>');
   html=html.replace('window.__TANKFARM_ONLINE__='+serialized+';','window.__TANKFARM_ONLINE__='+serialized+';window.__TANKFARM_DEV_ALLOWED__=true;');
 }
 
@@ -307,7 +307,7 @@ if(new URL(req.url).pathname==='/widget'){
  })();<\/script>`;
  html=html.replace('</style>','</style>'+widgetStyle);
  html=html.replace('<div id="estateHUD">','<div id="tfWidgetFrame">'+widgetBar+'<div id="tfWidgetContent"><div id="estateHUD">');
- html=html.replace('</html>','</div></div>'+widgetInit+'</html>');
+ html=html.replace('</html>','</div></div>'+widgetInit+'<link rel="stylesheet" href="/tf2/premium-hud.css?v=20261224-obsidian-v1"><script type="module">import {attach} from "/estate-network-ui.js?v=20261224-roundtrip-v3";attach(document.body);</script></html>');
  // Stage injects developer tools after </script>; preserve those scripts outside the content frame.
  if(!html.includes('id="tfWidgetContent"'))throw fail(500,'Не удалось подготовить компактный виджет');
 }
@@ -321,6 +321,7 @@ if(req.method==='GET'&&/^\/pwa\/icon-(192|512)\.png$/.test(url.pathname)){
  return new Response(tankFarmIconPng(size),{headers:{'content-type':'image/png','cache-control':'public, max-age=86400','x-content-type-options':'nosniff'}})
 }
 if(url.pathname==='/legacy.html')return Response.redirect(url.origin+'/',302);
+if(url.pathname==='/tf2/hud-inspection.html'&&(env.TANKFARM_STAGING_DEV!=='enabled'||url.hostname!=='tankfarm-staging.cvote3.workers.dev'))throw fail(404,'Страница не найдена');
 if(url.pathname.startsWith('/api/'))return await api(req,env,url);
 if(url.pathname==='/game')return await serveGame(req,env);
 if(url.pathname==='/widget'){try{return await serveGame(req,env)}catch(e){if(e.code===401)return Response.redirect(url.origin+'/',302);throw e}}

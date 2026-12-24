@@ -105,8 +105,8 @@ function draw(){
  const streakRow=line(panel),streakInput=input(streakRow,150,1,Number.MAX_SAFE_INTEGER);
  button(streakRow,'Показать',()=>window.TFDailyVisit?.previewStreak(streakInput.value));button(streakRow,'Сбросить',()=>window.TFDailyVisit?.previewStreak(null));
  const presets=line(panel);for(const n of [1,5,20,60,150,365])button(presets,String(n),()=>{streakInput.value=n;window.TFDailyVisit?.previewStreak(n)});
- headline('Экспериментальные механики');
- for(const [key,title] of [['logistics','Логистика'],['projects','Глобальные проекты'],['journal','Летопись']]){
+ headline('Экспериментальные механики');node(panel,'small','Логистика обязательна для рынка и производства.').className='devmuted';
+ for(const [key,title] of [['projects','Глобальные проекты'],['journal','Летопись']]){
   const row=line(panel);const check=node(row,'input');check.type='checkbox';check.style.flex='0 0 24px';check.style.minWidth='24px';check.checked=window.TFNetwork?.enabled(key)??true;node(row,'span',title);check.onchange=()=>window.TFNetwork?.setFeature(key,check.checked);
  }
  headline('🌗 Время суток на карте');

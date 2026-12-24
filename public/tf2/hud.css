@@ -242,9 +242,9 @@
 @keyframes tfLegendHue{from{filter:hue-rotate(0deg) drop-shadow(0 0 5px #eca8ff)}to{filter:hue-rotate(360deg) drop-shadow(0 0 5px #eca8ff)}}
 #tf2VisitCount{max-width:none;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tfVisitDay{min-height:70px}.tfVisitDay small{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:10px;padding:0 2px}.tfVisitDay.isPaid .tfVisitMark{color:#ffdc91;font-size:18px}
-#tf2Overlay #tf2Audio{display:flex;align-items:center;gap:4px;padding:2px 5px;border:1px solid #52675a;border-radius:10px;background:#102821}
-#tf2Overlay #tf2Audio button{padding:5px!important;min-width:32px;min-height:32px;background:transparent!important;border:0!important;box-shadow:none}
-#tf2Audio input[type=range]{width:75px;min-width:35px;accent-color:#e9c983;cursor:pointer;margin:0}
+
+
+
 #tf2Overlay #tf2NetworkButton,#tf2Overlay #tf2InteriorLogistics{background:linear-gradient(145deg,#556347,#303f2d)!important;border-color:#a99871!important;color:#ffe4a6!important}
 #tf2Overlay #tf2InteriorContent #farm>section:first-child{padding:10px;margin-bottom:12px;background:linear-gradient(140deg,#273e34,#172b25);border:1px solid #576e5a;border-radius:12px}
 #tf2Overlay #tf2InteriorContent #farm>section:first-child>h2,#tf2Overlay #tf2InteriorContent #farm>section:first-child>p{display:none}
@@ -263,5 +263,5 @@
 .tfCargoRail{height:20px;border-radius:10px;background:repeating-linear-gradient(90deg,#263a32 0,#263a32 12px,#3d5143 12px,#3d5143 24px);margin:7px 12px 7px 0}.tfCargoRail span{display:block;position:relative;border-radius:10px;background:linear-gradient(90deg,#557953,#bfa66c);height:100%;min-width:2px;transition:width 1s linear}.tfCargoRail i{position:absolute;font-style:normal;font-size:24px;right:-13px;top:-7px}
 .tfProjectIcon{display:grid;place-items:center;width:54px;height:54px;border-radius:12px;border:1px solid #aa9564;background:linear-gradient(135deg,#596b47,#263d2d);font-size:30px}
 .tfProjectSteps{display:flex;gap:6px}.tfProjectSteps span{display:grid;place-items:center;height:28px;flex:1;border:1px solid #4f6858;background:#132b22;color:#8da99a;border-radius:7px}.tfProjectSteps span.current{border-color:#dec481;color:#ffe4a2}.tfProjectSteps span.done{background:#56734b;color:#eff8cc;border-color:#7c9f61}.tfNetPanel progress{width:100%;accent-color:#e2c47f}
-@media(max-width:780px){#tf2Audio input[type=range]{width:54px}#tf2Overlay #tf2Audio{padding:1px 4px}.tfNetCard{padding:12px}.tfVisitDay{min-height:57px}.tfVisitDay small{font-size:8px}#tf2Overlay #tf2InteriorBar{flex-wrap:wrap}.tf2ArtPending{min-height:230px}}
+@media(max-width:780px){.tfNetCard{padding:12px}.tfVisitDay{min-height:57px}.tfVisitDay small{font-size:8px}#tf2Overlay #tf2InteriorBar{flex-wrap:wrap}.tf2ArtPending{min-height:230px}}
 @media(prefers-reduced-motion:reduce){.tfVisitFlame[data-tier=legend]{animation:none}.tfCargoRail span{transition:none}}

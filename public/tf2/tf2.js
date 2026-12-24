@@ -836,6 +836,44 @@ function updateWeather(winter,love){
   fragment.append(item);
  }layer.append(fragment);
 }
+// Logistics trucks share the very same road geometry as the terrain renderer.
+// Journey progress is derived from saved departure / arrival timestamps.
+function freightDrawables(){
+ if(district!=='estate'||!window.TFNetwork?.shipmentState)return [];
+ const jobs=farm.estateNetwork?.shipments||[],market=visibleZones.find(z=>z.kind==='market'),factory=visibleZones.find(z=>z.kind==='factory');
+ const roadPoint=z=>({x:z.x+3.15,y:z.y+8.7});
+ const output=[];
+ for(let index=0;index<Math.min(5,jobs.length);index++){
+  const job=jobs[index],state=window.TFNetwork.shipmentState(job,Date.now());
+  let points;
+  if(job.type==='sale'&&market){let a=roadPoint(market);points=[a,{x:WORLD_X-1.9,y:a.y}]}
+  else if(job.type==='production'&&factory){const aZone=visibleZones.find(z=>String(job.source||'').includes(z.name)&&z.kind!=='factory')||market||factory;let a=roadPoint(aZone),b=roadPoint(factory),cross=Math.min(WORLD_X-1.9,aZone.x+8.7);points=[a,{x:cross,y:a.y},{x:cross,y:b.y},b]}
+  else continue;
+  let lengths=points.slice(1).map((b,i)=>Math.hypot(b.x-points[i].x,b.y-points[i].y)),total=lengths.reduce((a,b)=>a+b,0);
+  if(total<.01)continue;
+  let remaining=state.travel*total,seg=0;while(seg<lengths.length-1&&(remaining>lengths[seg]||lengths[seg]===0)){remaining-=lengths[seg];seg++}
+  const a=points[seg],b=points[seg+1],len=Math.max(.001,lengths[seg]),t=Math.min(1,Math.max(0,remaining/len)),horizontal=Math.abs(b.x-a.x)>Math.abs(b.y-a.y),sgn=(horizontal?Math.sign(b.x-a.x):Math.sign(b.y-a.y))*(state.returning?-1:1);
+  // Opposite travel directions use opposite sides of the road.
+  const lane=(state.returning?-.16:.16)+(index%3-1)*.075,x=a.x+(b.x-a.x)*t+(horizontal?0:lane),y=a.y+(b.y-a.y)*t+(horizontal?lane:0);
+  output.push({depth:depth(x,y),draw:()=>{modelFreightTruck(x,y,horizontal,sgn||1,state.returning)}});
+ }
+ return output;
+}
+function modelFreightTruck(x,y,horizontal,sign,returning){
+ const p=(u,v,z)=>iso(x+(horizontal?u*sign:v),y+(horizontal?v:u*sign),z);
+ const shade=returning?'#c9aa72':'#b0c1b2',bodySide=returning?'#97743c':'#718a81';
+ const piece=(u,v,l,w,z,h,top,side,front)=>{const a=horizontal?[x+u*sign,y+v]:[x+v,y+u*sign],b=horizontal?[x+(u+l)*sign,y+v+w]:[x+v+w,y+(u+l)*sign];boxIso(Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1]),h,top,side,front,z)};
+ ellipseAt(x,y,24,7,'#10231d55');
+ piece(-.80,-.31,1.58,.62,3,3,'#48524e','#28302e','#323d3e');
+ // cabin and cargo load are separate depth-sorted solids.
+ const objects=[{u:-.77,draw:()=>piece(-.77,-.32,.95,.64,6,12,shade,bodySide,shade)},{u:.20,draw:()=>{piece(.20,-.29,.57,.58,6,10,'#e6b66e','#a77743','#cc9954');pPath([p(.778,-.21,12),p(.778,.21,12),p(.778,.21,16),p(.778,-.21,16)],'#6c9aa6','#d8be8b',.7);for(const v of [-.19,.19])pPath([p(.782,v-.045,8),p(.782,v+.045,8),p(.782,v+.045,10),p(.782,v-.045,10)],'#fff0ad','#b09869',.3)}}];
+ objects.sort((a,b)=>depth(x+(horizontal?a.u*sign:0),y+(horizontal?0:a.u*sign))-depth(x+(horizontal?b.u*sign:0),y+(horizontal?0:b.u*sign)));objects.forEach(a=>a.draw());
+ const side=horizontal?(depth(x,y+.31)>depth(x,y-.31)?.34:-.34):(depth(x+.31,y)>depth(x-.31,y)?.34:-.34);
+ for(const u of [-.49,.47]){
+  const wheel=[];for(let i=0;i<12;i++){let a=i*Math.PI/6;wheel.push(p(u+Math.cos(a)*.14,side,4+Math.sin(a)*3.9))}pPath(wheel,'#182326','#10191a',.6);
+  const c=p(u,side,4);ctx.beginPath();ctx.arc(c.x,c.y,1.7,0,Math.PI*2);ctx.fillStyle='#84928b';ctx.fill();
+ }
+}
 function draw(now=performance.now()){
  if(!open)return;
  if(!prefersReduced&&now-lastDrawTime<12){raf=requestAnimationFrame(draw);return}
@@ -875,6 +913,7 @@ function draw(now=performance.now()){
  if(layoutMode)for(let slot=0;slot<(district==='zarechye'?3:worldRows*worldCols);slot++){const x=5+slot%worldCols*11,y=5+Math.floor(slot/worldCols)*11;const selected=layoutPicked?.slot===slot;rectIso(x-.45,y-.45,7.8,7.1,1,selected?'#e7c56e70':'#f8f6df30',selected?'#ffde81':'#f1f0d7b0');if(!visibleZones.some(z=>z.slot===slot))labelAbove(x+3.4,y+3.2,15,'＋ Свободно')}
  estateArt?.beginMapFrame?.(interactiveRender?7:10);
  const drawables=[
+  ...freightDrawables(),
   ...visibleZones.filter(z=>mapZoneInView(z,w,h,scale)).map(z=>({depth:depth(z.x+2.6,z.y+2.6),draw:()=>miniBuilding(z)})),
   ...Array.from({length:terrainReady?0:10},(_,i)=>({depth:depth(1+(i*13)%(WORLD_X-2),1+(i*17)%(WORLD_Y-2)),draw:()=>{
    const x=1+(i*13)%(WORLD_X-2),y=1+(i*17)%(WORLD_Y-2);
@@ -929,7 +968,7 @@ let currentHangar3D=null;
 let hangar3DRequest=0;
 function disposeHangar3D(){hangar3DRequest++;if(currentHangar3D){currentHangar3D.dispose();currentHangar3D=null}}
 function closeInterior(){
- if(!interiorActive)return;window.TFBuildingSound?.leave();window.TFNetwork?.setContext('');
+ if(!interiorActive)return;window.TFNetwork?.setContext('');
  if(typeof farmPage!=='undefined'&&farmPage==='День всех влюблённых'){window.TF2SeasonalBridge?.leave?.();farmPage='Поле'}else if(typeof farmPage!=='undefined'&&farmPage==='Новогодний ивент'){farmPage='Поле'}
  disposeHangar3D();disposeRoom();disposeHouseExterior();
  interiorActive=false;restoreOriginalPanels();
@@ -1034,13 +1073,13 @@ function refreshViewData(){
  window.TFCharacter?.refresh?.();
  const f=sampleFarm();
  overlay.querySelector('#tf2Level').textContent='Уровень '+format(f.zoneCount);
- overlay.querySelector('#tf2CoinValue').textContent=format(f.coins);overlay.querySelector('#tf2Coins').title=format(f.coins)+' монет';
+ const coinValue=overlay.querySelector('#tf2CoinValue'),coinText=format(f.coins),wallet=overlay.querySelector('#tf2Coins');if(coinValue.textContent!==coinText){coinValue.textContent=coinText;if(wallet.dataset.balance!==undefined){wallet.classList.remove('tfBalancePulse');void wallet.offsetWidth;wallet.classList.add('tfBalancePulse')}wallet.dataset.balance=String(f.coins)}wallet.title=coinText+' монет';
  window.TFDailyVisit?.refresh?.();
  overlay.querySelector('#tf2XP').textContent='⭐ '+format(f.xp);
  const cloud=overlay.querySelector('#tf2CloudText');if(cloud)cloud.textContent=document.getElementById('cloudGameState')?.textContent||'Прогресс сохраняется';
  const p=getProfileData(),button=overlay.querySelector('#tf2ProfileButton');
  if(button){
-  button.querySelector('strong').textContent='⭐ Усадьба · уровень '+format(p.level);
+  button.querySelector('strong').textContent='Усадьба · уровень '+format(p.level);
   const bar=button.querySelector('progress');bar.max=p.required;bar.value=Math.min(p.required,p.current);
   button.querySelector('small').textContent=format(p.current)+' / '+format(p.required)+' опыта';
  }
@@ -1305,7 +1344,7 @@ function initializeHangarInterior(panel){
   const heading=document.createElement('h3');heading.textContent='Улучшения ангара';area.append(heading);
   const coins=document.createElement('p');coins.textContent='🪙 Монеты: '+Number(s.coins||0).toLocaleString('ru-RU');area.append(coins);
   const progress=window.TF2EstateBridge?.upgradeSummary?.('garage');
-  if(progress){const wrap=document.createElement('section');wrap.className='tf2ProgressCard';const title=document.createElement('h3');title.textContent='Развитие ангара · '+progress.level+'/5';wrap.append(title);const text=document.createElement('p');text.textContent=progress.stages[progress.level]+' · '+(progress.level===5?'Бонус активен: ':'На 5 уровне: ')+progress.bonus;wrap.append(text);if(progress.level<5){const b=document.createElement('button');b.textContent='Улучшить до '+(progress.level+1)+' · '+format(progress.nextCost)+' монет';b.disabled=progress.coins<progress.nextCost;b.onclick=()=>{const r=window.TF2EstateBridge.upgradeZone('garage');if(!r.ok){message.textContent=r.error;return}refreshUpgrades();refreshScene();refreshViewData()};wrap.append(b)}area.append(wrap)}
+  if(progress){const wrap=document.createElement('section');wrap.className='tf2ProgressCard';const title=document.createElement('h3');title.textContent='Развитие ангара · '+progress.level+'/5';wrap.append(title);const text=document.createElement('p');text.textContent=progress.stages[progress.level]+(progress.level===5?' · Бонус активен: '+progress.bonus:'');wrap.append(text);if(progress.level<5){const b=document.createElement('button');b.textContent='Улучшить до '+(progress.level+1)+' · '+format(progress.nextCost)+' монет';b.disabled=progress.coins<progress.nextCost;b.onclick=()=>{const r=window.TF2EstateBridge.upgradeZone('garage');if(!r.ok){message.textContent=r.error;return}refreshUpgrades();refreshScene();refreshViewData()};wrap.append(b)}area.append(wrap)}
   for(const d of s.decor){
    const line=document.createElement('div');line.className='tf2HangarUpgradeRow';
    const label=document.createElement('span');
@@ -1359,8 +1398,8 @@ function moveIntoHangarStats(garage,stats){
 }
 async function openAddon(kind){try{if(kind==='pets'&&petUnlocked()){if(!window.TFCompanions)await import('/pets.js?v=20261222-companions-v1');window.TFCompanions?.open()}else if(kind==='detective'&&detectiveUnlocked()){if(!window.TFDetective)await import('/detective.js?v=20261223-104-weekly-cap-v1');window.TFDetective?.open()}}catch(e){console.error(e);alert('Не удалось открыть раздел. Обнови страницу.')}}
 function openInterior(z){
- if(!z)return;if(z.kind==='pets'||z.kind==='detective'){window.TFBuildingSound?.enter(z.kind,false);openAddon(z.kind);return}if(buildableZone(z)){constructionDialog(z.name);return}if(!availableZone(z))return;
- if(window.TFFestivals?.isZone(z)){window.TFBuildingSound?.enter('festival',false);window.TFFestivals.open(z.kind.slice(9));return}
+ if(!z)return;if(z.kind==='pets'||z.kind==='detective'){openAddon(z.kind);return}if(buildableZone(z)){constructionDialog(z.name);return}if(!availableZone(z))return;
+ if(window.TFFestivals?.isZone(z)){window.TFFestivals.open(z.kind.slice(9));return}
  if(z.kind==='winter'&&!winterActive())return;
  if(z.kind==='love'&&!loveActive())return;
  if(z.kind==='expansion'){changeDistrict('zarechye');return}
@@ -1368,7 +1407,7 @@ function openInterior(z){
  const isWinter=z.kind==='winter',isLove=z.kind==='love',isGarage=z.name==='garage',elPanel=document.getElementById(isGarage?'garage':'farm');
  if(!elPanel)return;
  if(interiorActive)closeInterior();
- interiorActive=true;scene.hidden=true;window.TFBuildingSound?.enter(isGarage?'garage':z.kind,true);window.TFNetwork?.setContext(z.kind);
+ interiorActive=true;scene.hidden=true;window.TFNetwork?.setContext(z.kind);
  overlay.querySelector('#tf2Interior').hidden=false;
  overlay.querySelector('#tf2InteriorName').textContent=z.label;overlay.querySelector('#tf2HousePets').hidden=!(z.kind==='house'&&petUnlocked());
  const content=overlay.querySelector('#tf2InteriorContent');
@@ -1475,19 +1514,21 @@ function onWheel(e){
  view.x=mx-(mx-view.x)*ratio;view.y=my-(my-view.y)*ratio;renderOnce()
 }
 function setup(){
- const style=document.createElement('link');style.rel='stylesheet';style.href='/tf2/tf2.css?v=20261223-visual-v1';document.head.append(style);const hudStyle=document.createElement('link');hudStyle.rel='stylesheet';hudStyle.href='/tf2/hud.css?v=20261224-hud-v2';document.head.append(hudStyle);
+ const style=document.createElement('link');style.rel='stylesheet';style.href='/tf2/tf2.css?v=20261223-visual-v1';document.head.append(style);const hudStyle=document.createElement('link');hudStyle.rel='stylesheet';hudStyle.href='/tf2/hud.css?v=20261224-hud-v3';document.head.append(hudStyle);const premiumStyle=document.createElement('link');premiumStyle.rel='stylesheet';premiumStyle.href='/tf2/premium-hud.css?v=20261224-obsidian-v1';document.head.append(premiumStyle);
  const map=document.getElementById('estateMap');
  if(!map)return;
  overlay=document.createElement('div');overlay.id='tf2Overlay';overlay.hidden=true;
- overlay.innerHTML='<header id="tf2Top"><div class="tf2HeaderMain"><div id="tf2Brand"><span class="tf2BrandEmblem" aria-hidden="true">🌾</span><span class="tf2BrandWord"><small>Версия 1.0.4</small><strong>TANKFARM</strong></span></div> <button id="tf2ProfileButton" type="button" title="Открыть профиль усадьбы"><strong>⭐ Усадьба · уровень —</strong><progress value="0" max="1" aria-label="Опыт до следующего уровня"></progress><small>0 / 1 опыта</small></button> <span id="tf2Level" hidden></span><div class="tf2Wallet"><div class="tf2Chip" id="tf2Coins"><span class="tf2CoinIcon" aria-hidden="true">◉</span><span><small>Монеты</small><strong id="tf2CoinValue">—</strong></span></div><button id="tf2DailyVisit" type="button" aria-label="Календарь ежедневных наград"><span>Серия —</span></button></div><span class="tf2Chip" id="tf2OnlineGame" aria-live="polite">Онлайн: —</span><span class="tf2Chip tf2HiddenXP" id="tf2XP">⭐ —</span></div><nav id="tf2Community" aria-label="Навигация усадьбы"> <button id="tf2Mail" type="button">✉ Почта <span class="tf2MailBadge" hidden>0</span></button> <button id="tf2Friends" type="button">👥 Друзья</button> <button id="tf2Messages" type="button">💬 Сообщения</button> <button id="tf2Rating" type="button">🏆 Рейтинг</button> <button id="tf2Winter" type="button" hidden>🎄 Новогодний ивент</button> <button id="tf2Love" type="button" hidden>💘 Купидон</button> <div id="tf2Audio"></div><button id="tf2NetworkButton" type="button" hidden>Развитие</button><button id="tf2Install" type="button">📲 Установить</button></nav></header> <main id="tf2Scene"><div id="tf2Controls" role="group" aria-label="Управление камерой и постройками"> <button id="tf2RotateL" title="Повернуть влево" aria-label="Повернуть влево">↶</button><button id="tf2RotateR" title="Повернуть вправо" aria-label="Повернуть вправо">↷</button> <button id="tf2TiltUp" title="Вид сверху" aria-label="Наклонить камеру сверху">↑</button><button id="tf2TiltDown" title="Вид ниже" aria-label="Опустить камеру">↓</button> <button id="tf2ZoomIn" title="Приблизить" aria-label="Приблизить">＋</button><button id="tf2ZoomOut" title="Отдалить" aria-label="Отдалить">−</button> <button id="tf2Reset" title="Восстановить положение камеры" aria-label="Восстановить положение камеры">⌖</button><button id="tf2LayoutEdit" type="button" aria-pressed="false" title="Расставить постройки">✥ Расставить</button><button id="tf2LayoutReset" type="button" hidden>Сбросить расстановку</button> </div> <div id="tf2TouchModes" role="group" aria-label="Управление камерой"><button id="tf2ModePan" type="button" class="active" aria-pressed="true">✥ Двигать</button><button id="tf2ModeRotate" type="button" aria-pressed="false">⟳ Вращать</button></div> <button id="tf2District" type="button" hidden>Заречье →</button><button id="tf2Rail" type="button" hidden>Ж/Д →</button><button id="tf2Space" type="button" hidden>Космодром →</button><canvas id="tf2Canvas" aria-label="Изометрическая 2.5D-карта усадьбы"></canvas> <div id="tf2Weather" aria-hidden="true"></div> <div id="tf2Help">ЛКМ · движение &nbsp; ПКМ · вращение &nbsp; Колесо · масштаб</div> <div id="tf2LayoutNotice" role="status" hidden></div><div id="tf2Error"></div> </main> <section id="tf2Interior" hidden><div id="tf2InteriorBar"><button id="tf2BackToMap">← К карте усадьбы</button><strong id="tf2InteriorName">Раздел</strong><button id="tf2HousePets" type="button" hidden>Двор питомцев</button></div><div id="tf2InteriorContent"></div></section> <div id="tf2Profile" hidden><div id="tf2ProfileCard"><div class="tf2ProfileHeading"><strong>Профиль усадьбы</strong><button id="tf2ProfileClose">✕</button></div><div id="tf2ProfileBody"></div></div></div> <footer id="tf2Bottom"><span>Усадьба расширяется по мере открытия построек</span><span>TankFarm · <span id="tf2CloudText">Прогресс сохраняется</span></span></footer>';
- document.body.append(overlay);import('/building-sound.js?v=20261224').then(m=>m.attach(overlay)).catch(console.warn);import('/estate-network-ui.js?v=20261224').then(m=>m.attach(overlay)).catch(console.warn);import('/daily-visit-ui.js?v=20261224-hud-v2').then(m=>m.attach(overlay)).catch(e=>{console.warn('Daily visit calendar',e);const b=overlay.querySelector('#tf2DailyVisit');b.disabled=true;b.title='Не удалось загрузить календарь. Обновите страницу.'});if(Number.isFinite(window.TFOnlineCount))overlay.querySelector('#tf2OnlineGame').textContent='🟢 Онлайн: '+window.TFOnlineCount.toLocaleString('ru-RU');scene=overlay.querySelector('#tf2Scene');canvas=overlay.querySelector('#tf2Canvas');ctx=canvas.getContext('2d',{alpha:true});
+ overlay.innerHTML='<header id="tf2Top"><div class="tf2HeaderMain"><div id="tf2Brand"><span class="tf2BrandEmblem" aria-hidden="true"><i></i><i></i><i></i></span><span class="tf2BrandWord"><small>Версия 1.0.4</small><strong>TANKFARM</strong></span></div> <button id="tf2ProfileButton" type="button" title="Открыть профиль усадьбы"><strong>⭐ Усадьба · уровень —</strong><progress value="0" max="1" aria-label="Опыт до следующего уровня"></progress><small>0 / 1 опыта</small></button> <span id="tf2Level" hidden></span><div class="tf2Wallet"><div class="tf2Chip" id="tf2Coins"><span class="tf2CoinIcon" aria-hidden="true">◉</span><span><small>Монеты</small><strong id="tf2CoinValue">—</strong></span></div><button id="tf2DailyVisit" type="button" aria-label="Календарь ежедневных наград"><span>Серия —</span></button></div><span class="tf2Chip" id="tf2OnlineGame" aria-live="polite">Онлайн: —</span><span class="tf2Chip tf2HiddenXP" id="tf2XP">⭐ —</span></div><nav id="tf2Community" aria-label="Навигация усадьбы"> <button id="tf2Mail" type="button"><span class="tfHudIcon" aria-hidden="true">✉</span><span class="tfHudLabel">Почта</span> <span class="tf2MailBadge" hidden>0</span></button> <button id="tf2Friends" type="button"><span class="tfHudIcon" aria-hidden="true">♟</span><span class="tfHudLabel">Друзья</span></button> <button id="tf2Messages" type="button"><span class="tfHudIcon" aria-hidden="true">☏</span><span class="tfHudLabel">Сообщения</span></button> <button id="tf2Rating" type="button"><span class="tfHudIcon" aria-hidden="true">♜</span><span class="tfHudLabel">Рейтинг</span></button> <button id="tf2Winter" type="button" hidden>🎄 Новогодний ивент</button> <button id="tf2Love" type="button" hidden>💘 Купидон</button> <button id="tf2NetworkButton" type="button" hidden><span class="tfHudIcon" aria-hidden="true">⇄</span><span class="tfHudLabel">Развитие</span></button><button id="tf2Install" type="button"><span class="tfHudIcon" aria-hidden="true">↓</span><span class="tfHudLabel">Установить</span></button></nav></header> <main id="tf2Scene"><div id="tf2Controls" role="group" aria-label="Управление камерой и постройками"> <button id="tf2RotateL" title="Повернуть влево" aria-label="Повернуть влево">↶</button><button id="tf2RotateR" title="Повернуть вправо" aria-label="Повернуть вправо">↷</button> <button id="tf2TiltUp" title="Вид сверху" aria-label="Наклонить камеру сверху">↑</button><button id="tf2TiltDown" title="Вид ниже" aria-label="Опустить камеру">↓</button> <button id="tf2ZoomIn" title="Приблизить" aria-label="Приблизить">＋</button><button id="tf2ZoomOut" title="Отдалить" aria-label="Отдалить">−</button> <button id="tf2Reset" title="Восстановить положение камеры" aria-label="Восстановить положение камеры">⌖</button><button id="tf2LayoutEdit" type="button" aria-pressed="false" title="Расставить постройки">✥ Расставить</button><button id="tf2LayoutReset" type="button" hidden>Сбросить расстановку</button> </div> <div id="tf2TouchModes" role="group" aria-label="Управление камерой"><button id="tf2ModePan" type="button" class="active" aria-pressed="true">✥ Двигать</button><button id="tf2ModeRotate" type="button" aria-pressed="false">⟳ Вращать</button></div> <button id="tf2District" type="button" hidden>Заречье →</button><button id="tf2Rail" type="button" hidden>Ж/Д →</button><button id="tf2Space" type="button" hidden>Космодром →</button><canvas id="tf2Canvas" aria-label="Изометрическая 2.5D-карта усадьбы"></canvas> <div id="tf2Weather" aria-hidden="true"></div> <div id="tf2Help">ЛКМ · движение &nbsp; ПКМ · вращение &nbsp; Колесо · масштаб</div> <div id="tf2LayoutNotice" role="status" hidden></div><div id="tf2Error"></div> </main> <section id="tf2Interior" hidden><div id="tf2InteriorBar"><button id="tf2BackToMap">← К карте усадьбы</button><strong id="tf2InteriorName">Раздел</strong><button id="tf2HousePets" type="button" hidden>Двор питомцев</button></div><div id="tf2InteriorContent"></div></section> <div id="tf2Profile" hidden><div id="tf2ProfileCard"><div class="tf2ProfileHeading"><strong>Профиль усадьбы</strong><button id="tf2ProfileClose">✕</button></div><div id="tf2ProfileBody"></div></div></div> <footer id="tf2Bottom"><span>Усадьба расширяется по мере открытия построек</span><span>TankFarm · <span id="tf2CloudText">Прогресс сохраняется</span></span></footer>';
+ document.body.append(overlay);
+ document.addEventListener('pointerdown',e=>{const b=e.target.closest?.('button');if(!open||!b||b.disabled||!b.closest('#tf2Overlay,dialog,#tfCharacter,#tfPets,#tfDetective,#tfFestival,#railwayScreen'))return;const r=b.getBoundingClientRect();if(!r.width||!r.height)return;b.style.setProperty('--tf-press-x',((e.clientX-r.left)/r.width*100)+'%');b.style.setProperty('--tf-press-y',((e.clientY-r.top)/r.height*100)+'%');b.classList.remove('tfButtonPulse');void b.offsetWidth;b.classList.add('tfButtonPulse');},{capture:true,passive:true});
+ import('/estate-network-ui.js?v=20261224-roundtrip-v3').then(m=>m.attach(overlay)).catch(console.warn);import('/daily-visit-ui.js?v=20261224-hud-v2').then(m=>m.attach(overlay)).catch(e=>{console.warn('Daily visit calendar',e);const b=overlay.querySelector('#tf2DailyVisit');b.disabled=true;b.title='Не удалось загрузить календарь. Обновите страницу.'});if(Number.isFinite(window.TFOnlineCount))overlay.querySelector('#tf2OnlineGame').textContent='🟢 Онлайн: '+window.TFOnlineCount.toLocaleString('ru-RU');scene=overlay.querySelector('#tf2Scene');canvas=overlay.querySelector('#tf2Canvas');ctx=canvas.getContext('2d',{alpha:true});
  if(!ctx){document.getElementById('tf2Startup')?.remove();overlay.hidden=false;overlay.querySelector('#tf2Scene').innerHTML='<p style="padding:24px">Не удалось запустить карту. Обновите страницу или откройте игру в браузере с поддержкой Canvas.</p>';return}
 
  overlay.querySelector('#tf2ZoomIn').addEventListener('click',()=>zoom(1.2));
  overlay.querySelector('#tf2ZoomOut').addEventListener('click',()=>zoom(1/1.2));
- overlay.querySelector('#tf2Reset').addEventListener('click',reset);overlay.querySelector('#tf2HousePets').onclick=()=>{window.TFBuildingSound?.enter('pets',false);openAddon('pets')};
- const railBtn=overlay.querySelector('#tf2Rail');if(stagingDeveloper&&window.tankFarmRailway){railBtn.hidden=!window.tankFarmRailway.isUnlocked?.();railBtn.onclick=()=>{window.TFBuildingSound?.enter('railway',false);window.tankFarmRailway.open()}}
- const spaceBtn=overlay.querySelector('#tf2Space');spaceBtn.onclick=async()=>{if(!stagingDeveloper||getProfileData().level<1000||spaceBtn.disabled)return;window.TFBuildingSound?.enter('space',false);spaceBtn.disabled=true;spaceBtn.textContent='Загрузка…';try{if(!window.TFSpaceComplex)await import('/space-complex.js?v=20261222-space-v1');if(!window.TFSpaceComplex?.open())throw Error('Космический комплекс недоступен')}catch(e){console.error(e);alert('Не удалось открыть космический комплекс. Попробуйте обновить страницу.')}finally{spaceBtn.disabled=false;spaceBtn.textContent='Космодром →'}};
+ overlay.querySelector('#tf2Reset').addEventListener('click',reset);overlay.querySelector('#tf2HousePets').onclick=()=>{openAddon('pets')};
+ const railBtn=overlay.querySelector('#tf2Rail');if(stagingDeveloper&&window.tankFarmRailway){railBtn.hidden=!window.tankFarmRailway.isUnlocked?.();railBtn.onclick=()=>{window.tankFarmRailway.open()}}
+ const spaceBtn=overlay.querySelector('#tf2Space');spaceBtn.onclick=async()=>{if(!stagingDeveloper||getProfileData().level<1000||spaceBtn.disabled)return;spaceBtn.disabled=true;spaceBtn.textContent='Загрузка…';try{if(!window.TFSpaceComplex)await import('/space-complex.js?v=20261222-space-v1');if(!window.TFSpaceComplex?.open())throw Error('Космический комплекс недоступен')}catch(e){console.error(e);alert('Не удалось открыть космический комплекс. Попробуйте обновить страницу.')}finally{spaceBtn.disabled=false;spaceBtn.textContent='Космодром →'}};
  overlay.querySelector('#tf2District').addEventListener('click',()=>changeDistrict(district==='estate'?'zarechye':'estate'));
  overlay.querySelector('#tf2LayoutEdit').addEventListener('click',()=>{if(!interiorActive)setLayoutMode(!layoutMode)});
  overlay.querySelector('#tf2LayoutReset').addEventListener('click',()=>{if(confirm('Вернуть первоначальное расположение построек?')){if(district==='zarechye')window.TF2EstateBridge?.saveZarechyeLayout?.({});else window.TF2EstateBridge?.saveEstateLayout?.({});layoutPicked=null;rebuildWorld(true);renderOnce()}});
@@ -1552,7 +1593,7 @@ function setup(){
  const cover=document.getElementById('tf2Startup');if(cover){
   ensureTerrain();ensureFieldRenderer();ensureHouse();ensureEstateArt();ensureMapHangar();
   const began=performance.now();
-  function ready(){const states=[!!(terrainRenderer||terrainFailed),!!(fieldRenderer||fieldFailed),!!(houseRenderer||houseFailed),!!(estateArt||estateArtFailed),!!(mapHangarSprite||mapHangarFailed),!!hudStyle.sheet];const n=states.filter(Boolean).length;
+  function ready(){const states=[!!(terrainRenderer||terrainFailed),!!(fieldRenderer||fieldFailed),!!(houseRenderer||houseFailed),!!(estateArt||estateArtFailed),!!(mapHangarSprite||mapHangarFailed),!!hudStyle.sheet&&!!premiumStyle.sheet];const n=states.filter(Boolean).length;
    cover.querySelector('progress').value=n;cover.querySelector('#tf2StartupMessage').textContent='Подготовка 3D-усадьбы · '+n+'/6';
    if(n===6){renderOnce();requestAnimationFrame(()=>requestAnimationFrame(()=>{cover.style.opacity='0';setTimeout(()=>cover.remove(),250)}));return}
    if(performance.now()-began>18000){cover.querySelector('#tf2StartupMessage').textContent='Медленная загрузка моделей';cover.querySelector('#tf2StartupRetry').hidden=false;let b=document.createElement('button');b.textContent='Войти с доступными моделями';b.onclick=()=>cover.remove();cover.append(b);return}setTimeout(ready,120)

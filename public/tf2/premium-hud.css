@@ -1,0 +1,245 @@
+/* TankFarm — Obsidian & Brass.
+   A restrained, game-like shell, independent of the 3D scenes and game economy. */
+#tf2Overlay{
+ --p-ink:#0c1419;--p-panel:#131f24;--p-raised:#1d2c30;--p-edge:#35474b;
+ --p-text:#f2eee4;--p-muted:#a2b3b0;--p-brass:#e8bc73;--p-brass-dark:#a47237;
+ --p-mint:#8bd1bb;--p-shadow:0 12px 32px #0006;--p-ease:cubic-bezier(.2,.8,.2,1);
+ background:var(--p-ink);color:var(--p-text);
+}
+#tf2Overlay #tf2Top{
+ position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+ gap:12px;padding:12px clamp(12px,1.8vw,26px);border:0;border-bottom:1px solid #53605b;
+ background:linear-gradient(180deg,#223135 0,#111d22 80%,#0d191e);box-shadow:0 2px 0 #0009,0 12px 34px #08121165;
+}
+#tf2Top:before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,transparent 1%,#c9a266 20%,#ead39e 45%,#425c57 78%,transparent);pointer-events:none}
+#tf2Overlay .tf2HeaderMain{display:flex;align-items:center;gap:clamp(7px,1vw,16px);min-width:0;width:100%}
+#tf2Overlay #tf2Brand{display:flex;min-width:0;gap:10px;margin-right:8px;align-items:center;color:#fff4d8}
+#tf2Brand .tf2BrandWord{gap:4px}
+#tf2Brand .tf2BrandWord small{font-size:10px;font-weight:600;letter-spacing:.08em;color:#a8b7b3;line-height:1}
+#tf2Brand .tf2BrandWord strong{font-size:clamp(16px,1.45vw,22px);font-weight:900;letter-spacing:.13em;text-shadow:0 3px 8px #0009}
+#tf2Brand .tf2BrandEmblem{
+ position:relative;display:block;width:45px;height:47px;border:0;border-radius:0;isolation:isolate;overflow:hidden;
+ background:linear-gradient(145deg,#fff1bc,#a97b40 48%,#664824 85%,#d1a569);clip-path:polygon(10% 0,90% 0,100% 12%,96% 72%,50% 100%,4% 72%,0 12%);box-shadow:none;
+}
+.tf2BrandEmblem:before{content:"";position:absolute;inset:2px;clip-path:inherit;background:linear-gradient(165deg,#385047,#142629 65%,#26372f)}
+.tf2BrandEmblem:after{content:"";position:absolute;height:19px;width:3px;background:#ffe4a3;top:7px;left:calc(50% - 1.5px);border-radius:10px;box-shadow:0 0 6px #eac17888}
+.tf2BrandEmblem i{position:absolute;width:24px;height:7px;left:calc(50% - 12px);bottom:8px;background:linear-gradient(180deg,#ffe6a4,#c6924e);clip-path:polygon(0 0,50% 62%,100% 0,100% 45%,50% 100%,0 45%);z-index:2}
+.tf2BrandEmblem i:nth-child(2){bottom:17px;width:21px;left:calc(50% - 10.5px)}
+.tf2BrandEmblem i:nth-child(3){bottom:26px;width:15px;left:calc(50% - 7.5px)}
+#tf2Overlay #tf2ProfileButton{
+ min-width:154px;max-width:245px;flex:0 1 200px;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;
+ padding:8px 11px!important;border-radius:8px!important;background:linear-gradient(145deg,#27393c,#17262b 65%,#182b2e)!important;
+ border:1px solid #52665f!important;box-shadow:inset 0 1px 0 #dce8c70b,0 3px 10px #0005;color:#f6ead0!important;text-align:left;
+}
+#tf2Overlay #tf2ProfileButton strong{font-size:13px;font-weight:800;letter-spacing:.01em;text-overflow:ellipsis;overflow:hidden}
+#tf2Overlay #tf2ProfileButton small{font-size:10px;color:var(--p-muted);line-height:1.1}
+#tf2Overlay #tf2ProfileButton progress{height:6px;border:0;width:100%;margin:1px 0;background:#0a1518;border-radius:3px;box-shadow:inset 0 1px 2px #000a}
+#tf2Overlay #tf2ProfileButton progress::-webkit-progress-bar{background:#0b181b}
+#tf2Overlay #tf2ProfileButton progress::-webkit-progress-value{background:linear-gradient(90deg,#8c713d,#f0c67f);box-shadow:0 0 8px #f4c7836b;transition:width .5s var(--p-ease)}
+#tf2Overlay #tf2ProfileButton progress::-moz-progress-bar{background:linear-gradient(90deg,#8c713d,#f0c67f)}
+#tf2Overlay .tf2Wallet{display:flex;flex:0 0 auto;align-items:stretch;gap:7px}
+#tf2Overlay #tf2Coins{min-height:54px;padding:7px 13px;border-radius:8px;border-color:#967344;background:linear-gradient(135deg,#3b3023,#211f1a 72%);box-shadow:inset 0 1px 0 #f6c98129,0 4px 12px #0005}
+#tf2Overlay #tf2Coins small{color:#d9c19a;font-size:10px;letter-spacing:.04em}
+#tf2Overlay #tf2CoinValue{font-size:clamp(17px,1.4vw,23px);line-height:1.1;font-weight:850;font-variant-numeric:tabular-nums;color:#ffe1a3}
+#tf2Overlay .tf2CoinIcon{width:26px;height:26px;box-shadow:inset 0 0 0 2px #b27738,inset 0 0 0 4px #edc173,0 3px 6px #0007;border:1px solid #ffe6aa;background:radial-gradient(circle at 30% 20%,#fff5b4,#e7bd72 48%,#ad7838 95%);color:#966221;font-size:15px}
+#tf2Overlay #tf2Coins.tfBalancePulse{animation:tfBrassPulse .6s var(--p-ease)}
+@keyframes tfBrassPulse{0%,100%{box-shadow:inset 0 1px 0 #f6c98129,0 4px 12px #0005}25%{box-shadow:inset 0 0 24px #f7c77b36,0 0 20px #e8bc7375}}
+#tf2Overlay #tf2DailyVisit{min-height:54px;padding:6px 9px;border-radius:8px;gap:5px}
+#tf2Overlay #tf2DailyVisit .tfVisitLabels strong{font-size:21px}
+#tf2Overlay #tf2OnlineGame{padding:6px 9px;min-height:30px;background:#112223;border:1px solid #3c6454;border-radius:5px;font:650 11px system-ui;color:#b1e6c6;white-space:nowrap;box-shadow:inset 0 1px 2px #0005}
+#tf2Overlay #tf2Community{display:flex;justify-content:flex-end;align-items:center;gap:4px;width:auto;min-width:0;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;padding:3px 0 4px}
+#tf2Overlay #tf2Community button{position:relative;flex:0 0 auto;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;min-width:62px;min-height:54px;padding:6px 10px!important;
+ background:linear-gradient(180deg,#2c3c40,#1b282d 58%,#152226)!important;border:1px solid #40565a!important;border-radius:7px!important;color:#dfede6!important;font-weight:650;font-size:11px;line-height:1.1;text-shadow:0 1px 3px #0008;box-shadow:inset 0 1px 0 #ffffff0f,0 3px 7px #0006;overflow:visible}
+#tf2Overlay #tf2Community .tfHudIcon{display:grid;place-items:center;min-height:18px;font:700 21px/1 system-ui;color:#b3c5bf;text-shadow:0 2px 4px #000a;transition:transform .22s var(--p-ease),color .22s var(--p-ease)}
+#tf2Overlay #tf2Community .tfHudLabel{display:block;white-space:nowrap}
+#tf2Overlay #tf2Community button:hover .tfHudIcon{color:#ffe0a2;transform:translateY(-2px) scale(1.09)}
+#tf2Overlay #tf2Community #tf2NetworkButton{border-color:#b08a55!important;background:linear-gradient(180deg,#4c402e,#302f24 65%,#28271f)!important;color:#ffdf9f!important}
+#tf2Overlay #tf2Community #tf2NetworkButton .tfHudIcon{color:#f3c97c}
+#tf2NetworkButton[data-freight-count]:not([data-freight-count=""]):after{content:attr(data-freight-count);position:absolute;right:4px;top:3px;display:grid;place-items:center;min-width:15px;height:15px;padding:0 3px;border-radius:7px;background:#d8aa64;color:#151c1c;box-shadow:0 1px 5px #0006;font-size:10px;font-weight:900}
+#tf2Overlay .tf2MailBadge{position:absolute;top:3px;right:4px;min-width:18px;height:18px;border:1px solid #ffa18b;background:linear-gradient(145deg,#ed8568,#9a3532);box-shadow:0 0 9px #ed64454c}
+#tf2Overlay #tf2Community #tf2Winter{background:linear-gradient(145deg,#3a586c,#1b303a)!important;border-color:#709ba9!important}
+#tf2Overlay #tf2Community #tf2Love{background:linear-gradient(145deg,#69475b,#372b3b)!important;border-color:#bd7797!important}
+#tf2Overlay #tf2Controls{
+ left:50%;right:auto;bottom:15px;transform:translateX(-50%);flex-wrap:nowrap;display:flex;align-items:center;justify-content:center;gap:4px;
+ margin:0;padding:5px;max-width:calc(100% - 20px);width:max-content;border:1px solid #788d8870;border-radius:10px;
+ background:linear-gradient(180deg,#25373bea,#111e24ee);box-shadow:0 8px 28px #0006,inset 0 1px 0 #ffffff11;backdrop-filter:blur(8px)
+}
+#tf2Overlay #tf2Controls button{width:39px;height:39px;border-color:#40575b!important;background:linear-gradient(#293d41,#1a2a2f)!important;border-radius:6px!important;color:#d9e7e0;font-size:21px;box-shadow:inset 0 1px 0 #ffffff12,0 2px 4px #0004}
+#tf2Overlay #tf2Controls #tf2LayoutEdit,#tf2Overlay #tf2Controls #tf2LayoutReset{width:auto;padding:5px 9px;font-size:12px;border-color:#786744!important;color:#f5d399!important}
+#tf2Overlay #tf2TouchModes{padding:4px;border:1px solid #6f8883;background:#15262cdd;border-radius:9px;box-shadow:0 7px 20px #0004;backdrop-filter:blur(5px)}
+#tf2Overlay #tf2TouchModes button{background:linear-gradient(#2c3e42,#1a2c31);border-color:#415d61;border-radius:6px;font-size:12px}
+#tf2Overlay #tf2Controls button.active,#tf2Overlay #tf2Controls button[aria-pressed=true],#tf2Overlay #tf2TouchModes button.active{background:linear-gradient(165deg,#eacb8b,#aa7d3f)!important;border-color:#f3d9a0!important;color:#182321!important;box-shadow:0 2px 11px #dca35e40}
+#tf2Overlay #tf2Help{background:#12232be8;color:#d6e0d9;border:1px solid #6d85816a;border-radius:7px;font-size:11px;max-width:240px}
+#tf2Overlay #tf2Bottom{background:linear-gradient(#1a292e,#0f1b20);border-top:1px solid #455753;min-height:25px;padding:5px 16px;color:#95a9a4;font-size:10px;letter-spacing:.02em}
+#tf2Overlay #tf2InteriorBar{gap:13px;padding:9px clamp(10px,2vw,24px);background:linear-gradient(180deg,#1d2e33,#142429);border-bottom:1px solid #586b61;box-shadow:0 5px 17px #09131661}
+#tf2Overlay #tf2InteriorBar strong{font-size:clamp(17px,1.6vw,23px);font-weight:800;letter-spacing:.015em;color:#ebdfc4;margin-right:auto}
+#tf2Overlay #tf2BackToMap{background:linear-gradient(180deg,#354744,#23342f)!important;border-color:#738d79!important;border-radius:7px!important;color:#e4eedb!important}
+#tf2Overlay #tf2InteriorLogistics{background:linear-gradient(#4b3b29,#312b22)!important;border-color:#b88b52!important;color:#ffdea0!important;border-radius:7px!important}
+#tf2Overlay #tf2InteriorContent{padding:clamp(8px,1.4vw,22px);background:radial-gradient(ellipse at 42% 0,#40574f28 0,transparent 65%),linear-gradient(130deg,#17272c,#0d181d 80%);scrollbar-color:#556861 #111e23}
+#tf2Overlay #tf2InteriorContent #farm,#tf2Overlay #tf2InteriorContent #garage{max-width:1440px}
+#tf2Overlay #tf2InteriorContent #farm>section:first-child{
+ position:sticky;top:0;z-index:6;margin:0 0 12px!important;padding:5px!important;border-radius:9px!important;
+ background:linear-gradient(180deg,#203136fb,#122127fb)!important;border:1px solid #526968!important;box-shadow:0 7px 18px #0007
+}
+#tf2Overlay #tf2InteriorContent #farm>section:first-child .row{display:flex;gap:3px;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overflow-y:hidden;padding:0 1px 3px;scrollbar-width:thin;scrollbar-color:#556d69 transparent}
+#tf2Overlay #tf2InteriorContent #farm>section:first-child button{
+ flex:1 0 auto;position:relative;display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;min-height:59px;min-width:64px;
+ padding:6px 11px;border:1px solid transparent;border-bottom:2px solid #375054;background:linear-gradient(180deg,#2b3e40,#1b2b30)!important;
+ border-radius:6px!important;color:#c6d6d3;font-size:12px;font-weight:650;white-space:nowrap;box-shadow:inset 0 1px 0 #ffffff0b;
+}
+#tf2Overlay #tf2InteriorContent #farm>section:first-child button .tfZoneNavIcon{display:block;font:800 21px/1 system-ui;color:#92b7b0;transition:transform .22s var(--p-ease),color .22s;text-shadow:0 2px 4px #0008}
+#tf2Overlay #tf2InteriorContent #farm>section:first-child button.chosen{border:1px solid #b8955b!important;border-bottom:3px solid #f1c782!important;background:linear-gradient(180deg,#534638,#2f3026)!important;color:#ffe6ac!important;box-shadow:inset 0 1px 0 #fff1,0 0 12px #e7b57728}
+#tf2Overlay #tf2InteriorContent #farm>section:first-child button.chosen .tfZoneNavIcon{color:#f5ca82}
+#tf2Overlay #tf2InteriorContent #farm>section:first-child button:hover .tfZoneNavIcon{transform:translateY(-2px) scale(1.09);color:#ffe3a3}
+#tf2Overlay #tf2InteriorContent #farm>section:first-child button:disabled{opacity:.42;min-width:60px;font-size:10px;color:#b8c5c3}
+#tf2Overlay #tf2InteriorContent #farm>section:not(:first-child),#tf2Overlay #tf2InteriorContent #garage>section{
+ padding:clamp(12px,1.6vw,22px);border:1px solid #394d50;border-radius:11px!important;background:linear-gradient(155deg,#1c2b30,#111f24 78%)!important;
+ box-shadow:0 14px 30px #0004,inset 0 1px 0 #ffffff09;
+}
+#tf2Overlay #tf2InteriorContent #farm>section:not(:first-child)>h2,#tf2Overlay #tf2InteriorContent #garage>section>h2{font-size:clamp(21px,2.4vw,33px);letter-spacing:-.025em;font-weight:850;color:#f4efe5;margin:0 0 16px}
+#tf2Overlay #tf2InteriorContent #farm>section:not(:first-child)>h2:after,#tf2Overlay #tf2InteriorContent #garage>section>h2:after{content:"";display:block;width:60px;height:2px;margin-top:8px;background:linear-gradient(90deg,#e1b779,#77613e,transparent)}
+#tf2Overlay #tf2InteriorContent article:not(.tf2AnimalCard){border-color:#3a5051;background:linear-gradient(155deg,#23353a,#17272c 85%);box-shadow:0 4px 14px #0003,inset 0 1px 0 #ffffff0a;border-radius:9px}
+#tf2Overlay #tf2InteriorContent .tf2ZoneOverview{border-radius:10px;border:1px solid #5b706c6a;box-shadow:inset 0 0 20px #0002,0 4px 15px #0004}
+#tf2Overlay #tf2InteriorContent .tf2ProgressCard,.tf2ProgressCard{
+ position:relative;padding:15px!important;border:1px solid #6b796b!important;border-left:3px solid #be9959!important;border-radius:9px!important;
+ background:linear-gradient(118deg,#2a3935,#1a2a2d 52%,#17262a)!important;box-shadow:0 6px 20px #0004,inset 0 1px 0 #fff1
+}
+#tf2Overlay .tf2ProgressCard h3{margin:0 0 12px!important;font-size:17px;font-weight:800;color:#efe0bf}
+#tf2Overlay .tf2ProgressSteps{gap:6px}
+#tf2Overlay .tf2Step{min-height:29px;display:grid;place-items:center;background:linear-gradient(180deg,#2c3c43,#17292f)!important;border:1px solid #4f6569!important;border-radius:4px!important;color:#8da5a6;box-shadow:inset 0 2px 4px #0003;font-weight:800}
+#tf2Overlay .tf2Step.done{background:linear-gradient(180deg,#527c65,#385848)!important;border-color:#8fbd95!important;color:#f1ffe2}
+#tf2Overlay .tf2Step.final{border-color:#b48e50!important;color:#e8c278}
+#tf2Overlay .tf2Step.final.done{background:linear-gradient(145deg,#f3d49a,#a77b42)!important;color:#31271c;box-shadow:0 0 12px #e0b56d60}
+#tf2Overlay .tf2ProgressReward.active{background:linear-gradient(90deg,#54704b44,transparent);border-left:2px solid #98c47e;color:#b9dfa4;padding:8px 10px;border-radius:3px}
+#tf2Overlay #tf2InteriorContent input:not([type=checkbox]):not([type=radio]),#tf2Overlay #tf2InteriorContent select,#tf2Overlay .tfNetDialog input,#tf2Overlay .tfNetDialog select{background:#0f1d22;border:1px solid #536970;border-radius:6px;color:#e5eee8;padding:9px 10px;box-shadow:inset 0 1px 4px #0005}
+#tf2Overlay #tf2InteriorContent button:not(.tf2AnimalCard):not(.fieldtile):not(.tf2ZoneTile):not(.tf2Step),#tf2Overlay .tfNetDialog button,#tf2Overlay .tfVisitDialog button,#tf2Overlay #tf2ProfileCard button,body.tf2Primary dialog button{
+ border:1px solid #4e686b;border-radius:7px;background:linear-gradient(180deg,#30454a,#23373d 55%,#1b2e34);color:#dfece7;font-weight:720;box-shadow:inset 0 1px 0 #e7f2e710,0 3px 6px #0005
+}
+#tf2Overlay #tf2InteriorContent .chosen,#tf2Overlay .tfNetDialog .chosen{background:linear-gradient(180deg,#584b38,#372f25)!important;border-color:#b99562!important;color:#ffe2ae!important}
+#tf2Overlay #tf2InteriorContent .tfPrimaryAction,#tf2Overlay .tf2ProgressCard button:not(:disabled),body.tf2Primary dialog .buildPay:not(:disabled){background:linear-gradient(180deg,#e8ca8b,#c49b58 55%,#a87c40)!important;border:1px solid #f4d296!important;color:#241e16!important;font-weight:850;text-shadow:none;box-shadow:inset 0 1px 0 #fff7,0 3px 8px #0005}
+#tf2Overlay #tf2InteriorContent .tfPrimaryAction:disabled{background:linear-gradient(#3a4543,#263334)!important;border-color:#52605c!important;color:#a2aaa3!important}
+#tf2Overlay #tf2ProfileCard,#tf2Overlay .tfNetDialog,#tf2Overlay .tfVisitDialog,body.tf2Primary #constructionDialog{background:linear-gradient(145deg,#23363b,#122126)!important;border:1px solid #a48b61!important;border-radius:13px!important;box-shadow:0 24px 80px #000a,inset 0 1px 0 #f9d99d20}
+#tf2Overlay #tf2ProfileCard .tf2ProfileHeading,.tfNetCard,.tfVisitCard{background:radial-gradient(ellipse at 5% 0,#4c615330,transparent 60%),linear-gradient(150deg,#273b3e,#14262b)}
+#tf2Overlay .tfNetPanel{border-color:#4b6061;background:linear-gradient(155deg,#24373c,#17282e);border-radius:9px}
+#tf2Overlay .tfVisitDay{background:linear-gradient(145deg,#293b3f,#192c31);border-color:#4c6162;border-radius:7px}
+#tf2Overlay .tfVisitDay.isPaid{background:linear-gradient(145deg,#4b5e41,#293c34);border-color:#a1a378}
+#tf2Overlay .tfVisitDay.isMissed{background:#162328;border-color:#435055}
+#tf2Overlay .tfVisitSummary{background:linear-gradient(145deg,#39473c,#213439);border-color:#7c8b73;border-radius:10px}
+#tf2Overlay .tfVisitStatus{background:linear-gradient(145deg,#2c473c,#1c3333);border-color:#557c6b}
+#tf2Overlay .tfVisitStatus.isBroken{background:linear-gradient(145deg,#4f3d2c,#302a25);border-color:#a48257}
+#tf2Overlay button,body.tf2Primary dialog button,#tfCharacter button,#tfPets button,#tfDetective button,#tfFestival button,#railwayScreen button{
+ transition:transform .16s var(--p-ease,cubic-bezier(.2,.8,.2,1)),filter .16s,border-color .2s,box-shadow .2s,background .22s;
+ touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+}
+@media(hover:hover){
+ #tf2Overlay button:not(:disabled):hover,body.tf2Primary dialog button:not(:disabled):hover{filter:brightness(1.12);border-color:#c5a669!important;transform:translateY(-1px);box-shadow:inset 0 1px 0 #fff2,0 4px 11px #0005}
+}
+#tf2Overlay button:not(:disabled):active,body.tf2Primary dialog button:not(:disabled):active{transform:translateY(1px) scale(.97)!important;filter:brightness(.93);box-shadow:inset 0 2px 8px #0007!important}
+#tf2Overlay button.tfButtonPulse:not(:disabled),body.tf2Primary dialog button.tfButtonPulse:not(:disabled),#tfCharacter button.tfButtonPulse:not(:disabled),#tfPets button.tfButtonPulse:not(:disabled),#tfDetective button.tfButtonPulse:not(:disabled),#tfFestival button.tfButtonPulse:not(:disabled),#railwayScreen button.tfButtonPulse:not(:disabled){animation:tfButtonPulse .38s cubic-bezier(.2,.8,.25,1)}
+@keyframes tfButtonPulse{0%{filter:brightness(.88)}35%{filter:brightness(1.22);box-shadow:0 0 0 2px #efd2a560,inset 0 0 14px #f2dfb732}100%{filter:brightness(1)}}
+#tf2Overlay #tf2Interior:not([hidden]) #tf2InteriorBar{animation:tfOpenBar .25s ease-out}
+@keyframes tfOpenBar{from{opacity:.5;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+
+/* Market / factory transport dashboard */
+#tf2Overlay .tfShipmentBoard{margin:14px 0;padding:12px;border:1px solid #6e82785c;border-radius:9px;background:linear-gradient(145deg,#25373b,#17282c);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}
+.tfShipmentBoardHead{display:flex;align-items:center;justify-content:space-between;grid-column:1/-1;gap:8px}
+.tfShipmentBoardHead h3{margin:0;font-size:17px;color:#f0dfba}
+.tfCargoCapacity{font-size:12px;font-weight:750;color:#c3d4ca;letter-spacing:.05em}
+.tfCargo{margin:0;min-width:0;padding:13px!important;gap:8px!important}
+.tfCargoHeading,.tfCargoBottom,.tfCargoRoute{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+.tfCargoHeading strong{font-size:15px;color:#f0e2c9}.tfCargoStatus{font-size:11px;font-weight:700;color:#9bd2c2;background:#142b2e;padding:4px 7px;border-radius:4px}
+.tfCargo.returning .tfCargoStatus{color:#ffd591;background:#3d3224}
+.tfCargoGoods,.tfCargoRoute{font-size:12px;color:#aebfba}.tfCargoRoute>span{max-width:47%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tfCargoRoad{position:relative;height:34px;margin:6px 27px 2px;background:linear-gradient(180deg,#2c3638 0,#283336 37%,#172529 38%,#172529 60%,#293335 61%);border-top:1px solid #9aaca264;border-bottom:1px solid #9aaca264;border-radius:5px}
+.tfCargoRoad:before{content:"";position:absolute;inset:16px 3px auto;height:2px;background:repeating-linear-gradient(90deg,#d4bc7c 0 10px,transparent 10px 24px);opacity:.86}
+.tfCargoTruck{position:absolute;left:0;top:0;width:50px;height:31px;transform:translateX(-50%);transition:left 1s linear;z-index:1;filter:drop-shadow(0 3px 2px #0008)}
+.tfCargo.returning .tfCargoTruck{transform:translateX(-50%) scaleX(-1)}
+.tfTruckBody{position:absolute;width:30px;height:20px;top:2px;left:0;border:1px solid #d2d3b7;background:repeating-linear-gradient(90deg,#aeb69f 0 4px,#c4cbb3 4px 5px);border-radius:3px;box-shadow:inset 0 2px 2px #f8f6df88,inset 0 -3px 0 #768a81}
+.tfCargo.returning .tfTruckBody{background:linear-gradient(155deg,#d2b077,#957548);border-color:#e5c28a;box-shadow:inset 0 2px 2px #f6d29a88,inset 0 -3px 0 #795c38}
+.tfTruckCab{position:absolute;width:20px;height:19px;left:29px;top:5px;background:linear-gradient(#daaa5e,#a06533);border:1px solid #eac388;clip-path:polygon(0 0,65% 0,100% 45%,100% 100%,0 100%)}
+.tfTruckCab:before{content:"";position:absolute;top:2px;left:3px;width:12px;height:7px;background:linear-gradient(145deg,#c3dce2,#406068);clip-path:polygon(0 0,64% 0,100% 100%,0 100%)}
+.tfTruckCab:after{content:"";position:absolute;right:0;bottom:3px;width:4px;height:3px;background:#fff0b5;box-shadow:0 0 5px #f2d89e}
+.tfTruckWheel{position:absolute;top:19px;width:12px;height:12px;border-radius:50%;background:radial-gradient(circle,#9da6a0 0 26%,#465052 28% 43%,#121a1c 45% 100%);box-shadow:0 1px 1px #0008;z-index:3}
+.tfTruckWheel.rear{left:6px}.tfTruckWheel.front{left:34px}
+.tfCargoTime{font-variant-numeric:tabular-nums;color:#eed399;font-size:15px}.tfCargoPayout{font-size:11px;color:#d0dace}
+#tf2Overlay .tfCargoCancel{font-size:11px;padding:4px 7px;min-height:28px;color:#bdc8c0}
+.tfMarketCargoCard{display:grid!important;grid-template-rows:auto auto 1fr auto;gap:9px;margin:0!important;padding:12px!important}
+.tfMarketCargoCard b{font-size:15px;color:#e9dfc8}
+.tfMarketCargoCard .row{display:flex;gap:6px!important;flex-wrap:wrap;align-items:center}
+.tfMarketCargoCard input{width:72px!important;min-width:54px}
+.tfMarketCargoCard .tfPrimaryAction{flex:1;min-width:110px}
+.tfMarketQuote{display:flex;flex-direction:column;gap:4px;border-top:1px solid #586f6b55;padding-top:8px}
+.tfMarketQuote strong{font-size:13px;color:#f4d69b}.tfMarketQuote small{font-size:11px;color:#aabfba;line-height:1.4}
+.tfFactoryQuote{margin:9px 0;padding:10px;border:1px solid #546962;border-radius:7px;background:#122328}.tfFactoryQuote p{margin:5px 0;font-size:13px;color:#c3d3cc}
+@media(max-width:1290px){
+ #tf2Overlay #tf2Top{grid-template-columns:minmax(0,1fr);gap:6px;padding:9px 13px 5px}
+ #tf2Overlay .tf2HeaderMain{justify-content:space-between}
+ #tf2Overlay #tf2Community{justify-content:flex-start;width:100%;padding:0 0 4px}
+ #tf2Overlay #tf2Community button{flex-direction:row;gap:6px;min-height:37px;min-width:60px;padding:6px 12px!important}
+ #tf2Overlay #tf2Community .tfHudIcon{font-size:18px;min-height:18px}
+ #tf2Overlay #tf2Community .tf2MailBadge{position:static}
+}
+@media(max-width:700px){
+ #tf2Overlay #tf2Top{padding:7px 8px 3px;gap:5px}
+ #tf2Overlay .tf2HeaderMain{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand online" "profile wallet";gap:5px 6px}
+ #tf2Overlay #tf2Brand{grid-area:brand;margin:0;gap:7px}
+ #tf2Brand .tf2BrandEmblem{width:31px;height:33px}.tf2BrandEmblem i{bottom:5px;width:16px;left:calc(50% - 8px);height:5px}.tf2BrandEmblem i:nth-child(2){bottom:11px;width:15px;left:calc(50% - 7.5px)}.tf2BrandEmblem i:nth-child(3){bottom:17px;width:10px;left:calc(50% - 5px)}.tf2BrandEmblem:after{height:14px;top:4px;width:2px;left:calc(50% - 1px)}
+ #tf2Brand .tf2BrandWord strong{font-size:15px;letter-spacing:.11em}
+ #tf2Brand .tf2BrandWord small{font-size:9px}
+ #tf2Overlay #tf2OnlineGame{grid-area:online;justify-self:end;font-size:10px;min-height:24px;padding:4px 6px}
+ #tf2Overlay #tf2ProfileButton{grid-area:profile;min-width:0;max-width:none;padding:6px 7px!important}
+ #tf2Overlay #tf2ProfileButton strong{font-size:11px;white-space:normal}
+ #tf2Overlay #tf2ProfileButton small{font-size:9px}
+ #tf2Overlay .tf2Wallet{grid-area:wallet;gap:4px;justify-self:end}
+ #tf2Overlay #tf2Coins{padding:5px 8px;min-height:41px;gap:5px}
+ #tf2Overlay #tf2CoinValue{font-size:14px;max-width:122px}
+ #tf2Overlay .tf2CoinIcon{width:20px;height:20px;font-size:11px}
+ #tf2Overlay #tf2DailyVisit{min-height:41px;padding:4px 6px}
+ #tf2Overlay #tf2DailyVisit .tfVisitLabels strong{font-size:17px}
+ #tf2Overlay #tf2Community{gap:4px}
+ #tf2Overlay #tf2Community button{font-size:11px;min-height:35px;min-width:57px;padding:5px 8px!important;gap:4px}
+ #tf2Overlay #tf2Community .tfHudIcon{font-size:17px}
+ #tf2Overlay #tf2Controls{bottom:8px;padding:4px;gap:3px}
+ #tf2Overlay #tf2Controls button{width:32px;height:34px;min-height:34px;padding:3px;font-size:18px}
+ #tf2Overlay #tf2Controls #tf2LayoutEdit,#tf2Overlay #tf2Controls #tf2LayoutReset{padding:3px 5px;font-size:10px}
+ #tf2Overlay #tf2TouchModes button{min-width:65px;min-height:32px;font-size:11px}
+ #tf2Overlay #tf2InteriorBar{padding:6px 8px;gap:6px}
+ #tf2Overlay #tf2InteriorBar strong{font-size:15px}
+ #tf2Overlay #tf2InteriorBar button{font-size:11px}
+ #tf2Overlay #tf2InteriorContent #farm>section:first-child button{min-height:48px;min-width:58px;font-size:11px;padding:4px 8px}
+ #tf2Overlay #tf2InteriorContent #farm>section:first-child button .tfZoneNavIcon{font-size:17px}
+ #tf2Overlay #tf2InteriorContent #farm>section:not(:first-child){padding:10px}
+ #tf2Overlay #tf2InteriorContent #farm>section:not(:first-child)>h2{font-size:23px;margin-bottom:12px}
+ #tf2Overlay .tfShipmentBoard{padding:8px;gap:6px}
+ .tfMarketCargoCard{padding:8px!important;gap:7px!important}
+ .tfMarketCargoCard .tfPrimaryAction{min-width:84px;font-size:11px;padding:6px}
+ .tfMarketCargoCard b{font-size:13px}.tfMarketQuote strong{font-size:12px}
+ #tf2Overlay .tf2ProgressCard{padding:10px!important}
+ #tf2Overlay #tf2Bottom{min-height:22px;padding:4px 8px}
+}
+@media(max-width:365px){#tf2Overlay #tf2CoinValue{max-width:92px}#tf2Overlay #tf2Coins{padding:4px 5px}#tf2Overlay #tf2Controls button{width:29px}#tf2Overlay #tf2Controls #tf2LayoutEdit{width:auto}}
+@media(prefers-reduced-motion:reduce){#tf2Overlay button,#tf2Overlay #tf2Coins,#tf2Overlay #tf2InteriorBar,#tf2Overlay .tfCargoTruck,body.tf2Primary dialog button{animation:none!important;transition:none!important}}
+.tfFreightToast{position:fixed;z-index:2147482000;left:50%;bottom:82px;transform:translateX(-50%);padding:11px 18px;max-width:calc(100vw - 20px);border:1px solid #bc9a65;background:linear-gradient(145deg,#394a40,#1c292a);color:#ffe2ae;border-radius:8px;box-shadow:0 12px 30px #0007;font-size:13px;font-weight:800;text-align:center;pointer-events:none}
+.tfFreightToast[hidden]{display:none!important}.tfFreightToast.show{animation:tfToastIn .3s ease-out}
+@keyframes tfToastIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+body.tfWidget .tfShipmentBoard{padding:7px;margin:6px 0;background:#1a2c28;border:1px solid #556c62;border-radius:6px}
+body.tfWidget .tfCargoHeading,.tfWidget .tfCargoBottom{gap:4px}
+body.tfWidget .tfCargo{padding:7px!important}
+body.tfWidget .tfMarketCargoCard{padding:6px!important}
+body.tfWidget .tfFreightToast{bottom:8px;padding:7px 10px;font-size:11px}
+@media(prefers-reduced-motion:reduce){.tfFreightToast.show{animation:none}}
+/* Small drawn line icons (not emoji badges). Keep the label visible on every screen. */
+#tf2Overlay #tf2Community :is(#tf2Mail,#tf2Friends,#tf2Messages,#tf2Rating,#tf2Install) .tfHudIcon{position:relative;width:24px;height:20px;min-height:20px;font-size:0;display:block;color:#abc3bd}
+#tf2Overlay #tf2Community :is(#tf2Mail,#tf2Friends,#tf2Messages,#tf2Rating,#tf2Install):hover .tfHudIcon{color:#ffe0a2}
+.tfHudIcon:before,.tfHudIcon:after{box-sizing:border-box}
+#tf2Mail .tfHudIcon:before{content:"";position:absolute;inset:3px 1px 2px;border:2px solid currentColor;border-radius:4px}
+#tf2Mail .tfHudIcon:after{content:"";position:absolute;left:6px;top:3px;width:12px;height:10px;border-bottom:2px solid currentColor;border-right:2px solid currentColor;transform:rotate(45deg);border-radius:1px}
+#tf2Friends .tfHudIcon:before{content:"";position:absolute;width:7px;height:7px;border:1.5px solid currentColor;border-radius:50%;left:5px;top:1px;box-shadow:8px 0 0 -1px #26383c,8px 0 0 0 currentColor}
+#tf2Friends .tfHudIcon:after{content:"";position:absolute;width:14px;height:9px;left:1px;bottom:1px;border:1.6px solid currentColor;border-radius:8px 8px 3px 3px;box-shadow:8px 0 0 -1px #26383c,8px 0 0 0 currentColor}
+#tf2Messages .tfHudIcon:before{content:"";position:absolute;left:1px;top:2px;width:17px;height:13px;border:1.7px solid currentColor;border-radius:5px;box-shadow:5px 4px 0 -2px #26383c,5px 4px 0 -1px currentColor}
+#tf2Messages .tfHudIcon:after{content:"";position:absolute;left:5px;top:6px;width:3px;height:3px;border-radius:50%;background:currentColor;box-shadow:5px 0 0 currentColor,10px 0 0 currentColor}
+#tf2Rating .tfHudIcon:before{content:"";position:absolute;left:6px;top:1px;width:12px;height:12px;border:2px solid currentColor;border-radius:2px 2px 7px 7px;box-shadow:-5px 0 0 -2px #26383c,-5px 0 0 -1px currentColor,5px 0 0 -2px #26383c,5px 0 0 -1px currentColor}
+#tf2Rating .tfHudIcon:after{content:"";position:absolute;left:8px;bottom:1px;width:8px;height:2px;border-radius:2px;background:currentColor;box-shadow:0 -4px 0 -.3px currentColor}
+#tf2Install .tfHudIcon:before{content:"";position:absolute;left:4px;right:4px;bottom:2px;height:6px;border:2px solid currentColor;border-top:0;border-radius:0 0 3px 3px}
+#tf2Install .tfHudIcon:after{content:"";position:absolute;left:8px;top:3px;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);box-shadow:none}
+#tf2Overlay #tf2Interior{margin:0;padding:0;border:0;border-radius:0}
