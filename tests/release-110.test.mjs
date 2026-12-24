@@ -11,8 +11,8 @@ test('the header has no development button but transport remains in relevant bui
 });
 test('calendar day preview is staging-only, uses a temporary reward view and cannot claim it',()=>{
  const ui=get('public/daily-visit-ui.js'),dev=get('public/staging-dev.js');
- assert.match(ui,/previewDate\(d\)\{if\(!window.__TANKFARM_DEV_ALLOWED__\|\|location.hostname!==/);
- assert.match(ui,/s.rewards=monthGrid\(day\).month===s.month\?\{\.\.\.s.rewards\}:\{\}/);
+ assert.match(ui,/const testCalendar=\(\)=>window.__TANKFARM_DEV_ALLOWED__===true&&location.hostname===/);
+ assert.match(ui,/visibleRewards=day.slice\(0,7\)===s.month\?\{\.\.\.s.rewards\}:\{\}/);assert.match(ui,/cell.onclick=\(\)=>revealDay\(d\)/);
  assert.match(ui,/if\(!previewDay&&!s.visited\)/);
  assert.match(dev,/Открыть день/);
  assert.match(dev,/previewDate\(null\)/);

@@ -108,8 +108,9 @@ function draw(){
  headline('📅 Ежедневный календарь · тест дня');
  const dailyRow=line(panel),dailyDate=node(dailyRow,'input');dailyDate.type='date';dailyDate.value=new Date(Date.now()+4*3600000).toISOString().slice(0,10);dailyDate.setAttribute('aria-label','Дата календаря наград');
  button(dailyRow,'Открыть день',()=>{if(!window.TFDailyVisit?.previewDate(dailyDate.value))throw Error('Выберите корректный день');opened=false;panel.hidden=true});
+ button(dailyRow,'Открыть календарь',()=>{window.TFDailyVisit?.open();opened=false;panel.hidden=true});
  button(dailyRow,'Сбросить просмотр',()=>window.TFDailyVisit?.previewDate(null));
- node(panel,'small','Предпросмотр награды: не выдаёт ресурсы и не меняет серию.').className='devmuted';
+ node(panel,'small','Нажимайте на любой день прямо в календаре. Предпросмотр не выдаёт ресурсы и не меняет серию.').className='devmuted';
  headline('Экспериментальные механики');node(panel,'small','Логистика обязательна для рынка и производства.').className='devmuted';
  for(const [key,title] of [['projects','Глобальные проекты'],['journal','Летопись']]){
   const row=line(panel);const check=node(row,'input');check.type='checkbox';check.style.flex='0 0 24px';check.style.minWidth='24px';check.checked=window.TFNetwork?.enabled(key)??true;node(row,'span',title);check.onchange=()=>window.TFNetwork?.setFeature(key,check.checked);

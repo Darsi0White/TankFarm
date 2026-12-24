@@ -1,9 +1,18 @@
-import {dateKey,monthGrid,visitStatus,flameTier,rewardObject,calendarReward} from './daily-visit-engine.js?v=20261224-hud-v2';
+import {dateKey,monthGrid,visitStatus,flameTier,rewardObject,calendarReward} from './daily-visit-engine.js?v=20261224-calendar31';
 const fmt=n=>Number(n||0).toLocaleString('ru-RU');
 const dayLabel=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'});
 const monthLabel=new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'});
-let root,button,dialog,lastRender='',lastAutoDay='',syncError=false,preview=null,previewDay=null;
-const rewardName=r=>{r=rewardObject(r);return r?fmt(r.amount)+(r.kind==='item'?' × '+r.item:' монет'):''};
+let root,button,dialog,lastRender='',lastAutoDay='',syncError=false,preview=null,previewDay=null,previewRewards={};
+const testCalendar=()=>window.__TANKFARM_DEV_ALLOWED__===true&&location.hostname==='tankfarm-staging.cvote3.workers.dev';
+const seedName={Пшеница:'пшеницы',Морковь:'моркови',Картофель:'картофеля',Редис:'редиса'};
+const effectNames={exchange:'Сегодня 1 000 монет = 2 опыта усадьбы',hangar:'Сегодня скидка на развитие ангара 5%',well:'Сегодня шанс удачи в колодце +1 п.п.',house:'Сегодня скидка на улучшение дома 5%',freight:'Сегодня доставка товаров на 5% быстрее',market:'Сегодня скидка на улучшение рынка 10%',field:'Сегодня все свободные грядки всегда вскопаны'};
+const effectShort={exchange:'Обменная',hangar:'Ангар',well:'Колодец',house:'Дом',freight:'Доставка',market:'Рынок',field:'Поле'};
+const effectIcon={exchange:'⇄',hangar:'⚙',well:'✦',house:'⌂',freight:'▰',market:'▤',field:'▥'};
+const effectAmount={exchange:'×2',hangar:'−5%',well:'+1%',house:'−5%',freight:'−5%',market:'−10%',field:'Вспахано'};
+function rewardName(r){r=rewardObject(r);if(!r)return '';let label=r.kind==='buff'?effectNames[r.effect]:r.kind==='seed'?fmt(r.amount)+' семян '+(seedName[r.item]||r.item):r.kind==='item'?fmt(r.amount)+' × '+r.item:r.kind==='xp'?fmt(r.amount)+' опыта':fmt(r.amount)+' монет';return label+(r.streakCoins?' · +'+fmt(r.streakCoins)+' монет за серию':'')}
+function rewardTile(r){r=rewardObject(r);if(r.kind==='buff')return [effectIcon[r.effect],effectAmount[r.effect],effectShort[r.effect]];if(r.kind==='seed')return ['🌱',fmt(r.amount),'Сем. '+(seedName[r.item]||r.item)];if(r.kind==='item')return [r.item==='Пшеница'?'🌾':r.item==='Морковь'?'🥕':r.item==='Груша'?'🍐':'🍎',fmt(r.amount),r.item];if(r.kind==='xp')return ['★',fmt(r.amount),'Опыт'];return ['◉',fmt(r.amount),'Монеты']}
+function previewReward(d){const f=typeof farm!=='undefined'?farm:window.__TANKFARM_ONLINE__?.game?.farm||{xp:0};return calendarReward(f,d.slice(0,7),Number(d.slice(-2)),false,Date.now(),typeof devSnapshot!=='undefined'&&devSnapshot&&typeof devAllBuildings!=='undefined'&&devAllBuildings?()=>true:undefined)}
+function revealDay(d){if(!testCalendar()||!/^\d{4}-\d{2}-\d{2}$/.test(d)||!Number.isFinite(Date.parse(d+'T00:00:00Z'))||!monthGrid(d).days.includes(d))return false;previewDay=d;previewRewards[d]=previewReward(d);lastRender='';openCalendar();return true}
 let anchorTime=Number(window.__TANKFARM_ONLINE__?.serverNow)||Date.now(),anchorPerf=performance.now();
 const now=()=>anchorTime+(performance.now()-anchorPerf);
 const state=()=>typeof farm!=='undefined'?farm.dailyVisit:window.__TANKFARM_ONLINE__?.game?.farm?.dailyVisit;
@@ -24,8 +33,8 @@ function openCalendar(){
 }
 function renderCalendar(force=false){
  if(!dialog)return;
- const actual=dateKey(now()),day=previewDay||actual,record=state(),s=visitStatus(record,actual),key=JSON.stringify([day,record,syncError,previewDay,preview]);
- if(previewDay){s.rewards=monthGrid(day).month===s.month?{...s.rewards}:{};s.rewards[day]=calendarReward(typeof farm!=='undefined'?farm:{xp:0},day.slice(0,7),Number(day.slice(-2)),false);}
+ const actual=dateKey(now()),day=previewDay||actual,record=state(),s=visitStatus(record,actual),key=JSON.stringify([day,record,syncError,previewDay,preview,previewRewards]);
+ const visibleRewards=day.slice(0,7)===s.month?{...s.rewards}:{};if(testCalendar())for(const [d,r] of Object.entries(previewRewards))if(d.slice(0,7)===day.slice(0,7))visibleRewards[d]=r;
  if(!force&&key===lastRender)return;lastRender=key;
  dialog.replaceChildren();let card=add(dialog,'section','tfVisitCard');
  let head=add(card,'header','tfVisitHead'),title=add(head,'div','tfVisitTitleWrap');
@@ -38,22 +47,23 @@ function renderCalendar(force=false){
  let best=add(summary,'div','tfVisitBest');add(best,'small','','Личный рекорд');add(best,'strong','',fmt(s.best)+' дн.');
  let today=add(card,'div','tfVisitStatus');
  today.classList.toggle('isBroken',s.broken);
- if(previewDay){add(today,'strong','','Награда '+dayLabel.format(new Date(day+'T00:00:00Z'))+': '+rewardName(s.rewards[day]))}
- else if(s.visited){add(today,'strong','','Сегодня получено: '+rewardName(s.rewards[day]))}
+ if(previewDay){add(today,'strong','','Награда '+dayLabel.format(new Date(day+'T00:00:00Z'))+': '+rewardName(visibleRewards[day]))}
+ else if(s.visited){const r=rewardObject(s.rewards[day]);add(today,'strong','',(r?.kind==='buff'?'Сегодня действует: ':'Сегодня получено: ')+rewardName(r))}
  else{add(today,'strong','',syncError?'Нет связи с сервером':'Начисление сегодняшней награды')}
  let label=add(card,'div','tfVisitMonth');let pretty=monthLabel.format(new Date(day+'T00:00:00Z'));add(label,'h3','',pretty.charAt(0).toUpperCase()+pretty.slice(1));add(label,'small','',Object.keys(s.rewards).length+' входов');
+ if(testCalendar()){let tools=add(card,'div','tfVisitPreviewTools');let help=add(tools,'span','','Тестовый просмотр: нажмите на любой день');const reset=add(tools,'button','','Сбросить');reset.type='button';reset.onclick=()=>{previewDay=null;previewRewards={};renderCalendar(true)};let nav=add(tools,'div','tfVisitMonthNav');for(const delta of [-1,1]){let b=add(nav,'button','',delta<0?'‹':'›');b.type='button';b.setAttribute('aria-label',delta<0?'Предыдущий месяц':'Следующий месяц');b.onclick=()=>{let date=new Date(day.slice(0,7)+'-01T00:00:00Z');date.setUTCMonth(date.getUTCMonth()+delta);revealDay(date.toISOString().slice(0,10))}}}
  let grid=add(card,'div','tfVisitGrid');grid.setAttribute('role','group');grid.setAttribute('aria-label','Дни месяца');
  for(const weekday of ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'])add(grid,'span','tfVisitWeekday',weekday);
  let cal=monthGrid(day);
  for(let i=0;i<cal.offset;i++)add(grid,'span','tfVisitEmpty');
  for(const d of cal.days){
-  const has=Object.hasOwn(s.rewards,d),past=d<day,current=d===day;
-  const cell=add(grid,'div','tfVisitDay'+(has?' isPaid':past?' isMissed':' isLocked')+(current?' isToday':''));
+  const has=Object.hasOwn(visibleRewards,d),past=d<actual,current=d===day;
+  const cell=add(grid,testCalendar()?'button':'div','tfVisitDay'+(has?' isPaid':past?' isMissed':' isLocked')+(current?' isToday':'')+(Object.hasOwn(previewRewards,d)?' isPreview':''));if(testCalendar()){cell.type='button';cell.onclick=()=>revealDay(d)}
   if(current)cell.setAttribute('aria-current','date');
   add(cell,'span','tfVisitDate',String(Number(d.slice(-2))));
-  if(has){const r=rewardObject(s.rewards[d]);add(cell,'span','tfVisitMark',r.kind==='item'?'🌾':'◉');add(cell,'strong','',fmt(r.amount));add(cell,'small','',r.kind==='item'?r.item:'Монеты');}
+  if(has){const r=rewardObject(visibleRewards[d]),[icon,amount,label]=rewardTile(r);add(cell,'span','tfVisitMark',icon);add(cell,'strong','',amount);add(cell,'small','',label);if(r.streakCoins)add(cell,'span','tfVisitStreakBonus','+1 000');}
   else {add(cell,'span','tfVisitMark',past?'—':'🔒')}
-  cell.setAttribute('aria-label',dayLabel.format(new Date(d+'T00:00:00Z'))+': '+(has?'получено '+rewardName(s.rewards[d]):'закрыто'));
+  cell.setAttribute('aria-label',dayLabel.format(new Date(d+'T00:00:00Z'))+': '+(has?rewardName(visibleRewards[d]):'закрыто'));
 
  }
  if(!previewDay&&!s.visited){let retry=add(card,'button','tfVisitRetry','Проверить вход');retry.type='button';retry.onclick=()=>window.TFDailyVisitRequest?.()}
@@ -78,7 +88,7 @@ export function attach(container){
  button.replaceChildren();flame(button,'grey');
  let labels=add(button,'span','tfVisitLabels');let n=add(labels,'strong','','0');n.id='tf2VisitCount';add(labels,'small','','Серия');
  button.onclick=()=>{openCalendar();if(!visitStatus(state(),dateKey(now())).visited)window.TFDailyVisitRequest?.()};
- window.TFDailyVisit={refresh,open:openCalendar,close,previewDate(d){if(!window.__TANKFARM_DEV_ALLOWED__||location.hostname!=='tankfarm-staging.cvote3.workers.dev')return false;if(d===null){previewDay=null;lastRender='';refresh();return true}if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!Number.isFinite(Date.parse(d+'T00:00:00Z'))||!monthGrid(d).days.includes(d))return false;previewDay=d;lastRender='';openCalendar();return true},previewStreak(n){if(!window.__TANKFARM_DEV_ALLOWED__||location.hostname!=='tankfarm-staging.cvote3.workers.dev')return;preview=n===null?null:Math.max(1,Math.min(Number.MAX_SAFE_INTEGER,Math.floor(Number(n)||1)));lastRender='';refresh();}};
+ window.TFDailyVisit={refresh,open:openCalendar,close,previewDate(d){if(!testCalendar())return false;if(d===null){previewDay=null;previewRewards={};lastRender='';refresh();return true}return revealDay(d)},previewStreak(n){if(!window.__TANKFARM_DEV_ALLOWED__||location.hostname!=='tankfarm-staging.cvote3.workers.dev')return;preview=n===null?null:Math.max(1,Math.min(Number.MAX_SAFE_INTEGER,Math.floor(Number(n)||1)));lastRender='';refresh();}};
  window.addEventListener('tankfarm:daily-visit',e=>handleInfo(e.detail));
  window.addEventListener('tankfarm:daily-visit-error',()=>{syncError=true;refresh()});
  if(window.TFDailyVisitInfo)handleInfo(window.TFDailyVisitInfo);else refresh();

@@ -265,3 +265,14 @@
 .tfProjectSteps{display:flex;gap:6px}.tfProjectSteps span{display:grid;place-items:center;height:28px;flex:1;border:1px solid #4f6858;background:#132b22;color:#8da99a;border-radius:7px}.tfProjectSteps span.current{border-color:#dec481;color:#ffe4a2}.tfProjectSteps span.done{background:#56734b;color:#eff8cc;border-color:#7c9f61}.tfNetPanel progress{width:100%;accent-color:#e2c47f}
 @media(max-width:780px){.tfNetCard{padding:12px}.tfVisitDay{min-height:57px}.tfVisitDay small{font-size:8px}#tf2Overlay #tf2InteriorBar{flex-wrap:wrap}.tf2ArtPending{min-height:230px}}
 @media(prefers-reduced-motion:reduce){.tfVisitFlame[data-tier=legend]{animation:none}.tfCargoRail span{transition:none}}
+
+/* Clickable test-calendar cells; locked production dates remain passive. */
+#tf2Overlay .tfVisitPreviewTools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 9px;color:#c1ceba;font-size:12px}
+#tf2Overlay .tfVisitPreviewTools>span{flex:1}
+#tf2Overlay .tfVisitPreviewTools button{min-height:26px;padding:4px 9px;font-size:11px}
+#tf2Overlay .tfVisitMonthNav{display:flex;gap:4px}
+#tf2Overlay button.tfVisitDay{width:100%;margin:0;cursor:pointer;min-width:0;white-space:normal;appearance:none}
+#tf2Overlay button.tfVisitDay:hover{border-color:#e4c785;filter:brightness(1.13);transform:translateY(-1px)}
+#tf2Overlay button.tfVisitDay.isPreview{border-color:#d6b469!important;box-shadow:inset 0 0 0 1px #b58b4566}
+#tf2Overlay .tfVisitDay .tfVisitStreakBonus{font-size:8px;color:#ffe7a0;position:absolute;right:2px;top:3px}
+#tf2Overlay .tfVisitDay strong{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

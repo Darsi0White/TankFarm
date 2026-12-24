@@ -23,20 +23,28 @@
   garage:spec('Ангар',common(350000),['Ангар','Подъезд','Прожекторы','Инструментальный пост','Ремонтная площадка','Автоматизированный пост'],'Стоимость улучшений оборудования ангара −10%')
  });
  const MAX=5,BED_PRICE=10000;
+ // Use the server's UTC+4 calendar, anchored to a monotonic browser clock.
+ let dailyAnchor=null;
+ function dailyNow(){if(!dailyAnchor){dailyAnchor={at:Number(root.__TANKFARM_ONLINE__?.serverNow)||Date.now(),perf:root.performance?.now()??0}}return dailyAnchor.at+((root.performance?.now()??0)-dailyAnchor.perf)}
+ root.addEventListener?.('tankfarm:daily-visit',e=>{if(Number.isFinite(e.detail?.serverNow))dailyAnchor={at:e.detail.serverNow,perf:root.performance?.now()??0}});
+ function dailyBonus(farm,key,ms=dailyNow()){const day=new Date(ms+4*3600000).toISOString().slice(0,10),state=farm?.dailyVisit,r=state?.rewards?.[day];return state?.lastDay===day&&r?.kind==='buff'&&r.effect===key?Number(r.amount)||0:0}
+ function dailyDiscount(farm,kind,n){const key={garage:'hangar',house:'house',market:'market'}[kind],rate=key?dailyBonus(farm,key):0;return Math.max(0,Math.round(n*(1-rate/100)))}
+ function tilled(farm,key){return !!farm.tilled?.[key]||(key.startsWith('c')&&dailyBonus(farm,'field')>0)}
+ 
  const clamped=v=>Math.max(0,Math.min(MAX,Math.floor(Number(v)||0)));
  function level(farm,kind){if(kind==='well')return Math.max(1,Math.min(100,Math.floor(Number(farm.wellLevel)||1)));return clamped(kind==='field'?farm.tf2FieldLevel:farm.tf2ZoneLevels?.[kind]);}
  function enabled(farm,kind){return level(farm,kind)===(kind==='well'?100:MAX);}
  // The temporary five-stage well is removed; return coins paid for those stages once.
  function restoreWell(farm){if(!farm.tf2ZoneLevels||!Object.hasOwn(farm.tf2ZoneLevels,'well'))return 0;const lv=clamped(farm.tf2ZoneLevels.well),refund=200000*lv*(lv+1)/2;delete farm.tf2ZoneLevels.well;if(Number.isFinite(farm.coins))farm.coins+=refund;return refund;}
- function summary(farm,kind){const s=specs[kind];if(!s)return null;const lv=level(farm,kind);return {level:lv,max:MAX,coins:farm.coins,nextCost:s.costs[lv]??null,stages:s.stages,bonus:s.bonus,name:s.name,machines:!!farm.cultivatorBought&&!!farm.seederBought};}
+ function summary(farm,kind){const s=specs[kind];if(!s)return null;const lv=level(farm,kind);return {level:lv,max:MAX,coins:farm.coins,nextCost:s.costs[lv]==null?null:dailyDiscount(farm,kind,s.costs[lv]),stages:s.stages,bonus:s.bonus,name:s.name,machines:!!farm.cultivatorBought&&!!farm.seederBought};}
  function upgrade(farm,kind,unlocked){const s=summary(farm,kind);if(!s||!unlocked)return {ok:false,error:'Постройка недоступна'};if(s.level>=MAX)return {ok:false,error:'Максимальный уровень'};if(kind==='field'&&s.level===2&&!s.machines)return {ok:false,error:'Купите культиватор и сеялку'};if(!Number.isFinite(farm.coins)||farm.coins<s.nextCost)return {ok:false,error:'Не хватает монет'};farm.coins-=s.nextCost;if(kind==='field')farm.tf2FieldLevel=s.level+1;else (farm.tf2ZoneLevels??={})[kind]=s.level+1;return {ok:true,level:s.level+1};}
  function improved(farm,index){return Number.isInteger(index)&&index>=0&&index<farm.plots.length&&enabled(farm,'field')&&farm.tf2ImprovedBeds?.[index]===true;}
  function replaceBed(farm,index){if(!enabled(farm,'field'))return {ok:false,error:'Требуется 5 уровень поля'};if(!Number.isInteger(index)||index<0||index>=farm.plots.length)return {ok:false,error:'Сначала купите обычную грядку'};if(improved(farm,index))return {ok:false,error:'Грядка уже улучшена'};if(farm.plots[index])return {ok:false,error:'Сначала соберите урожай'};if(!Number.isFinite(farm.coins)||farm.coins<BED_PRICE)return {ok:false,error:'Не хватает монет'};farm.coins-=BED_PRICE;(farm.tf2ImprovedBeds??={})[index]=true;return {ok:true};}
  function duration(farm,kind,ms){return Math.max(1,Math.round(ms*(enabled(farm,kind)?.9:1)));}
  function cropDuration(farm,index,ms){return Math.max(1,Math.round(ms*(improved(farm,index)?.9:1)));}
  function crop(farm,index,seed,now,ms){const duration=cropDuration(farm,index,ms);return {i:seed,start:now,end:now+duration,duration};}
- function discount(farm,kind,n,rate=.1){return Math.max(0,Math.round(n*(enabled(farm,kind)?1-rate:1)));}
+ function discount(farm,kind,n,rate=.1){return dailyDiscount(farm,kind,Math.max(0,Math.round(n*(enabled(farm,kind)?1-rate:1))));}
  function marketRevenue(farm,n){return Math.round(n*(enabled(farm,'market')?1.05:1)*(enabled(farm,'trophy')?1.01:1));}
- function exchangeXp(farm,n){return Math.floor(n*(enabled(farm,'exchange')?1.05:1));}
- root.TF2Progression=Object.freeze({specs,MAX,BED_PRICE,level,enabled,restoreWell,summary,upgrade,improved,replaceBed,duration,cropDuration,crop,discount,marketRevenue,exchangeXp});
+ function exchangeXp(farm,n){return Math.floor(n*(dailyBonus(farm,'exchange')||1)*(enabled(farm,'exchange')?1.05:1));}
+ root.TF2Progression=Object.freeze({specs,MAX,BED_PRICE,level,enabled,restoreWell,summary,upgrade,improved,replaceBed,duration,cropDuration,crop,discount,marketRevenue,exchangeXp,dailyNow,dailyBonus,dailyDiscount,tilled});
 })(globalThis);
