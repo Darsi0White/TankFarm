@@ -1,8 +1,8 @@
-import {dateKey,monthGrid,visitStatus,flameTier,rewardObject} from './daily-visit-engine.js?v=20261224-hud-v2';
+import {dateKey,monthGrid,visitStatus,flameTier,rewardObject,calendarReward} from './daily-visit-engine.js?v=20261224-hud-v2';
 const fmt=n=>Number(n||0).toLocaleString('ru-RU');
 const dayLabel=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'});
 const monthLabel=new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'});
-let root,button,dialog,lastRender='',lastAutoDay='',syncError=false,preview=null;
+let root,button,dialog,lastRender='',lastAutoDay='',syncError=false,preview=null,previewDay=null;
 const rewardName=r=>{r=rewardObject(r);return r?fmt(r.amount)+(r.kind==='item'?' × '+r.item:' монет'):''};
 let anchorTime=Number(window.__TANKFARM_ONLINE__?.serverNow)||Date.now(),anchorPerf=performance.now();
 const now=()=>anchorTime+(performance.now()-anchorPerf);
@@ -24,7 +24,8 @@ function openCalendar(){
 }
 function renderCalendar(force=false){
  if(!dialog)return;
- const day=dateKey(now()),record=state(),s=visitStatus(record,day),key=JSON.stringify([day,record,syncError]);
+ const actual=dateKey(now()),day=previewDay||actual,record=state(),s=visitStatus(record,actual),key=JSON.stringify([day,record,syncError,previewDay,preview]);
+ if(previewDay){s.rewards=monthGrid(day).month===s.month?{...s.rewards}:{};s.rewards[day]=calendarReward(typeof farm!=='undefined'?farm:{xp:0},day.slice(0,7),Number(day.slice(-2)),false);}
  if(!force&&key===lastRender)return;lastRender=key;
  dialog.replaceChildren();let card=add(dialog,'section','tfVisitCard');
  let head=add(card,'header','tfVisitHead'),title=add(head,'div','tfVisitTitleWrap');
@@ -33,11 +34,12 @@ function renderCalendar(force=false){
  let x=add(head,'button','tfVisitClose','×');x.type='button';x.setAttribute('aria-label','Закрыть календарь');x.onclick=close;
  let summary=add(card,'div','tfVisitSummary'),visual=add(summary,'div','tfVisitHero');flame(visual,flameTier(preview??s.streak));
  let current=add(summary,'div','tfVisitCurrent');
- add(current,'strong','',fmt(preview??s.streak)+' дн. подряд');add(current,'small','',s.visited?'Сегодняшний вход засчитан':'Вход ещё не подтверждён сервером');
+ add(current,'strong','',fmt(preview??s.streak)+' дн. подряд');add(current,'small','',previewDay?'Тестовый просмотр · без начисления':s.visited?'Сегодняшний вход засчитан':'Вход ещё не подтверждён сервером');
  let best=add(summary,'div','tfVisitBest');add(best,'small','','Личный рекорд');add(best,'strong','',fmt(s.best)+' дн.');
  let today=add(card,'div','tfVisitStatus');
  today.classList.toggle('isBroken',s.broken);
- if(s.visited){add(today,'strong','','Сегодня получено: '+rewardName(s.rewards[day]))}
+ if(previewDay){add(today,'strong','','Награда '+dayLabel.format(new Date(day+'T00:00:00Z'))+': '+rewardName(s.rewards[day]))}
+ else if(s.visited){add(today,'strong','','Сегодня получено: '+rewardName(s.rewards[day]))}
  else{add(today,'strong','',syncError?'Нет связи с сервером':'Начисление сегодняшней награды')}
  let label=add(card,'div','tfVisitMonth');let pretty=monthLabel.format(new Date(day+'T00:00:00Z'));add(label,'h3','',pretty.charAt(0).toUpperCase()+pretty.slice(1));add(label,'small','',Object.keys(s.rewards).length+' входов');
  let grid=add(card,'div','tfVisitGrid');grid.setAttribute('role','group');grid.setAttribute('aria-label','Дни месяца');
@@ -54,7 +56,7 @@ function renderCalendar(force=false){
   cell.setAttribute('aria-label',dayLabel.format(new Date(d+'T00:00:00Z'))+': '+(has?'получено '+rewardName(s.rewards[d]):'закрыто'));
 
  }
- if(!s.visited){let retry=add(card,'button','tfVisitRetry','Проверить вход');retry.type='button';retry.onclick=()=>window.TFDailyVisitRequest?.()}
+ if(!previewDay&&!s.visited){let retry=add(card,'button','tfVisitRetry','Проверить вход');retry.type='button';retry.onclick=()=>window.TFDailyVisitRequest?.()}
 
 }
 function refresh(){
@@ -76,7 +78,7 @@ export function attach(container){
  button.replaceChildren();flame(button,'grey');
  let labels=add(button,'span','tfVisitLabels');let n=add(labels,'strong','','0');n.id='tf2VisitCount';add(labels,'small','','Серия');
  button.onclick=()=>{openCalendar();if(!visitStatus(state(),dateKey(now())).visited)window.TFDailyVisitRequest?.()};
- window.TFDailyVisit={refresh,open:openCalendar,close,previewStreak(n){if(!window.__TANKFARM_DEV_ALLOWED__||location.hostname!=='tankfarm-staging.cvote3.workers.dev')return;preview=n===null?null:Math.max(1,Math.min(Number.MAX_SAFE_INTEGER,Math.floor(Number(n)||1)));lastRender='';refresh();}};
+ window.TFDailyVisit={refresh,open:openCalendar,close,previewDate(d){if(!window.__TANKFARM_DEV_ALLOWED__||location.hostname!=='tankfarm-staging.cvote3.workers.dev')return false;if(d===null){previewDay=null;lastRender='';refresh();return true}if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!Number.isFinite(Date.parse(d+'T00:00:00Z'))||!monthGrid(d).days.includes(d))return false;previewDay=d;lastRender='';openCalendar();return true},previewStreak(n){if(!window.__TANKFARM_DEV_ALLOWED__||location.hostname!=='tankfarm-staging.cvote3.workers.dev')return;preview=n===null?null:Math.max(1,Math.min(Number.MAX_SAFE_INTEGER,Math.floor(Number(n)||1)));lastRender='';refresh();}};
  window.addEventListener('tankfarm:daily-visit',e=>handleInfo(e.detail));
  window.addEventListener('tankfarm:daily-visit-error',()=>{syncError=true;refresh()});
  if(window.TFDailyVisitInfo)handleInfo(window.TFDailyVisitInfo);else refresh();

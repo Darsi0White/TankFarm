@@ -1,0 +1,19 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const get=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+test('the header has no development button but transport remains in relevant buildings',()=>{
+ const hud=get('public/tf2/tf2.js'),ui=get('public/estate-network-ui.js');
+ assert.doesNotMatch(hud,/id="tf2NetworkButton"/);
+ assert.match(ui,/button.id='tf2InteriorLogistics'/);
+ assert.match(ui,/button.hidden=!contextGroup\[context\]&&context!=='market'/);
+ assert.match(hud,/Версия 1\.1\.0/);
+});
+test('calendar day preview is staging-only, uses a temporary reward view and cannot claim it',()=>{
+ const ui=get('public/daily-visit-ui.js'),dev=get('public/staging-dev.js');
+ assert.match(ui,/previewDate\(d\)\{if\(!window.__TANKFARM_DEV_ALLOWED__\|\|location.hostname!==/);
+ assert.match(ui,/s.rewards=monthGrid\(day\).month===s.month\?\{\.\.\.s.rewards\}:\{\}/);
+ assert.match(ui,/if\(!previewDay&&!s.visited\)/);
+ assert.match(dev,/Открыть день/);
+ assert.match(dev,/previewDate\(null\)/);
+});

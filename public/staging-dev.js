@@ -49,7 +49,7 @@ function restore(){
  if(!snapshot)return;
  data=copy(snapshot.data);farm=copy(snapshot.farm);
  snapshot=null;devSnapshot=null;devAllBuildings=false;
- window.TFDailyVisit?.previewStreak(null);window.tankFarmSeasonalDev?.resetDate();window.tankFarm2Beta?.timePreview?.reset();window.TFFestivals?.refresh();
+ window.TFDailyVisit?.previewStreak(null);window.TFDailyVisit?.previewDate(null);window.tankFarmSeasonalDev?.resetDate();window.tankFarm2Beta?.timePreview?.reset();window.TFFestivals?.refresh();
  renderDevBadge();
  refresh();
 }
@@ -105,6 +105,11 @@ function draw(){
  const streakRow=line(panel),streakInput=input(streakRow,150,1,Number.MAX_SAFE_INTEGER);
  button(streakRow,'Показать',()=>window.TFDailyVisit?.previewStreak(streakInput.value));button(streakRow,'Сбросить',()=>window.TFDailyVisit?.previewStreak(null));
  const presets=line(panel);for(const n of [1,5,20,60,150,365])button(presets,String(n),()=>{streakInput.value=n;window.TFDailyVisit?.previewStreak(n)});
+ headline('📅 Ежедневный календарь · тест дня');
+ const dailyRow=line(panel),dailyDate=node(dailyRow,'input');dailyDate.type='date';dailyDate.value=new Date(Date.now()+4*3600000).toISOString().slice(0,10);dailyDate.setAttribute('aria-label','Дата календаря наград');
+ button(dailyRow,'Открыть день',()=>{if(!window.TFDailyVisit?.previewDate(dailyDate.value))throw Error('Выберите корректный день');opened=false;panel.hidden=true});
+ button(dailyRow,'Сбросить просмотр',()=>window.TFDailyVisit?.previewDate(null));
+ node(panel,'small','Предпросмотр награды: не выдаёт ресурсы и не меняет серию.').className='devmuted';
  headline('Экспериментальные механики');node(panel,'small','Логистика обязательна для рынка и производства.').className='devmuted';
  for(const [key,title] of [['projects','Глобальные проекты'],['journal','Летопись']]){
   const row=line(panel);const check=node(row,'input');check.type='checkbox';check.style.flex='0 0 24px';check.style.minWidth='24px';check.checked=window.TFNetwork?.enabled(key)??true;node(row,'span',title);check.onchange=()=>window.TFNetwork?.setFeature(key,check.checked);
