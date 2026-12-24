@@ -27,7 +27,10 @@
  let dailyAnchor=null;
  function dailyNow(){if(!dailyAnchor){dailyAnchor={at:Number(root.__TANKFARM_ONLINE__?.serverNow)||Date.now(),perf:root.performance?.now()??0}}return dailyAnchor.at+((root.performance?.now()??0)-dailyAnchor.perf)}
  root.addEventListener?.('tankfarm:daily-visit',e=>{if(Number.isFinite(e.detail?.serverNow))dailyAnchor={at:e.detail.serverNow,perf:root.performance?.now()??0}});
- function dailyBonus(farm,key,ms=dailyNow()){const day=new Date(ms+4*3600000).toISOString().slice(0,10),state=farm?.dailyVisit,r=state?.rewards?.[day];return state?.lastDay===day&&r?.kind==='buff'&&r.effect===key?Number(r.amount)||0:0}
+ function dailyBonus(farm,key,ms=dailyNow()){
+  const simulated=root.__TANKFARM_DEV_ALLOWED__===true&&root.location?.hostname==='tankfarm-staging.cvote3.workers.dev'&&root.tankFarmSyncIsSandbox?.()===true?root.TFDailyVisit?.activeTestReward?.(farm):null;
+  if(simulated)return simulated.kind==='buff'&&simulated.effect===key?Number(simulated.amount)||0:0;
+  const day=new Date(ms+4*3600000).toISOString().slice(0,10),state=farm?.dailyVisit,r=state?.rewards?.[day];return state?.lastDay===day&&r?.kind==='buff'&&r.effect===key?Number(r.amount)||0:0}
  function dailyDiscount(farm,kind,n){const key={garage:'hangar',house:'house',market:'market'}[kind],rate=key?dailyBonus(farm,key):0;return Math.max(0,Math.round(n*(1-rate/100)))}
  function tilled(farm,key){return !!farm.tilled?.[key]||(key.startsWith('c')&&dailyBonus(farm,'field')>0)}
  

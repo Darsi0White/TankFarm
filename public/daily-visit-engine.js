@@ -65,6 +65,14 @@ export function activeVisitBonus(farm,effect,ms=Date.now()){
  const day=dateKey(ms),s=farm?.dailyVisit,r=rewardObject(s?.rewards?.[day]);
  return s?.lastDay===day&&r?.kind==='buff'&&r.effect===effect?Number(r.amount)||0:0;
 }
+// Shared by the authenticated award path and the isolated staging sandbox.
+export function grantCalendarReward(farm,reward){
+ const amount=reward.amount;
+ if(reward.kind==='item'){farm.stock??={};farm.stock[reward.item]=(Number(farm.stock[reward.item])||0)+amount}
+ else if(reward.kind==='seed'){farm.seeds??={};farm.seeds[reward.seedKey]=(Number(farm.seeds[reward.seedKey])||0)+amount}
+ else if(reward.kind==='xp')farm.xp=(Number(farm.xp)||0)+amount;
+ else if(reward.kind==='coins')farm.coins=(Number(farm.coins)||0)+amount;
+}
 export function applyDailyVisit(farm,ms=Date.now()){
  const day=dateKey(ms),month=monthKey(day),old=farm.dailyVisit,span=old?.lastDay?dayIndex(day)-dayIndex(old.lastDay):Infinity;
  // Idempotence also covers the clock moving backward.
@@ -76,10 +84,10 @@ export function applyDailyVisit(farm,ms=Date.now()){
  if(milestoneCoins)reward.streakCoins=milestoneCoins;
  const itemPaid={...(old?.itemPaid||{})},seedPaid={...(old?.seedPaid||{})};
  let xpPaid=Number(old?.xpPaid)||0;
- if(reward.kind==='item'){farm.stock??={};farm.stock[reward.item]=(Number(farm.stock[reward.item])||0)+awarded;itemPaid[reward.item]=(Number(itemPaid[reward.item])||0)+awarded}
- else if(reward.kind==='seed'){farm.seeds??={};farm.seeds[reward.seedKey]=(Number(farm.seeds[reward.seedKey])||0)+awarded;seedPaid[reward.seedKey]=(Number(seedPaid[reward.seedKey])||0)+awarded}
- else if(reward.kind==='xp'){farm.xp=(Number(farm.xp)||0)+awarded;xpPaid+=awarded}
- else if(reward.kind==='coins')farm.coins+=awarded;
+ grantCalendarReward(farm,reward);
+ if(reward.kind==='item')itemPaid[reward.item]=(Number(itemPaid[reward.item])||0)+awarded;
+ else if(reward.kind==='seed')seedPaid[reward.seedKey]=(Number(seedPaid[reward.seedKey])||0)+awarded;
+ else if(reward.kind==='xp')xpPaid+=awarded;
  farm.coins+=milestoneCoins;
  const state={lastDay:day,month,streak,best:Math.max(streak,status.best),broken:status.broken,
   totalPaid:totalVisitPaid(old)+(reward.kind==='coins'?awarded:0)+milestoneCoins,itemPaid,seedPaid,xpPaid,rewards:{...status.rewards,[day]:reward}};

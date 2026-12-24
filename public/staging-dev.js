@@ -51,8 +51,10 @@ function restore(){
  snapshot=null;devSnapshot=null;devAllBuildings=false;
  window.TFDailyVisit?.previewStreak(null);window.TFDailyVisit?.previewDate(null);window.tankFarmSeasonalDev?.resetDate();window.tankFarm2Beta?.timePreview?.reset();window.TFFestivals?.refresh();
  renderDevBadge();
- refresh();
+ window.TFDevCalendar.refresh();
 }
+// Calendar simulation may only touch the in-memory developer sandbox.
+window.TFDevCalendar={activate(){if(!devSnapshot)activate();return !!devSnapshot},refresh(){refresh();window.tankFarm2Beta?.refreshCalendar?.();window.TFNetwork?.refreshCalendar?.()}};
 function ensureActive(){if(!devSnapshot)throw Error('Сначала включите безопасный режим проверки')}
 function setLevel(n){
  ensureActive();const levelNumber=clamp(n,1,10000);
@@ -110,7 +112,7 @@ function draw(){
  button(dailyRow,'Открыть день',()=>{if(!window.TFDailyVisit?.previewDate(dailyDate.value))throw Error('Выберите корректный день');opened=false;panel.hidden=true});
  button(dailyRow,'Открыть календарь',()=>{window.TFDailyVisit?.open();opened=false;panel.hidden=true});
  button(dailyRow,'Сбросить просмотр',()=>window.TFDailyVisit?.previewDate(null));
- node(panel,'small','Нажимайте на любой день прямо в календаре. Предпросмотр не выдаёт ресурсы и не меняет серию.').className='devmuted';
+ node(panel,'small','Нажимайте на любой день прямо в календаре: награда начислится и бонус заработает в песочнице. Реальная серия и сохранение не изменятся.').className='devmuted';
  headline('Экспериментальные механики');node(panel,'small','Логистика обязательна для рынка и производства.').className='devmuted';
  for(const [key,title] of [['projects','Глобальные проекты'],['journal','Летопись']]){
   const row=line(panel);const check=node(row,'input');check.type='checkbox';check.style.flex='0 0 24px';check.style.minWidth='24px';check.checked=window.TFNetwork?.enabled(key)??true;node(row,'span',title);check.onchange=()=>window.TFNetwork?.setFeature(key,check.checked);
