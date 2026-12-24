@@ -15,15 +15,19 @@ test('Samara midnight boundary, February leap year and Monday-first grid',()=>{
  assert.equal(monthGrid('2028-02-01').days.length,29);
  assert.equal(monthGrid('2027-02-01').offset,0);
 });
-test('one claim each day and streak reward increments by 25',()=>{
+test('one claim each day; day 2 gives two wheat; no duplicate payout',()=>{
  const f=start();
- assert.equal(applyDailyVisit(f,at('2026-12-23')).awarded,10);
+ assert.deepEqual(applyDailyVisit(f,at('2026-12-23')).reward,{kind:'coins',amount:10});
  assert.equal(applyDailyVisit(f,at('2026-12-23')+3000).awarded,0);
  assert.equal(applyDailyVisit(f,at('2026-12-22')).awarded,0);
- assert.equal(applyDailyVisit(f,at('2026-12-24')).awarded,35);
- assert.equal(applyDailyVisit(f,at('2026-12-25')).awarded,60);
- assert.equal(f.dailyVisit.streak,3);assert.equal(f.coins,105);
- assert.equal(f.dailyVisit.totalPaid,105);
+ assert.deepEqual(applyDailyVisit(f,at('2026-12-24')).reward,{kind:'item',item:'Пшеница',amount:2});
+ assert.equal(f.stock.Пшеница,2);
+ assert.equal(f.coins,10);
+ assert.equal(f.dailyVisit.itemPaid.Пшеница,2);
+ assert.equal(f.dailyVisit.totalPaid,10);
+ const third=applyDailyVisit(f,at('2026-12-25')).reward;
+ assert.ok(third.amount>0);
+ assert.equal(f.dailyVisit.streak,3);
  assert.equal(Object.keys(f.dailyVisit.rewards).length,3);
  assert.equal(visitStatus(f.dailyVisit,'2026-12-25').visited,true);
 });
@@ -36,9 +40,9 @@ test('missed day makes every remaining daily reward 10 until the next month',()=
  assert.equal(applyDailyVisit(f,at('2026-12-27')).awarded,10);
  assert.equal(f.dailyVisit.streak,2);
  for(let d=28;d<=31;d++)assert.equal(applyDailyVisit(f,at('2026-12-'+d)).awarded,10);
- assert.equal(applyDailyVisit(f,at('2027-01-01')).awarded,160);
+ assert.equal(applyDailyVisit(f,at('2027-01-01')).awarded,10);
  assert.equal(f.dailyVisit.broken,false);assert.equal(f.dailyVisit.streak,7);
- assert.deepEqual(f.dailyVisit.rewards,{'2027-01-01':160});
+ assert.deepEqual(f.dailyVisit.rewards,{'2027-01-01':{kind:'coins',amount:10}});
 });
 test('initial midmonth login is not penalized; gap in a new month is',()=>{
  const f=start();applyDailyVisit(f,at('2026-12-31'));
@@ -48,15 +52,15 @@ test('initial midmonth login is not penalized; gap in a new month is',()=>{
  const g=start();applyDailyVisit(g,at('2026-12-20'));
  assert.equal(applyDailyVisit(g,at('2027-01-01')).awarded,10);
  assert.equal(g.dailyVisit.broken,false);
- assert.equal(applyDailyVisit(g,at('2027-01-02')).awarded,35);
+ assert.equal(applyDailyVisit(g,at('2027-01-02')).awarded,2);
 });
 test('unbroken streak carries across months, capped at 1000, colors ordered',()=>{
  const f=start();
  for(let i=0;i<80;i++)applyDailyVisit(f,at('2027-01-01')+i*86400000);
  assert.equal(f.dailyVisit.streak,80);assert.equal(f.dailyVisit.best,80);
  assert.equal(dayReward(41),1000);assert.equal(dayReward(999),1000);
- assert.deepEqual([1,2,6,7,29,30].map(flameTier),['grey','blue','blue','orange','orange','red']);
- assert.equal(f.dailyVisit.rewards[f.dailyVisit.lastDay],1000);
+ assert.deepEqual([1,4,5,19,20,59,60,149,150,50000].map(flameTier),['grey','grey','blue','blue','orange','orange','red','red','legend','legend']);
+ assert.ok(f.dailyVisit.rewards[f.dailyVisit.lastDay].amount>0);
 });
 test('save imports preserve only authoritative worker calendar',()=>{
  const stored={farm:{coins:100}};applyDailyVisit(stored.farm,at('2026-12-23'));

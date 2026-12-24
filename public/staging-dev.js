@@ -49,7 +49,7 @@ function restore(){
  if(!snapshot)return;
  data=copy(snapshot.data);farm=copy(snapshot.farm);
  snapshot=null;devSnapshot=null;devAllBuildings=false;
- window.tankFarmSeasonalDev?.resetDate();window.tankFarm2Beta?.timePreview?.reset();window.TFFestivals?.refresh();
+ window.TFDailyVisit?.previewStreak(null);window.tankFarmSeasonalDev?.resetDate();window.tankFarm2Beta?.timePreview?.reset();window.TFFestivals?.refresh();
  renderDevBadge();
  refresh();
 }
@@ -101,6 +101,14 @@ function draw(){
  button(top,devSnapshot?'Сбросить тестовые изменения':'Включить безопасный режим',()=>{if(devSnapshot)restore();else activate()});
  button(top,'Закрыть панель',()=>{opened=false;panel.hidden=true});
  button(line(panel),window.tankFarm2Beta?.isOpen?.()?'Открыть старую версию 1.0':'Вернуться в TankFarm 2.0',()=>{if(window.tankFarm2Beta?.isOpen?.())window.tankFarm2Beta.openLegacyForDev?.();else window.tankFarm2Beta?.open?.();draw()});
+ headline('🔥 Серия входов — только предпросмотр');
+ const streakRow=line(panel),streakInput=input(streakRow,150,1,Number.MAX_SAFE_INTEGER);
+ button(streakRow,'Показать',()=>window.TFDailyVisit?.previewStreak(streakInput.value));button(streakRow,'Сбросить',()=>window.TFDailyVisit?.previewStreak(null));
+ const presets=line(panel);for(const n of [1,5,20,60,150,365])button(presets,String(n),()=>{streakInput.value=n;window.TFDailyVisit?.previewStreak(n)});
+ headline('Экспериментальные механики');
+ for(const [key,title] of [['logistics','Логистика'],['projects','Глобальные проекты'],['journal','Летопись']]){
+  const row=line(panel);const check=node(row,'input');check.type='checkbox';check.style.flex='0 0 24px';check.style.minWidth='24px';check.checked=window.TFNetwork?.enabled(key)??true;node(row,'span',title);check.onchange=()=>window.TFNetwork?.setFeature(key,check.checked);
+ }
  headline('🌗 Время суток на карте');
  const visualClock=window.tankFarm2Beta?.timePreview;
  if(visualClock){

@@ -180,6 +180,15 @@ async function rebase(remote,local){
  if(delta>0&&Number.isFinite(ancestor.farm?.coins)&&Number.isFinite(adjusted.farm?.coins)&&latest.farm?.coins===ancestor.farm.coins+delta){
   ancestor.farm.coins+=delta;adjusted.farm.coins+=delta;
  }
+ const itemPaid=x=>x?.farm?.dailyVisit?.itemPaid||{};
+ for(const [item,count] of Object.entries(itemPaid(latest))){
+  const d=Number(count)-(Number(itemPaid(base)[item])||0);
+  const a=Number(ancestor.farm.stock?.[item])||0;
+  if(d>0&&(Number(latest.farm.stock?.[item])||0)===a+d){
+   ancestor.farm.stock??={};adjusted.farm.stock??={};
+   ancestor.farm.stock[item]=a+d;adjusted.farm.stock[item]=(Number(adjusted.farm.stock[item])||0)+d;
+  }
+ }
  for(const g of [ancestor,adjusted]){
   if(latest.farm?.dailyVisit)g.farm.dailyVisit=clone(latest.farm.dailyVisit);
   else delete g.farm.dailyVisit;
@@ -264,7 +273,7 @@ async function visitDaily(){
    else return;
   }
   visitDueAt=performance.now()+Math.max(1000,remote.nextDayAt-remote.serverNow);
-  window.TFDailyVisitInfo={day:remote.day,serverNow:remote.serverNow,awarded:remote.awarded};
+  window.TFDailyVisitInfo={day:remote.day,serverNow:remote.serverNow,awarded:remote.awarded,reward:remote.reward};
   window.dispatchEvent(new CustomEvent('tankfarm:daily-visit',{detail:window.TFDailyVisitInfo}));
  }catch(e){visitDueAt=performance.now()+5000;window.dispatchEvent(new CustomEvent('tankfarm:daily-visit-error'))}
  finally{fetching=false;if(dirty&&!blocked&&!sandbox())schedule(100)}

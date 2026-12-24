@@ -229,3 +229,39 @@
 @media(prefers-reduced-motion:reduce){
  #tf2Overlay button,.tfVisitFlame *,.tfVisitFlame:before,#tf2Overlay #tf2DailyVisit.tfVisitAwarded{animation:none!important;transition:none!important;transform:none!important}
 }
+
+/* 24 December: polished controls, legendary streak, audio and development hub */
+#tf2Overlay #tf2Top{background:radial-gradient(ellipse at 5% -20%,#46674c77,transparent 58%),linear-gradient(160deg,#254238,#102621 70%,#10201c);border-bottom-color:#b3a16f55}
+#tf2Overlay #tf2Community button,#tf2Overlay #tf2Controls button,#tf2Overlay #tf2InteriorBar button{position:relative;overflow:hidden;isolation:isolate;box-shadow:inset 0 1px 0 #f7f1d517,0 3px 8px #0005;transition:background .18s,border-color .18s,transform .15s,box-shadow .18s}
+#tf2Overlay #tf2Community button:not(:disabled):hover,#tf2Overlay #tf2InteriorBar button:not(:disabled):hover{border-color:#d0bb82!important;box-shadow:inset 0 1px 0 #fff2,0 4px 14px #0006;transform:translateY(-1px)}
+#tf2Overlay button:not(:disabled):active{transform:translateY(1px) scale(.97)!important;box-shadow:inset 0 2px 6px #0005!important}
+#tf2Overlay button:focus-visible,#tf2Overlay select:focus-visible,#tf2Overlay input:focus-visible{outline:2px solid #f6d795;outline-offset:3px}
+#tf2Overlay #tf2DailyVisit[data-tier=legend]{background:linear-gradient(120deg,#5b327d,#343d81,#154b53);border-color:#e8c1ff;box-shadow:0 0 15px #8f6ddc80,inset 0 0 15px #edbaec29}
+.tfVisitFlame[data-tier=legend]{--flame-a:#ffb6fa;--flame-b:#8655ff;--flame-core:#fff6bd;--flame-glow:#eaa6ffcd;filter:drop-shadow(0 0 4px #dca4ff);animation:tfLegendHue 4s linear infinite}
+.tfVisitFlame[data-tier=legend] .tfVisitSpark{width:5px;height:5px;box-shadow:0 0 6px 2px #fff5}
+@keyframes tfLegendHue{from{filter:hue-rotate(0deg) drop-shadow(0 0 5px #eca8ff)}to{filter:hue-rotate(360deg) drop-shadow(0 0 5px #eca8ff)}}
+#tf2VisitCount{max-width:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tfVisitDay{min-height:70px}.tfVisitDay small{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:10px;padding:0 2px}.tfVisitDay.isPaid .tfVisitMark{color:#ffdc91;font-size:18px}
+#tf2Overlay #tf2Audio{display:flex;align-items:center;gap:4px;padding:2px 5px;border:1px solid #52675a;border-radius:10px;background:#102821}
+#tf2Overlay #tf2Audio button{padding:5px!important;min-width:32px;min-height:32px;background:transparent!important;border:0!important;box-shadow:none}
+#tf2Audio input[type=range]{width:75px;min-width:35px;accent-color:#e9c983;cursor:pointer;margin:0}
+#tf2Overlay #tf2NetworkButton,#tf2Overlay #tf2InteriorLogistics{background:linear-gradient(145deg,#556347,#303f2d)!important;border-color:#a99871!important;color:#ffe4a6!important}
+#tf2Overlay #tf2InteriorContent #farm>section:first-child{padding:10px;margin-bottom:12px;background:linear-gradient(140deg,#273e34,#172b25);border:1px solid #576e5a;border-radius:12px}
+#tf2Overlay #tf2InteriorContent #farm>section:first-child>h2,#tf2Overlay #tf2InteriorContent #farm>section:first-child>p{display:none}
+#tf2Overlay #tf2InteriorContent #farm>section:first-child .row{justify-content:flex-start;gap:7px;flex-wrap:wrap}
+#tf2Overlay #tf2InteriorContent #farm>section:first-child button.chosen{color:#ffe0a2;background:#665b3c;border-color:#cdb579}
+.tf2ArtPending{display:grid!important;place-items:center;min-height:320px;background:radial-gradient(ellipse at center,#3c5143,#192b26)!important;color:#ecd3a0}
+.tfNetDialog{box-sizing:border-box;width:min(760px,95vw);max-height:88dvh;border:1px solid #b6a36e;border-radius:20px;padding:0;background:#142b24;color:#edf0df;box-shadow:0 24px 90px #000b;font:14px system-ui;overflow:auto}
+.tfNetDialog::backdrop{background:#07120ebd;backdrop-filter:blur(4px)}
+.tfNetCard{padding:18px;display:grid;gap:12px;background:radial-gradient(ellipse at top left,#49644955,transparent 65%)}
+.tfNetHead,.tfNetRow,.tfProjectTop{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.tfNetHead{justify-content:space-between}.tfNetHead h2,.tfNetPanel h3{margin:0;color:#ffe4b2}.tfNetHead h2{font-size:23px}
+.tfNetDialog button{border:1px solid #728970;background:linear-gradient(145deg,#3b5941,#243e32);color:#eaf1de;padding:9px 13px;border-radius:10px;font-weight:700;cursor:pointer;transition:transform .15s,filter .15s}
+.tfNetDialog button:hover{filter:brightness(1.15)}.tfNetDialog button:disabled{opacity:.5;cursor:default}.tfNetDialog button:active{transform:scale(.97)}.tfNetDialog button.chosen{border-color:#e7ca8a;color:#ffe1a3;background:linear-gradient(145deg,#63563c,#383c2c)}
+.tfNetPanel{display:grid;gap:9px;border-radius:13px;border:1px solid #526a54;padding:14px;background:linear-gradient(145deg,#253f32,#1a3028);box-shadow:0 4px 14px #0003}
+.tfNetPanel p,.tfNetCard>p{margin:0}.tfNetSub{color:#b4c7b2;font-size:13px;line-height:1.55}.tfNetError{background:#613d31;color:#ffd9c6;border-radius:9px;padding:10px}
+.tfNetRow input,.tfNetRow select{min-width:0;box-sizing:border-box;min-height:38px;border:1px solid #61775f;border-radius:8px;color:#e8f0df;background:#12271e;padding:7px}.tfNetRow select{flex:1;max-width:100%}.tfNetRow input{width:82px}
+.tfCargoRail{height:20px;border-radius:10px;background:repeating-linear-gradient(90deg,#263a32 0,#263a32 12px,#3d5143 12px,#3d5143 24px);margin:7px 12px 7px 0}.tfCargoRail span{display:block;position:relative;border-radius:10px;background:linear-gradient(90deg,#557953,#bfa66c);height:100%;min-width:2px;transition:width 1s linear}.tfCargoRail i{position:absolute;font-style:normal;font-size:24px;right:-13px;top:-7px}
+.tfProjectIcon{display:grid;place-items:center;width:54px;height:54px;border-radius:12px;border:1px solid #aa9564;background:linear-gradient(135deg,#596b47,#263d2d);font-size:30px}
+.tfProjectSteps{display:flex;gap:6px}.tfProjectSteps span{display:grid;place-items:center;height:28px;flex:1;border:1px solid #4f6858;background:#132b22;color:#8da99a;border-radius:7px}.tfProjectSteps span.current{border-color:#dec481;color:#ffe4a2}.tfProjectSteps span.done{background:#56734b;color:#eff8cc;border-color:#7c9f61}.tfNetPanel progress{width:100%;accent-color:#e2c47f}
+@media(max-width:780px){#tf2Audio input[type=range]{width:54px}#tf2Overlay #tf2Audio{padding:1px 4px}.tfNetCard{padding:12px}.tfVisitDay{min-height:57px}.tfVisitDay small{font-size:8px}#tf2Overlay #tf2InteriorBar{flex-wrap:wrap}.tf2ArtPending{min-height:230px}}
+@media(prefers-reduced-motion:reduce){.tfVisitFlame[data-tier=legend]{animation:none}.tfCargoRail span{transition:none}}
