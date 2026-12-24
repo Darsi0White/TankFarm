@@ -12,6 +12,7 @@ const normalize=game=>{
 const live=()=>normalize(window.tankFarmSyncGetState?.()||{data:JSON.parse(localStorage.getItem('tankfarm-v1')||'[]'),farm:JSON.parse(localStorage.getItem('tankfarm-farm')||'{}')});
 let version=ctx.revision,base=normalize(ctx.game);
 let dirty=false,saving=false,fetching=false,blocked=false,debounce=null,retry=null,failures=0;
+let visitDueAt=0;
 const pollPeriod=4000;
 const indicator=document.getElementById('cloudGameState');
 if(indicator)indicator.title='Синхронизация с Cloudflare: проверка каждые 4 секунды';
@@ -171,7 +172,28 @@ function applyRemote(g){
 async function rebase(remote,local){
  if(!remote.game)return false;
  const latest=normalize(remote.game),conflicts=[];
- const merged=merge(base,local,latest,'game',conflicts);
+ // Daily visits are server-owned. A reward-only remote coin change commutes
+ // with local spending/harvesting while the visit request was in flight.
+ const ancestor=clone(base),adjusted=clone(local);
+ const paid=x=>Number(x?.farm?.dailyVisit?.totalPaid)||0;
+ const delta=paid(latest)-paid(base);
+ if(delta>0&&Number.isFinite(ancestor.farm?.coins)&&Number.isFinite(adjusted.farm?.coins)&&latest.farm?.coins===ancestor.farm.coins+delta){
+  ancestor.farm.coins+=delta;adjusted.farm.coins+=delta;
+ }
+ const itemPaid=x=>x?.farm?.dailyVisit?.itemPaid||{};
+ for(const [item,count] of Object.entries(itemPaid(latest))){
+  const d=Number(count)-(Number(itemPaid(base)[item])||0);
+  const a=Number(ancestor.farm.stock?.[item])||0;
+  if(d>0&&(Number(latest.farm.stock?.[item])||0)===a+d){
+   ancestor.farm.stock??={};adjusted.farm.stock??={};
+   ancestor.farm.stock[item]=a+d;adjusted.farm.stock[item]=(Number(adjusted.farm.stock[item])||0)+d;
+  }
+ }
+ for(const g of [ancestor,adjusted]){
+  if(latest.farm?.dailyVisit)g.farm.dailyVisit=clone(latest.farm.dailyVisit);
+  else delete g.farm.dailyVisit;
+ }
+ const merged=merge(ancestor,adjusted,latest,'game',conflicts);
  if(conflicts.length){markConflict(conflicts);return false}
  if(!same(merged,local))applyRemote(merged);
  version=remote.revision;base=latest;
@@ -198,7 +220,16 @@ async function flush(){
    const response=await r.json().catch(()=>({}));
    if(!r.ok)throw Error(response.error||'HTTP '+r.status);
    version=response.revision;base=current;failures=0;
-   dirty=!same(live(),current);
+   // Importing an older local save must not restore a spent daily reward.
+   if(Object.hasOwn(response,'dailyVisit')){
+    const actual=live(),before=JSON.stringify(actual.farm.dailyVisit);
+    for(const g of [actual,base]){
+     if(response.dailyVisit)g.farm.dailyVisit=clone(response.dailyVisit);
+     else delete g.farm.dailyVisit;
+    }
+    if(before!==JSON.stringify(actual.farm.dailyVisit))applyRemote(actual);
+   }
+   dirty=!same(live(),base);
    status(dirty?'☁ Сохраняем новые изменения…':'☁ Синхронизировано');
   }
  }catch(e){
@@ -226,7 +257,29 @@ async function poll(){
   status('⚠ Нет связи с облаком',true);
  }finally{fetching=false}
 }
-function wake(){if(sandbox()||blocked)return;if(dirty)schedule(0);else poll()}
+async function visitDaily(){
+ if(location.pathname!=='/game'||document.hidden||sandbox()||blocked||saving||fetching||dirty||performance.now()<visitDueAt)return;
+ // Do not race the normal optimistic revision save. All devices share the
+ // same atomic server ledger, and the server alone calculates the date.
+ fetching=true;
+ try{
+  const r=await fetch('/api/daily-visit',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:version})});
+  if(!r.ok)throw Error('HTTP '+r.status);
+  const remote=await r.json();
+  if(remote.game){
+   const current=live(),latest=normalize(remote.game);
+   if(dirty||!same(current,base)){if(!await rebase(remote,current))return}
+   else if(applyRemote(latest)){version=remote.revision;base=latest;status('☁ Синхронизировано')}
+   else return;
+  }
+  visitDueAt=performance.now()+Math.max(1000,remote.nextDayAt-remote.serverNow);
+  window.TFDailyVisitInfo={day:remote.day,serverNow:remote.serverNow,awarded:remote.awarded,reward:remote.reward};
+  window.dispatchEvent(new CustomEvent('tankfarm:daily-visit',{detail:window.TFDailyVisitInfo}));
+ }catch(e){visitDueAt=performance.now()+5000;window.dispatchEvent(new CustomEvent('tankfarm:daily-visit-error'))}
+ finally{fetching=false;if(dirty&&!blocked&&!sandbox())schedule(100)}
+}
+window.TFDailyVisitRequest=()=>{visitDueAt=0;return visitDaily()};
+function wake(){if(sandbox()||blocked)return;if(dirty)schedule(0);else if(location.pathname==='/game'&&performance.now()>=visitDueAt)visitDaily();else poll()}
 setInterval(poll,pollPeriod);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(dirty)flush()}else{wake();updateOnline()}});
 window.addEventListener('focus',wake);
@@ -247,5 +300,5 @@ async function updateOnline(){
   window.TFOnlineCount=Number(d.online||0);for(const node of [el,tf2])if(node)node.textContent='🟢 Онлайн: '+window.TFOnlineCount.toLocaleString('ru-RU');
  }catch(e){const el=document.getElementById('tfOnlineGame'),tf2=document.getElementById('tf2OnlineGame');for(const node of [el,tf2])if(node)node.textContent='Онлайн: —'}
 }
-updateOnline();setInterval(updateOnline,45000);setTimeout(poll,1200);
+updateOnline();setInterval(updateOnline,45000);setTimeout(visitDaily,700);setInterval(visitDaily,5000);setTimeout(poll,1200);
 })();
