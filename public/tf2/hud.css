@@ -265,3 +265,6 @@
 .tfProjectSteps{display:flex;gap:6px}.tfProjectSteps span{display:grid;place-items:center;height:28px;flex:1;border:1px solid #4f6858;background:#132b22;color:#8da99a;border-radius:7px}.tfProjectSteps span.current{border-color:#dec481;color:#ffe4a2}.tfProjectSteps span.done{background:#56734b;color:#eff8cc;border-color:#7c9f61}.tfNetPanel progress{width:100%;accent-color:#e2c47f}
 @media(max-width:780px){.tfNetCard{padding:12px}.tfVisitDay{min-height:57px}.tfVisitDay small{font-size:8px}#tf2Overlay #tf2InteriorBar{flex-wrap:wrap}.tf2ArtPending{min-height:230px}}
 @media(prefers-reduced-motion:reduce){.tfVisitFlame[data-tier=legend]{animation:none}.tfCargoRail span{transition:none}}
+
+#tf2Overlay .tfVisitDay .tfVisitStreakBonus{font-size:8px;color:#ffe7a0;position:absolute;right:2px;top:3px}
+#tf2Overlay .tfVisitDay strong{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

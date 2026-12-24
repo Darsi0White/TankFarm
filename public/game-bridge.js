@@ -189,6 +189,15 @@ async function rebase(remote,local){
    ancestor.farm.stock[item]=a+d;adjusted.farm.stock[item]=(Number(adjusted.farm.stock[item])||0)+d;
   }
  }
+ // XP and purchased/free seeds use their own authoritative cumulative ledgers.
+ const xpDelta=(Number(latest.farm?.dailyVisit?.xpPaid)||0)-(Number(base.farm?.dailyVisit?.xpPaid)||0);
+ const ax=Number(ancestor.farm?.xp)||0;
+ if(xpDelta>0&&Number(latest.farm?.xp)===ax+xpDelta){ancestor.farm.xp=ax+xpDelta;adjusted.farm.xp=(Number(adjusted.farm.xp)||0)+xpDelta}
+ const seedPaid=x=>x?.farm?.dailyVisit?.seedPaid||{};
+ for(const [key,count] of Object.entries(seedPaid(latest))){
+  const d=Number(count)-(Number(seedPaid(base)[key])||0),a=Number(ancestor.farm.seeds?.[key])||0;
+  if(d>0&&(Number(latest.farm.seeds?.[key])||0)===a+d){ancestor.farm.seeds??={};adjusted.farm.seeds??={};ancestor.farm.seeds[key]=a+d;adjusted.farm.seeds[key]=(Number(adjusted.farm.seeds[key])||0)+d}
+ }
  for(const g of [ancestor,adjusted]){
   if(latest.farm?.dailyVisit)g.farm.dailyVisit=clone(latest.farm.dailyVisit);
   else delete g.farm.dailyVisit;
@@ -273,7 +282,7 @@ async function visitDaily(){
    else return;
   }
   visitDueAt=performance.now()+Math.max(1000,remote.nextDayAt-remote.serverNow);
-  window.TFDailyVisitInfo={day:remote.day,serverNow:remote.serverNow,awarded:remote.awarded,reward:remote.reward};
+  window.TFDailyVisitInfo={day:remote.day,serverNow:remote.serverNow,awarded:remote.awarded,reward:remote.reward,milestoneCoins:remote.milestoneCoins||0};
   window.dispatchEvent(new CustomEvent('tankfarm:daily-visit',{detail:window.TFDailyVisitInfo}));
  }catch(e){visitDueAt=performance.now()+5000;window.dispatchEvent(new CustomEvent('tankfarm:daily-visit-error'))}
  finally{fetching=false;if(dirty&&!blocked&&!sandbox())schedule(100)}

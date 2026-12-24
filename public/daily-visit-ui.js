@@ -1,9 +1,15 @@
-import {dateKey,monthGrid,visitStatus,flameTier,rewardObject} from './daily-visit-engine.js?v=20261224-release110';
+import {dateKey,monthGrid,visitStatus,flameTier,rewardObject} from './daily-visit-engine.js?v=20261224-release111';
 const fmt=n=>Number(n||0).toLocaleString('ru-RU');
 const dayLabel=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'});
 const monthLabel=new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'});
 let root,button,dialog,lastRender='',lastAutoDay='',syncError=false;
-const rewardName=r=>{r=rewardObject(r);return r?fmt(r.amount)+(r.kind==='item'?' × '+r.item:' монет'):''};
+const seedName={Пшеница:'пшеницы',Морковь:'моркови',Картофель:'картофеля',Редис:'редиса'};
+const effectNames={exchange:'Сегодня 1 000 монет = 2 опыта усадьбы',hangar:'Сегодня скидка на развитие ангара 5%',well:'Сегодня шанс удачи в колодце +1 п.п.',house:'Сегодня скидка на улучшение дома 5%',freight:'Сегодня доставка товаров на 5% быстрее',market:'Сегодня скидка на улучшение рынка 10%',field:'Сегодня все свободные грядки всегда вскопаны'};
+const effectShort={exchange:'Обменная',hangar:'Ангар',well:'Колодец',house:'Дом',freight:'Доставка',market:'Рынок',field:'Поле'};
+const effectIcon={exchange:'⇄',hangar:'⚙',well:'✦',house:'⌂',freight:'▰',market:'▤',field:'▥'};
+const effectAmount={exchange:'×2',hangar:'−5%',well:'+1%',house:'−5%',freight:'−5%',market:'−10%',field:'Вспахано'};
+function rewardName(r){r=rewardObject(r);if(!r)return '';let label=r.kind==='buff'?effectNames[r.effect]:r.kind==='seed'?fmt(r.amount)+' семян '+(seedName[r.item]||r.item):r.kind==='item'?fmt(r.amount)+' × '+r.item:r.kind==='xp'?fmt(r.amount)+' опыта':fmt(r.amount)+' монет';return label+(r.streakCoins?' · +'+fmt(r.streakCoins)+' монет за серию':'')}
+function rewardTile(r){r=rewardObject(r);if(r.kind==='buff')return [effectIcon[r.effect],effectAmount[r.effect],effectShort[r.effect]];if(r.kind==='seed')return ['🌱',fmt(r.amount),'Сем. '+(seedName[r.item]||r.item)];if(r.kind==='item')return [r.item==='Пшеница'?'🌾':r.item==='Морковь'?'🥕':r.item==='Груша'?'🍐':'🍎',fmt(r.amount),r.item];if(r.kind==='xp')return ['★',fmt(r.amount),'Опыт'];return ['◉',fmt(r.amount),'Монеты']}
 let anchorTime=Number(window.__TANKFARM_ONLINE__?.serverNow)||Date.now(),anchorPerf=performance.now();
 const now=()=>anchorTime+(performance.now()-anchorPerf);
 const state=()=>typeof farm!=='undefined'?farm.dailyVisit:window.__TANKFARM_ONLINE__?.game?.farm?.dailyVisit;
@@ -25,6 +31,7 @@ function openCalendar(){
 function renderCalendar(force=false){
  if(!dialog)return;
  const day=dateKey(now()),record=state(),s=visitStatus(record,day),key=JSON.stringify([day,record,syncError]);
+ const visibleRewards=s.rewards;
  if(!force&&key===lastRender)return;lastRender=key;
  dialog.replaceChildren();let card=add(dialog,'section','tfVisitCard');
  let head=add(card,'header','tfVisitHead'),title=add(head,'div','tfVisitTitleWrap');
@@ -37,7 +44,7 @@ function renderCalendar(force=false){
  let best=add(summary,'div','tfVisitBest');add(best,'small','','Личный рекорд');add(best,'strong','',fmt(s.best)+' дн.');
  let today=add(card,'div','tfVisitStatus');
  today.classList.toggle('isBroken',s.broken);
- if(s.visited){add(today,'strong','','Сегодня получено: '+rewardName(s.rewards[day]))}
+ if(s.visited){const r=rewardObject(s.rewards[day]);add(today,'strong','',(r?.kind==='buff'?'Действует: ':'Сегодня получено: ')+rewardName(r))}
  else{add(today,'strong','',syncError?'Нет связи с сервером':'Начисление сегодняшней награды')}
  let label=add(card,'div','tfVisitMonth');let pretty=monthLabel.format(new Date(day+'T00:00:00Z'));add(label,'h3','',pretty.charAt(0).toUpperCase()+pretty.slice(1));add(label,'small','',Object.keys(s.rewards).length+' входов');
  let grid=add(card,'div','tfVisitGrid');grid.setAttribute('role','group');grid.setAttribute('aria-label','Дни месяца');
@@ -45,13 +52,13 @@ function renderCalendar(force=false){
  let cal=monthGrid(day);
  for(let i=0;i<cal.offset;i++)add(grid,'span','tfVisitEmpty');
  for(const d of cal.days){
-  const has=Object.hasOwn(s.rewards,d),past=d<day,current=d===day;
+  const has=Object.hasOwn(visibleRewards,d),past=d<day,current=d===day;
   const cell=add(grid,'div','tfVisitDay'+(has?' isPaid':past?' isMissed':' isLocked')+(current?' isToday':''));
   if(current)cell.setAttribute('aria-current','date');
   add(cell,'span','tfVisitDate',String(Number(d.slice(-2))));
-  if(has){const r=rewardObject(s.rewards[d]);add(cell,'span','tfVisitMark',r.kind==='item'?'🌾':'◉');add(cell,'strong','',fmt(r.amount));add(cell,'small','',r.kind==='item'?r.item:'Монеты');}
+  if(has){const r=rewardObject(visibleRewards[d]),[icon,amount,label]=rewardTile(r);add(cell,'span','tfVisitMark',icon);add(cell,'strong','',amount);add(cell,'small','',label);if(r.streakCoins)add(cell,'span','tfVisitStreakBonus','+1 000');}
   else {add(cell,'span','tfVisitMark',past?'—':'🔒')}
-  cell.setAttribute('aria-label',dayLabel.format(new Date(d+'T00:00:00Z'))+': '+(has?'получено '+rewardName(s.rewards[d]):'закрыто'));
+  cell.setAttribute('aria-label',dayLabel.format(new Date(d+'T00:00:00Z'))+': '+(has?rewardName(visibleRewards[d]):'закрыто'));
 
  }
  if(!s.visited){let retry=add(card,'button','tfVisitRetry','Проверить вход');retry.type='button';retry.onclick=()=>window.TFDailyVisitRequest?.()}

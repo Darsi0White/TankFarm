@@ -1,4 +1,4 @@
-import {network,dispatchSale,dispatchProduction,cancelShipment,settle,freightFee,freightLeg,shipmentState} from './estate-network-engine.js?v=20261224-release110';
+import {network,dispatchSale,dispatchProduction,cancelShipment,settle,freightFee,freightLeg,shipmentState} from './estate-network-engine.js?v=20261224-release111';
 const fmt=n=>Number(n||0).toLocaleString('ru-RU');
 let root,button,dialog,toast,timerToast,context='',error='';
 const make=(parent,tag,text,cls)=>{let e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;parent.append(e);return e};
@@ -22,9 +22,9 @@ function routes(){
 // All market and factory entry points use these same validation and reservation paths.
 function notifyFreight(message){if(!root)return;if(!toast){toast=make(root,'div',undefined,'tfFreightToast');toast.setAttribute('role','status')}toast.textContent=message;toast.hidden=false;toast.classList.remove('show');void toast.offsetWidth;toast.classList.add('show');clearTimeout(timerToast);timerToast=setTimeout(()=>{toast.hidden=true},3500)}
 function saveChange(){save();window.tankFarm2Beta?.refresh?.();if(typeof farmPage!=='undefined'&&!document.getElementById('farm')?.hidden)renderFarm()}
-function marketQuote(k,n){n=Math.floor(Number(n));if(!Number.isSafeInteger(n)||n<1||n>10000)throw Error('Количество должно быть от 1 до 10 000');const unit=Math.round(value(k));if(!Number.isSafeInteger(unit)||unit<=0)throw Error('Этот товар нельзя отправить');const goods={[k]:n};return {fee:freightFee(goods),time:2*freightLeg(goods),proceeds:Math.round(tf2MarketRevenue(unit*n)),unit}}
-function sendMarket(k,n){const q=marketQuote(k,n);const s=dispatchSale(farm,k,Number(n),q.unit,marketCategory(k),Date.now(),q.proceeds);saveChange();notifyFreight('Груз отправлен · '+seconds(s.end-s.start));if(dialog?.open)render();return s;}
-function sendRecipe(kind,index,n){n=Number(n);const r=routes().find(x=>x.kind===kind&&x.recipe===Number(index));if(!r)throw Error('Рецепт или предприятие не открыты');const s=dispatchProduction(farm,{...r,duration:Math.round(tf2Duration('factory',r.min*n*60000))},n);saveChange();notifyFreight('Сырьё отправлено · '+seconds(s.end-s.start));if(dialog?.open)render();return s}
+function marketQuote(k,n){n=Math.floor(Number(n));if(!Number.isSafeInteger(n)||n<1||n>10000)throw Error('Количество должно быть от 1 до 10 000');const unit=Math.round(value(k));if(!Number.isSafeInteger(unit)||unit<=0)throw Error('Этот товар нельзя отправить');const goods={[k]:n};return {fee:freightFee(goods),time:2*freightLeg(goods,farm,TF2Progression.dailyNow()),proceeds:Math.round(tf2MarketRevenue(unit*n)),unit}}
+function sendMarket(k,n){const q=marketQuote(k,n);const s=dispatchSale(farm,k,Number(n),q.unit,marketCategory(k),Date.now(),q.proceeds,TF2Progression.dailyNow());saveChange();notifyFreight('Груз отправлен · '+seconds(s.end-s.start));if(dialog?.open)render();return s;}
+function sendRecipe(kind,index,n){n=Number(n);const r=routes().find(x=>x.kind===kind&&x.recipe===Number(index));if(!r)throw Error('Рецепт или предприятие не открыты');const s=dispatchProduction(farm,{...r,duration:Math.round(tf2Duration('factory',r.min*n*60000))},n,Date.now(),TF2Progression.dailyNow());saveChange();notifyFreight('Сырьё отправлено · '+seconds(s.end-s.start));if(dialog?.open)render();return s}
 function quantity(p,max=10000){let q=make(p,'input');q.type='number';q.min='1';q.max=String(Math.max(1,Math.min(10000,max)));q.value='1';q.setAttribute('aria-label','Количество');return q}
 function select(p,items,label){let s=make(p,'select');s.setAttribute('aria-label',label);items.forEach(([v,t])=>{let o=make(s,'option',t);o.value=v});return s}
 function shipmentCard(parent,s){
@@ -60,7 +60,7 @@ function logistics(p){
  const production=make(p,'article',undefined,'tfNetPanel');make(production,'h3','Сырьё → производство');let rs=routes();
  if(rs.length){
   const row=make(production,'div',undefined,'tfNetRow'),s=select(row,rs.map((r,i)=>[i,r.kind+' · '+r.out]),'Предприятие и рецепт'),q=quantity(row),info=make(production,'p',undefined,'tfNetSub');
-  const update=()=>{let r=rs[+s.value],n=Math.max(1,Math.min(10000,Math.floor(+q.value)||1)),goods=Object.fromEntries(Object.entries(r.inputs).map(([k,v])=>[k,v*n]));info.textContent=r.source+' → '+r.kind+' · '+listGoods(goods)+' · доставка '+seconds(freightLeg(goods))+' · '+fmt(freightFee(goods))+' монет · обработка '+seconds(tf2Duration('factory',r.min*n*60000));};
+  const update=()=>{let r=rs[+s.value],n=Math.max(1,Math.min(10000,Math.floor(+q.value)||1)),goods=Object.fromEntries(Object.entries(r.inputs).map(([k,v])=>[k,v*n]));info.textContent=r.source+' → '+r.kind+' · '+listGoods(goods)+' · доставка '+seconds(freightLeg(goods,farm,TF2Progression.dailyNow()))+' · '+fmt(freightFee(goods))+' монет · обработка '+seconds(tf2Duration('factory',r.min*n*60000));};
   s.onchange=update;q.oninput=update;update();
   btn(production,'Доставить и запустить',()=>sendRecipe(rs[+s.value].kind,rs[+s.value].recipe,Math.floor(+q.value)),net.shipments.length>=5);
  }else make(production,'p','Постройте производство и приобретите рецепт.');
@@ -73,7 +73,7 @@ function render(){if(!dialog?.open)return;dialog.replaceChildren();let card=make
 function open(){error='';if(!dialog){dialog=make(root,'dialog',undefined,'tfNetDialog');dialog.addEventListener('cancel',e=>{e.preventDefault();close()});dialog.addEventListener('click',e=>{if(e.target===dialog)close()});dialog.showModal()}render()}
 function refresh(){if(!button)return;button.hidden=!contextGroup[context]&&context!=='market';const count=farm.estateNetwork?.shipments?.length||0;button.textContent=count?'Транспорт · '+count:'Транспорт';}
 export function attach(container){root=container;let bar=root.querySelector('#tf2InteriorBar');if(bar){button=btn(bar,'Транспорт',()=>open('logistics'));button.id='tf2InteriorLogistics';button.hidden=true}
- window.TFNetwork={setContext(kind){context=kind;refresh()},refresh,marketQuote,sendMarket,sendRecipe,mountShipments,fee:freightFee,leg:freightLeg,shipmentState};
+ window.TFNetwork={setContext(kind){context=kind;refresh()},refresh,marketQuote,sendMarket,sendRecipe,mountShipments,fee:freightFee,leg:goods=>freightLeg(goods,farm,TF2Progression.dailyNow()),shipmentState};
  refresh();if(typeof farmPage!=='undefined'&&!document.getElementById('farm')?.hidden)renderFarm();
  setInterval(()=>{try{const before=farm.coins,beforeJobs=farm.jobs?.length||0,changed=settle(farm,Date.now(),recordCropSale);if(changed){saveChange();if(farm.coins>before)notifyFreight('Машина вернулась · +'+fmt(farm.coins-before)+' монет');else if((farm.jobs?.length||0)>beforeJobs)notifyFreight('Сырьё доставлено · производство запущено');refresh();if(dialog?.open)render()}for(const a of document.querySelectorAll('[data-shipment]'))updateCargo(a,farm.estateNetwork?.shipments?.find(s=>String(s.id)===a.dataset.shipment));if(dialog?.open)for(const e of dialog.querySelectorAll('[data-net-time]'))e.textContent=seconds(Number(e.dataset.netTime)-Date.now());refresh()}catch(e){console.warn('Estate network',e)}},1000);
 }
