@@ -49,25 +49,28 @@ test('Simon visibly flashes, ignores input during show, survives redraw, retries
  mount();assert.equal(wins,2); // saved round=3 with unclaimed reward is recovered
  assert.match(winter,/\.nySimonTile\.lit[^\n]*opacity:1!important[^\n]*background:var\(--simon-color\)!important/);
 });
-test('field layout keeps nav separate and restores both scroll positions when a new render replaces DOM',()=>{
- let root,board,side,nav,extra,layout,section;
+test('field keeps one common scroll container, and only the right sidebar is sticky',()=>{
+ let root,board,side,nav,layout,content,props,observers=0,disconnects=0;
+ content={clientHeight:620,scrollTop:0};
  function create(){
-  board=new Node();side=new Node();nav=new Node();extra=new Node();extra.children=[new Node('button')];layout=new Node();section=new Node();
-  board.scrollTop=0;side.scrollTop=0;nav.scrollLeft=0;
-  layout.querySelector=selector=>selector==='.fieldboard'?board:side;layout.closest=()=>section;
-  root.querySelector=selector=>selector.includes('section:first-child')?nav:selector==='.fieldlayout'||(selector==='.tf2CropLayout'&&layout.classes.has('tf2CropLayout'))?layout:null;
-  root.querySelectorAll=()=>[extra];root.closest=()=>true;
+  board=new Node();side=new Node();nav=new Node();layout=new Node();
+  board.scrollTop=0;side.scrollTop=0;props={};layout.style={setProperty:(k,v)=>props[k]=v};
+  nav.getBoundingClientRect=()=>({height:64});
+  layout.querySelector=selector=>selector==='.fieldboard'?board:side;
+  root.querySelector=selector=>selector.includes('section:first-child')?nav:selector==='.fieldlayout'||(selector==='.tf2StickyField'&&layout.classes.has('tf2StickyField'))?layout:null;
+  root.closest=()=>content;
  }
  root={};create();
- const ctx=vm.createContext({renderFarm:create,document:{getElementById:()=>root},farmPage:'Поле'});
- vm.runInContext(hud.slice(hud.indexOf('function installFieldScrollLayout(){'),hud.indexOf('function setup(){'))+'\ninstallFieldScrollLayout();renderFarm();',ctx);
- assert.ok(layout.classes.has('tf2CropLayout'));assert.ok(section.classes.has('tf2CropSection'));
- assert.equal(nav.children.length,1);assert.equal(extra.connected,false);
- board.scrollTop=440;side.scrollTop=320;nav.scrollLeft=90;
+ const ctx=vm.createContext({renderFarm:create,document:{getElementById:()=>root},farmPage:'Поле',ResizeObserver:class{constructor(cb){this.cb=cb;observers++}observe(){}disconnect(){disconnects++}}});
+ vm.runInContext(hud.slice(hud.indexOf('function installFieldStickySidebar(){'),hud.indexOf('function setup(){'))+'\ninstallFieldStickySidebar();renderFarm();',ctx);
+ assert.ok(layout.classes.has('tf2StickyField'));assert.equal(props['--tf-field-sticky-top'],'76px');assert.equal(props['--tf-field-sticky-height'],'532px');
+ assert.equal(observers,1);
+ content.scrollTop=440;side.scrollTop=320;
  vm.runInContext('renderFarm()',ctx);
- assert.equal(board.scrollTop,440);assert.equal(side.scrollTop,320);assert.equal(nav.scrollLeft,90);
- assert.match(css,/#tf2Overlay #tf2Top,#tf2Overlay #tf2InteriorBar,#tf2Overlay #tf2Bottom\{flex-shrink:0\}/);
- assert.match(css,/#farm:has\(> \.tf2CropSection\)>section:first-child\{position:relative;top:auto;flex:0 0 auto/);
- assert.match(css,/\.tf2CropLayout > \.fieldboard[^\n]*\.fieldside\{[^\n]*overflow:auto/);
- assert.match(css,/@media\(max-width:650px\)\{\s+#tf2Overlay #tf2InteriorContent \.tf2CropLayout\{grid-template-columns:minmax\(0,1fr\);grid-template-rows:/);
+ assert.equal(content.scrollTop,440);assert.equal(side.scrollTop,320);assert.equal(board.scrollTop,0);
+ assert.equal(disconnects,1);
+ assert.match(css,/\.tf2StickyField > \.fieldside\{\s+position:sticky;top:var\(--tf-field-sticky-top/);
+ assert.match(css,/@media\(min-width:651px\) and \(min-height:431px\)/);
+ assert.doesNotMatch(css,/tf2CropLayout|tf2CropSection|tf2StickyField > \.fieldboard/);
+ assert.doesNotMatch(hud,/installFieldScrollLayout|extra\.childNodes/);
 });

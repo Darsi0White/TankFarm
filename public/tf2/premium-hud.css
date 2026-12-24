@@ -244,21 +244,13 @@ body.tfWidget .tfFreightToast{bottom:8px;padding:7px 10px;font-size:11px}
 #tf2Install .tfHudIcon:after{content:"";position:absolute;left:8px;top:3px;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);box-shadow:none}
 #tf2Overlay #tf2Interior{margin:0;padding:0;border:0;border-radius:0}
 
-/* Field: fixed HUD and navigation, independently scrollable beds and seed controls. */
+/* Keep the original field and normal page scrolling. Only the right menu
+   follows the viewport; it stops at the end of the grid. */
 #tf2Overlay #tf2Top,#tf2Overlay #tf2InteriorBar,#tf2Overlay #tf2Bottom{flex-shrink:0}
-#tf2Overlay #tf2InteriorContent:has(#farm > .tf2CropSection){overflow:hidden;min-height:0}
-#tf2Overlay #tf2InteriorContent #farm:has(> .tf2CropSection){height:100%;min-height:0;display:flex!important;flex-direction:column;overflow:hidden}
-#tf2Overlay #tf2InteriorContent #farm:has(> .tf2CropSection)>section:first-child{position:relative;top:auto;flex:0 0 auto;z-index:6}
-#tf2Overlay #tf2InteriorContent #farm > .tf2CropSection{flex:1 1 0;min-height:0;display:flex;flex-direction:column;overflow:hidden;margin:0!important}
-#tf2Overlay #tf2InteriorContent #farm > .tf2CropSection > h2{flex:0 0 auto}
-#tf2Overlay #tf2InteriorContent .tf2CropLayout{display:grid;grid-template-columns:minmax(0,3fr) minmax(210px,2fr);grid-template-rows:minmax(0,1fr);flex:1 1 0;min-height:0;min-width:0;gap:12px;align-items:stretch;overflow:hidden}
-#tf2Overlay #tf2InteriorContent .tf2CropLayout > .fieldboard,#tf2Overlay #tf2InteriorContent .tf2CropLayout > .fieldside{min-height:0;min-width:0;height:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#647a72 #17272b}
-#tf2Overlay #tf2InteriorContent .tf2CropLayout > .fieldside{padding:0 8px 8px 1px}
-#tf2Overlay #tf2InteriorContent .tf2CropLayout .seedscroll{max-height:none;overflow:visible}
-#tf2Overlay #tf2InteriorContent .tf2CropLayout > :focus-visible{outline:2px solid #d5b379;outline-offset:-2px}
-@media(max-width:650px){
- #tf2Overlay #tf2InteriorContent .tf2CropLayout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.1fr) minmax(0,1fr);gap:8px}
- #tf2Overlay #tf2InteriorContent #farm > .tf2CropSection{padding:8px!important}
- #tf2Overlay #tf2InteriorContent #farm > .tf2CropSection > h2{margin-bottom:6px}
- #tf2Overlay #tf2InteriorContent .tf2CropLayout > .fieldside{padding:4px 5px 5px 0;border-top:1px solid #526968}
+@media(min-width:651px) and (min-height:431px){
+ #tf2Overlay #tf2InteriorContent .tf2StickyField > .fieldside{
+  position:sticky;top:var(--tf-field-sticky-top,82px);align-self:start;min-width:0;
+  max-height:var(--tf-field-sticky-height,calc(100dvh - 260px));overflow-y:auto;overflow-x:hidden;
+  scrollbar-width:thin;scrollbar-color:#647a72 #17272b;
+ }
 }
