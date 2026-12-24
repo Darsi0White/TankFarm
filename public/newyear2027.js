@@ -375,49 +375,69 @@ function wordGame(container){
  click(container,'← Убрать букву',()=>{selected.pop();drawSelection()});
  click(container,'Сбросить выбор',reset);
 }
+// A transient session is shared by rerenders (for example after cloud sync).
+// Saved progress still records only completed rounds, never a partial answer.
+let simonSession=null;
 function simonGame(container){
- const n=storage().level,stage=stageState(),colors=['🔴','🔵','🟢','🟡'];
- stage.simonRound=Math.max(0,Math.min(3,Number(stage.simonRound)||0));
- let round=stage.simonRound,seq=[],position=0,ready=false,busy=false;
- const status=h('p','',container);
- h('h3','Последовательность • 3 раунда',container);
- const board=h('div',undefined,container,'nySimon');
- const buttons=colors.map((c,i)=>click(board,c,()=>{
-  if(!ready||busy)return;
-  if(seq[position]!==i){ready=false;position=0;status.textContent='Ошибка! Посмотри последовательность ещё раз.';return}
-  position++;status.textContent='Раунд '+(round+1)+'/3 • верно '+position+'/'+seq.length;
-  if(position===seq.length){
-   ready=false;round++;stage.simonRound=round;save();
-   if(round===3){rewardGame('simon');return}
-   status.textContent='✓ Раунд '+round+'/3 пройден. Следующий раунд длиннее!';
-  }
- }));
- function setup(){
-  const length=Math.min(18,3+Math.floor(n/3)+round*2),random=seeded(700+n*31+round*919+(eventYear()-2027)*104729);
-  seq=Array.from({length},()=>Math.floor(random()*4));
-  position=0;ready=false;
-  status.textContent='Раунд '+(round+1)+'/3 • '+length+' цветов. Нажми «Показать».';
+ const n=storage().level,year=eventYear(),stage=stageState();
+ const colors=['🔴','🔵','🟢','🟡'],names=['Красный','Синий','Зелёный','Жёлтый'];
+ const round=stage.simonRound=Math.max(0,Math.min(3,Math.floor(Number(stage.simonRound)||0)));
+ // Recover an old save interrupted after the third round but before its reward.
+ if(round===3){
+  h('p','✓ Все три раунда пройдены. Получаем украшение…',container);
+  queueMicrotask(()=>{if(container.isConnected&&active()&&eventYear()===year&&storage().level===n&&stageState().simonRound===3&&ornamentUnlocked(stageState(),'game','simon'))rewardGame('simon')});
+  return;
  }
- const show=click(container,'👀 Показать последовательность',()=>{
-  if(busy||round>=3)return;
-  busy=true;ready=false;position=0;
-  buttons.forEach(b=>b.disabled=true);
-  status.textContent='Раунд '+(round+1)+'/3 • запоминай...';
-  seq.forEach((v,i)=>setTimeout(()=>{
-   if(!buttons[v].isConnected)return;
-   buttons.forEach(b=>b.classList.remove('lit'));
-   buttons[v].classList.add('lit');
-   setTimeout(()=>buttons[v].classList.remove('lit'),400);
-  },450+i*650));
-  setTimeout(()=>{
-   busy=false;ready=true;buttons.forEach(b=>b.disabled=false);
-   status.textContent='Раунд '+(round+1)+'/3 • твоя очередь!';
-  },700+seq.length*650);
+ const key=year+':'+n+':'+round;
+ const length=Math.min(18,3+Math.floor(n/3)+round*2);
+ if(simonSession?.key!==key){
+  const random=seeded(700+n*31+round*919+(year-2027)*104729);
+  simonSession={key,seq:Array.from({length},()=>Math.floor(random()*4)),position:0,mode:'idle',startedAt:0};
+ }
+ const session=simonSession,seq=session.seq;
+ const heading=h('h3','Последовательность • 3 раунда',container);
+ const status=h('p','',container,'nySimonStatus');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ const board=h('div',undefined,container,'nySimon');
+ const buttons=colors.map((c,i)=>{
+  const button=click(board,c+' '+names[i],()=>{
+   if(session!==simonSession||session.mode!=='input'||!active()||eventYear()!==year||storage().level!==n)return;
+   const current=stageState();
+   if(Math.floor(Number(current.simonRound)||0)!==round||!ornamentUnlocked(current,'game','simon'))return;
+   if(seq[session.position]!==i){session.position=0;session.mode='mistake';draw();return}
+   session.position++;
+   if(session.position===seq.length){
+    current.simonRound=round+1;simonSession=null;
+    if(round+1===3){rewardGame('simon');return}
+    save();renderFarm();return;
+   }
+   draw();
+  });
+  button.className='nySimonTile';button.dataset.color=String(i);button.setAttribute('aria-label',names[i]);return button;
  });
- // Rebuild a new deterministic, longer sequence at each completed round.
- const originalListener=buttons.map(b=>b.onclick);
- buttons.forEach((b,i)=>{const previous=b.onclick;b.onclick=()=>{const before=round;previous();if(round!==before&&round<3)setup()}});
- setup();
+ const show=click(container,'👀 Показать последовательность',()=>{
+  if(session!==simonSession||session.mode==='showing')return;
+  session.mode='showing';session.position=0;session.startedAt=performance.now();draw();
+ });show.className='nySimonShow';
+ let timer;
+ const delay=350,beat=760,flash=490;
+ function draw(){
+  clearTimeout(timer);
+  if(!container.isConnected||session!==simonSession)return;
+  let lit=-1,step=-1;
+  if(session.mode==='showing'){
+   const elapsed=performance.now()-session.startedAt-delay;
+   if(elapsed>=seq.length*beat){session.mode='input';session.position=0}
+   else if(elapsed>=0){step=Math.floor(elapsed/beat);if(elapsed%beat<flash)lit=seq[step]}
+  }
+  const showing=session.mode==='showing',input=session.mode==='input';
+  buttons.forEach((button,i)=>{button.disabled=!input;button.classList.toggle('lit',i===lit);button.setAttribute('aria-pressed',String(i===lit))});
+  show.disabled=showing;show.textContent=showing?'Показ последовательности…':input?'↻ Показать ещё раз':'👀 Показать последовательность';
+  const prefix='Раунд '+(round+1)+'/3 • ';
+  const message=showing?prefix+(step<0?'Приготовься…':'Запоминай '+(step+1)+'/'+seq.length):input?prefix+'Твоя очередь: '+session.position+'/'+seq.length:session.mode==='mistake'?'Ошибка! Посмотри последовательность ещё раз.':prefix+seq.length+' цветов. Нажми «Показать».';
+  if(status.textContent!==message)status.textContent=message;
+  if(showing)timer=setTimeout(draw,50);
+ }
+ draw();
 }
 function pairsGame(container){
  const n=storage().level,stage=stageState();
@@ -679,8 +699,18 @@ const css=h('style',undefined,document.head);css.textContent=`
 .nyWordGrid{display:grid;gap:4px;max-width:440px;margin:12px 0}
 .nyWordGrid button{min-height:38px;padding:3px;background:#e1eaf2;color:#25382b;font-size:19px;font-weight:bold}
 .nyWordGrid button.selected{background:#7dd19b}
-.nySimon{display:grid;grid-template-columns:repeat(2,minmax(65px,100px));gap:10px;margin:12px 0}
-.nySimon button{font-size:35px;height:80px;opacity:.6;transition:opacity .15s,transform .15s}.nySimon button.lit{opacity:1;background:#8ba444;transform:scale(1.08)}
+/* Distinct lights must override the common disabled-button/HUD treatment. */
+.nySimon{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0;max-width:390px}
+.nySimonStatus{min-height:1.55em;font-weight:700;color:#fff4d1}
+.nySimon .nySimonTile[data-color="0"]{--simon-color:#ed5252;--simon-base:#58292f}
+.nySimon .nySimonTile[data-color="1"]{--simon-color:#4999ff;--simon-base:#253c61}
+.nySimon .nySimonTile[data-color="2"]{--simon-color:#5ce68a;--simon-base:#244d3b}
+.nySimon .nySimonTile[data-color="3"]{--simon-color:#ffdb58;--simon-base:#635028}
+.nySimon .nySimonTile,#tf2Overlay #tf2InteriorContent .nySimon .nySimonTile{min-height:88px;height:auto;padding:14px 5px!important;font-size:clamp(14px,2.1vw,20px)!important;font-weight:800;opacity:1!important;filter:none!important;transition:none!important;color:#fff!important;background:var(--simon-base)!important;border:2px solid var(--simon-color)!important;box-shadow:inset 0 0 0 2px #0003!important}
+.nySimon .nySimonTile:disabled,#tf2Overlay #tf2InteriorContent .nySimon .nySimonTile:disabled{opacity:.55!important;cursor:default}
+.nySimon .nySimonTile.lit,#tf2Overlay #tf2InteriorContent .nySimon .nySimonTile.lit{opacity:1!important;filter:none!important;color:#111a1e!important;background:var(--simon-color)!important;border-color:#fff!important;box-shadow:0 0 20px var(--simon-color),inset 0 0 0 3px #fff9!important;transform:scale(1.035)!important}
+.nySimonShow{min-height:44px}
+@media(max-width:480px){.nySimon .nySimonTile,#tf2Overlay #tf2InteriorContent .nySimon .nySimonTile{min-height:68px}}
 .nyPairs{display:grid;grid-template-columns:repeat(4,minmax(45px,75px));gap:8px}
 .nyAwardHint{color:#b4c6bc;font-size:13px;margin:6px 0 12px}.nyAwardGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(95px,1fr));gap:15px;align-items:start;padding:14px 12px 28px;border:1px solid #536a62;border-radius:12px;background:linear-gradient(140deg,#1d2b2c,#263f3e)}.nyAwardBadge{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-height:122px;padding:8px 4px;color:#edebd2;border:1px solid transparent!important;background:transparent!important;border-radius:8px;cursor:pointer;transition:background .16s,filter .16s}.nyAwardBadge:hover,.nyAwardBadge:focus-visible,.nyAwardBadge[aria-expanded="true"]{filter:brightness(1.15);border-color:#c3ab73!important;background:#51605266!important}.nyAwardBadge svg{width:72px;height:84px;filter:drop-shadow(0 3px 4px #0008)}.nyAwardYear{font:700 12px system-ui;color:#eee0bf}.nyAwardTooltip{display:none;position:absolute;z-index:200;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);width:min(310px,calc(100vw - 45px));padding:12px 14px;border:1px solid #d5b478;border-radius:9px;box-shadow:0 10px 24px #000d;background:#182525;color:#f8eed8;text-align:left;white-space:normal;pointer-events:none;font:13px/1.45 system-ui}.nyAwardTooltip strong,.nyAwardTooltip span,.nyAwardTooltip em{display:block;margin:0 0 6px}.nyAwardTooltip strong{color:#ffe09f;font-size:15px}.nyAwardTooltip em{color:#b1e6bd;font-style:normal}.nyAwardBadge:hover .nyAwardTooltip,.nyAwardBadge:focus-visible .nyAwardTooltip,.nyAwardBadge[aria-expanded="true"] .nyAwardTooltip{display:block}.nyAwardBadge:nth-child(-n+2) .nyAwardTooltip{bottom:auto;top:calc(100% + 7px)}@media(max-width:600px){.nyAwardGrid{grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:8px;padding:8px 7px 18px}.nyAwardBadge{min-height:112px}.nyAwardTooltip{z-index:300}} .nyPairs button{min-height:62px;font-size:28px}.nyMedal{padding:12px;border:1px solid #dcba68;background:#493b24;border-radius:10px}
 #nyEventTree:hover,#nyEventTree:focus{filter:brightness(1.2)}
