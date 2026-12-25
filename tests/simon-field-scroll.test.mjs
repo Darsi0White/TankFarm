@@ -63,7 +63,7 @@ test('field keeps one common scroll container, and only the right sidebar is sti
  root={};create();
  const ctx=vm.createContext({renderFarm:create,document:{getElementById:()=>root},farmPage:'Поле',ResizeObserver:class{constructor(cb){this.cb=cb;observers++}observe(){}disconnect(){disconnects++}}});
  vm.runInContext(hud.slice(hud.indexOf('function installFieldStickySidebar(){'),hud.indexOf('function setup(){'))+'\ninstallFieldStickySidebar();renderFarm();',ctx);
- assert.ok(layout.classes.has('tf2StickyField'));assert.equal(props['--tf-field-sticky-top'],'76px');assert.equal(props['--tf-field-sticky-height'],'532px');
+ assert.ok(layout.classes.has('tf2StickyField'));assert.equal(props['--tf-field-sticky-top'],'12px');assert.equal(props['--tf-field-sticky-height'],'596px');
  assert.equal(observers,1);
  content.scrollTop=440;side.scrollTop=320;
  vm.runInContext('renderFarm()',ctx);
