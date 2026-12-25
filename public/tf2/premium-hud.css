@@ -249,8 +249,15 @@ body.tfWidget .tfFreightToast{bottom:8px;padding:7px 10px;font-size:11px}
 #tf2Overlay #tf2Top,#tf2Overlay #tf2InteriorBar,#tf2Overlay #tf2Bottom{flex-shrink:0}
 @media(min-width:651px) and (min-height:431px){
  #tf2Overlay #tf2InteriorContent .tf2StickyField > .fieldside{
-  position:sticky;top:var(--tf-field-sticky-top,82px);align-self:start;min-width:0;
+  position:sticky;top:var(--tf-field-sticky-top,12px);align-self:start;min-width:0;
   max-height:var(--tf-field-sticky-height,calc(100dvh - 260px));overflow-y:auto;overflow-x:hidden;
   scrollbar-width:thin;scrollbar-color:#647a72 #17272b;
  }
 }
+
+/* The map/back button remains in the fixed HUD. The second, legacy
+   navigation was redundant and could obscure the upper beds. */
+#tf2Overlay #tf2InteriorContent #farm:has(.tf2StickyField)>section:first-child,
+#tf2Overlay #tf2InteriorContent #farm:has(.tf2StickyField)>.row{display:none!important}
+#tf2Overlay #tf2InteriorContent .tf2StickyField .fieldtile:active:not(:disabled){transform:scale(.97);filter:brightness(1.13)}
+#tf2Overlay #tf2InteriorContent .tf2StickyField .fieldtile .tf2BedBonus[hidden]{display:none!important}
