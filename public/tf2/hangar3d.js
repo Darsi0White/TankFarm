@@ -550,6 +550,7 @@ export async function mountHangar3D(host,options={}){
    candidate.position.x-=center.x;candidate.position.y-=fitted.min.y;candidate.position.z-=center.z;
    candidate.updateMatrixWorld(true);
    candidate.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+   if(options.birthdayCamo){const skin=await import('/tf2/birthday-camo.js?v=20270101-v1');if(disposed){freeModel(candidate);return}const texture=track(skin.birthdayPaintTexture(THREE,renderer));skin.applyBirthdayPaint(THREE,candidate,texture);}
    model=candidate;scene.add(model);renderer.shadowMap.needsUpdate=true;dirty=true;
    // Publish a ready label only once the real tank has reached the rendered frame.
    renderer.render(scene,camera);status('loaded')
