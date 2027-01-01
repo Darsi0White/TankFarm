@@ -48,7 +48,7 @@ function activate(){
 function restore(){
  if(!snapshot)return;
  data=copy(snapshot.data);farm=copy(snapshot.farm);
- snapshot=null;devSnapshot=null;devAllBuildings=false;
+ snapshot=null;devSnapshot=null;devAllBuildings=false;window.TFBirthday?.previewEnd();
  window.TFDailyVisit?.previewStreak(null);window.TFDailyVisit?.previewDate(null);window.tankFarmSeasonalDev?.resetDate();window.tankFarm2Beta?.timePreview?.reset();window.TFFestivals?.refresh();
  renderDevBadge();
  window.TFDevCalendar.refresh();
@@ -103,6 +103,10 @@ function draw(){
  button(top,devSnapshot?'Сбросить тестовые изменения':'Включить безопасный режим',()=>{if(devSnapshot)restore();else activate()});
  button(top,'Закрыть панель',()=>{opened=false;panel.hidden=true});
  button(line(panel),window.tankFarm2Beta?.isOpen?.()?'Открыть старую версию 1.0':'Вернуться в TankFarm 2.0',()=>{if(window.tankFarm2Beta?.isOpen?.())window.tankFarm2Beta.openLegacyForDev?.();else window.tankFarm2Beta?.open?.();draw()});
+ headline('🎂 День рождения · персональный предпросмотр');
+ button(line(panel),'🎁 Ферма arrrrrrrrimchik — 19 января',()=>{if(!devSnapshot)activate();opened=false;panel.hidden=true;window.TFBirthday?.previewStart()});
+ if(window.TFBirthday?.isPreview())button(line(panel),'Выйти из предпросмотра дня рождения',()=>{window.TFBirthday?.previewEnd();restore()});
+ node(panel,'small','Имитация входа в аккаунт получателя. Используется только копия твоей фермы; настоящий аккаунт не открывается.').className='devmuted';
  headline('🔥 Серия входов — только предпросмотр');
  const streakRow=line(panel),streakInput=input(streakRow,150,1,Number.MAX_SAFE_INTEGER);
  button(streakRow,'Показать',()=>window.TFDailyVisit?.previewStreak(streakInput.value));button(streakRow,'Сбросить',()=>window.TFDailyVisit?.previewStreak(null));

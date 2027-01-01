@@ -1304,7 +1304,7 @@ function initializeHangarInterior(panel){
  const aside=document.createElement('aside');aside.className='tf2HangarAside';
  const desc=document.createElement('p');desc.className='tf2HangarHint';desc.textContent='МС-1 · Развивай ремонтный ангар.';
  const sections=[
-  ['battles','⚔ Бои'],['upgrades','⚙ Улучшения']
+  ['battles','⚔ Бои'],['upgrades','⚙ Улучшения'],['camo','🎨 Камуфляжи']
  ];
  const tabs=new Map(),panels=new Map();
  for(const [key,title] of sections){
@@ -1343,9 +1343,9 @@ function initializeHangarInterior(panel){
    const retry=document.createElement('button');retry.type='button';retry.textContent='Повторить';retry.onclick=()=>refreshScene(shown);
    state.append(message,retry)
   }
-  import('/tf2/hangar3d.js?v=20261218-release20')
+  import('/tf2/hangar3d.js?v=20270101-birthday-v1')
   .then(module=>{if(!active())return null;return module.mountHangar3D(sceneHost,{
-   decor,modelUrl,
+   decor,modelUrl,birthdayCamo:window.TFBirthday?.equipped()||false,
    onModelStatus:(status,err)=>{
     if(!active())return;
     if(status==='loaded'){state.hidden=true;label.hidden=false;label.textContent=modelName+' · оригинальная 3D-модель'}
@@ -1382,6 +1382,21 @@ function initializeHangarInterior(panel){
    line.append(label,button);area.append(line);
   }
  }
+ function refreshCamo(){
+  const area=panels.get('camo');area.replaceChildren();
+  const title=document.createElement('h3');title.textContent='Камуфляжи';area.append(title);
+  if(!window.TFBirthday?.visible()&&!window.TFBirthday?.owned()){const empty=document.createElement('p');empty.textContent='У вас пока нет камуфляжей.';area.append(empty);return;}
+  const card=document.createElement('div');card.className='tf2ProgressCard';
+  const swatch=document.createElement('canvas');swatch.style.cssText='width:100%;height:auto;max-height:140px;object-fit:cover;border-radius:10px;border:1px solid #d5ad69';
+  swatch.setAttribute('aria-label','Камуфляж Праздничное сияние');
+  import('/tf2/birthday-camo.js?v=20270101-v1').then(m=>m.paintBirthdayCamo(swatch,512)).catch(console.error);
+  const name=document.createElement('h3');name.textContent='✨ Праздничное сияние';
+  const description=document.createElement('p');description.textContent='Эксклюзивный · золотые ленты, мерцающие звёзды и фиолетовая эмаль.';
+  const equip=document.createElement('button');const owned=window.TFBirthday?.owned(),active=window.TFBirthday?.equipped();
+  equip.disabled=!owned;equip.textContent=active?'Снять камуфляж':owned?'Нанести на танк':'Закрыто · подарок ко дню рождения';
+  equip.onclick=()=>{if(window.TFBirthday?.equip(!active)){refreshCamo();refreshScene();}};
+  card.append(swatch,name,description,equip);area.append(card);
+ }
  function purchase(kind,id){
   const result=window.TF2EstateBridge?.upgradeHangar?.(kind,id);
   if(!result?.ok){message.textContent=result?.error||'Не удалось выполнить улучшение';return}
@@ -1401,7 +1416,7 @@ function initializeHangarInterior(panel){
    if(garage){const replayTools=document.getElementById('replays')?.closest('section');if(replayTools){replayTools.classList.add('tf2ReplayTools');moveIntoHangarStats(replayTools,area)}moveIntoHangarStats(garage,area);garage.hidden=false;
     try{if(window.TF2EstateBridge?.openSection)window.TF2EstateBridge.openSection('garage');else if(typeof render==='function')render()}catch(e){console.error('TF2 garage stats:',e)}
    }
-  }else if(key==='upgrades')refreshUpgrades();
+  }else if(key==='upgrades')refreshUpgrades();else if(key==='camo')refreshCamo();
  }
  for(const [key] of sections)tabs.get(key).onclick=()=>openTab(key);
  layout.append(room,aside);panel.append(layout);refreshScene();

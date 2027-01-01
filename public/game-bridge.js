@@ -202,6 +202,16 @@ async function rebase(remote,local){
   if(latest.farm?.dailyVisit)g.farm.dailyVisit=clone(latest.farm.dailyVisit);
   else delete g.farm.dailyVisit;
  }
+ // The server owns the birthday reward. Commuting a remote award with local actions prevents a duplicate claim.
+ if(latest.farm?.birthday2027?.claimed&&!base.farm?.birthday2027?.claimed){
+  const n=Number(ancestor.farm.coins)||0;
+  if(Number(latest.farm.coins)===n+10000){ancestor.farm.coins=n+10000;adjusted.farm.coins=(Number(adjusted.farm.coins)||0)+10000;}
+  for(const item of ['Пшеница','Морковь','Картофель','Редис','Капуста']){
+   const count=Number(ancestor.farm.stock?.[item])||0;
+   if(Number(latest.farm.stock?.[item])===count+100){ancestor.farm.stock??={};adjusted.farm.stock??={};ancestor.farm.stock[item]=count+100;adjusted.farm.stock[item]=(Number(adjusted.farm.stock[item])||0)+100;}
+  }
+ }
+ for(const g of [ancestor,adjusted]){if(latest.farm.birthday2027?.claimed)g.farm.birthday2027=clone(latest.farm.birthday2027);else delete g.farm.birthday2027;}
  const merged=merge(ancestor,adjusted,latest,'game',conflicts);
  if(conflicts.length){markConflict(conflicts);return false}
  if(!same(merged,local))applyRemote(merged);
@@ -237,6 +247,14 @@ async function flush(){
      else delete g.farm.dailyVisit;
     }
     if(before!==JSON.stringify(actual.farm.dailyVisit))applyRemote(actual);
+   }
+   if(Object.hasOwn(response,'birthday')){
+    const actual=live(),before=JSON.stringify(actual.farm.birthday2027);
+    for(const g of [actual,base]){
+     if(response.birthday)g.farm.birthday2027=clone(response.birthday);
+     else {delete g.farm.birthday2027;if(g.farm.hangar2)delete g.farm.hangar2.birthdayCamo;}
+    }
+    if(before!==JSON.stringify(actual.farm.birthday2027))applyRemote(actual);
    }
    dirty=!same(live(),base);
    status(dirty?'☁ Сохраняем новые изменения…':'☁ Синхронизировано');
@@ -287,6 +305,21 @@ async function visitDaily(){
  }catch(e){visitDueAt=performance.now()+5000;window.dispatchEvent(new CustomEvent('tankfarm:daily-visit-error'))}
  finally{fetching=false;if(dirty&&!blocked&&!sandbox())schedule(100)}
 }
+window.TFBirthdayClaim=async()=>{
+ if(sandbox()||blocked)throw Error('Недоступно в текущем режиме');
+ if(dirty&&!saving&&!fetching)await flush();
+ if(saving||fetching||dirty||blocked)throw Error('Дождитесь синхронизации и повторите');
+ fetching=true;
+ try{
+  const r=await fetch('/api/birthday-claim',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:version})});
+  const remote=await r.json();if(!r.ok)throw Error(remote.error||'Ошибка получения подарка');
+  const current=live(),latest=normalize(remote.game);
+  if(dirty||!same(current,base)){if(!await rebase(remote,current))throw Error('Подарок сохранён в облаке; обновите страницу');}
+  else if(applyRemote(latest)){version=remote.revision;base=latest;status('☁ Синхронизировано');}
+  else throw Error('Обновите страницу для получения подарка');
+  return remote;
+ }finally{fetching=false;if(dirty&&!blocked&&!sandbox())schedule(100)}
+};
 window.TFDailyVisitRequest=()=>{visitDueAt=0;return visitDaily()};
 function wake(){if(sandbox()||blocked)return;if(dirty)schedule(0);else if(location.pathname==='/game'&&performance.now()>=visitDueAt)visitDaily();else poll()}
 setInterval(poll,pollPeriod);
