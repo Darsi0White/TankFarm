@@ -1,12 +1,11 @@
-import {BIRTHDAY_DATE,BIRTHDAY_ITEMS,BIRTHDAY_NICK,grantBirthday} from './birthday-engine.js';
+import {BIRTHDAY_ITEMS,BIRTHDAY_NICK,birthdayEligible,grantBirthday} from './birthday-engine.js?v=20270101-v2';
 import {paintBirthdayCamo} from './tf2/birthday-camo.js';
 if(window.__TANKFARM_DEV_ALLOWED__===true&&location.hostname==='tankfarm-staging.cvote3.workers.dev'){
- const start=performance.now(),serverStart=Number(window.__TANKFARM_ONLINE__?.serverNow)||Date.now();
  let preview=false,autoShown=false,dialog=null,busy=false,revealed=false;
  const sandbox=()=>!!window.tankFarmSyncIsSandbox?.();
- const now=()=>serverStart+performance.now()-start;
+ const now=()=>typeof cropNow==='function'?cropNow():Date.now();
  const owned=()=>!!farm.birthday2027?.claimed;
- const visible=()=>preview&&sandbox()||(!sandbox()&&window.__TF_BIRTHDAY_RECIPIENT__===true&&(now()>=BIRTHDAY_DATE||owned()));
+ const visible=()=>preview&&sandbox()||(!sandbox()&&window.__TF_BIRTHDAY_RECIPIENT__===true&&birthdayEligible(BIRTHDAY_NICK,now()));
  const equipped=()=>owned()&&farm.hangar2?.birthdayCamo===true;
  const style=document.createElement('style');style.textContent=`
  #tfBirthdayButton{background:linear-gradient(125deg,#563366,#925d71);border:1px solid #e9c987;color:#fff4d6;font-weight:700;white-space:nowrap}
@@ -85,6 +84,6 @@ if(window.__TANKFARM_DEV_ALLOWED__===true&&location.hostname==='tankfarm-staging
   previewEnd(){preview=false;revealed=false;autoShown=false;close();topButton();},
   open
  };
- function tick(){if(preview&&!sandbox()){preview=false;close();}topButton();if(visible()&&!autoShown&&!owned()&&!document.getElementById('tf2Startup')?.isConnected){autoShown=true;open();}}
+ function tick(){if(preview&&!sandbox()){preview=false;close();}if(!visible()&&dialog?.open)close();topButton();if(visible()&&!autoShown&&!owned()&&!document.getElementById('tf2Startup')?.isConnected){autoShown=true;open();}}
  tick();setInterval(tick,600);
 }

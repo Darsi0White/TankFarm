@@ -1,8 +1,9 @@
 // Staging birthday gift. Production is intentionally not enabled.
 export const BIRTHDAY_ITEMS=['Пшеница','Морковь','Картофель','Редис','Капуста'];
 export const BIRTHDAY_DATE=Date.parse('2027-01-19T00:00:00+04:00');
+export const BIRTHDAY_END=Date.parse('2027-01-20T00:00:00+04:00');
 export const BIRTHDAY_NICK='arrrrrrrrimchik';
-export const birthdayEligible=(nickname,now)=>String(nickname||'').toLowerCase()===BIRTHDAY_NICK&&now>=BIRTHDAY_DATE;
+export const birthdayEligible=(nickname,now)=>String(nickname||'').toLowerCase()===BIRTHDAY_NICK&&now>=BIRTHDAY_DATE&&now<BIRTHDAY_END;
 export function grantBirthday(farm, now){
  if(farm.birthday2027?.claimed)return false;
  farm.stock??={};
